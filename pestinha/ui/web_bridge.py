@@ -25,7 +25,7 @@ from ..sense import ouvir as ouvir_mod
 from ..sense.envelope import envelope_wav
 from ..sense.audio import CapturaLoopback
 
-PERSISTIVEIS = {"layout", "diagrama"}
+PERSISTIVEIS = {"layout", "diagrama", "voz"}
 LIMITE_PERSISTENCIA = 200_000
 ESTADO_MS = 500
 LOGS_A_CADA = 4               # os logs vão junto a cada 2 s: o resto do estado é leve
@@ -670,16 +670,24 @@ class Ponte(QObject):
             return True                                         # já falando com a voz fixa
         if not texto:
             return False
-        self._sintetizador = falar_mod.Sintetizador(texto, falar_mod.VOZ, self)
+        self._sintetizador = falar_mod.Sintetizador(texto, falar_mod.sid_para(self._genero_voz()), self)
         self._sintetizador.pronto.connect(self._envelope_fala)
         self._sintetizador.pronto.connect(self._voz.play_wav)
         self._sintetizador.erro.connect(self._voz_do_sistema)
         self._sintetizador.start()
         return True
 
+    def _genero_voz(self):
+        """'masculina' ou 'feminina' salvo em web_voz.json; padrão masculina."""
+        try:
+            return json.loads(self.carregar("voz") or "{}").get("genero", "masculina")
+        except (AttributeError, ValueError):
+            return "masculina"
+
     @Slot(result=str)
     def estado_voz_tts(self):
         return json.dumps({"pronto": falar_mod.disponivel() and falar_mod.pronto(),
+                           "genero": self._genero_voz(),
                            "tamanho_mb": falar_mod.TAMANHO_MB})
 
     @Slot()

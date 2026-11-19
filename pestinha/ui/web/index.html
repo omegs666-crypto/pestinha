@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pestinha · Núcleo</title>
-<link rel="stylesheet" href="ilha.css?v=2026-11-18d">
+<link rel="stylesheet" href="ilha.css?v=2026-11-18e">
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 </head>
 <body>
@@ -248,7 +248,10 @@
             <dl class="ficha-campos">
               <div><dt>Modelo</dt><dd id="ficha-modelo">lfm3-omni</dd></div>
               <div><dt>Voz</dt><dd id="ficha-voz">—</dd></div>
-              <div><dt>Voz fixa</dt><dd id="ficha-tts">—</dd></div>
+              <div><dt>Voz fixa</dt><dd><select id="ficha-tts" aria-label="Voz fixa" disabled>
+                <option value="masculina">Voz masculina</option>
+                <option value="feminina">Voz feminina</option>
+              </select></dd></div>
               <div><dt>Mensagens</dt><dd id="ficha-msgs">0</dd></div>
             </dl>
             <div class="aviso-chat" id="tts-baixar" hidden>Para eu falar com a voz fixa (Kokoro, ~330 MB, uma vez só, roda offline).
@@ -283,6 +286,6 @@
     <i class="contagem" id="contagem" aria-hidden="true"></i>
   </div>
 </div>
-<script src="ilha.js?v=2026-11-18d"></script>
+<script src="ilha.js?v=2026-11-18e"></script>
 </body>
 </html>

@@ -24,6 +24,12 @@ URL = f"https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/{NOME
 
 VOZES = {"dora": 42, "alex": 43, "santa": 44}   # pt-BR: pf_dora, pm_alex, pm_santa
 VOZ = VOZES["alex"]                            # masculina — combina com o Jorge (coach)
+GENERO = {"masculina": VOZES["alex"], "feminina": VOZES["dora"]}
+
+
+def sid_para(genero):
+    """'masculina'|'feminina' → sid do pacote; qualquer outra coisa cai na masculina."""
+    return GENERO.get(str(genero).lower(), GENERO["masculina"])
 NECESSARIOS = ("model.onnx", "voices.bin", "tokens.txt", "espeak-ng-data")
 TAMANHO_MB = 330                               # compactado; ~1 GB extraído
 

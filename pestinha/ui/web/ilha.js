@@ -1834,12 +1834,13 @@
   // Voz fixa (Kokoro): baixada → fala com a voz do Jorge; senão, chip de download na ficha
   function aoTtsEstado(s) {
     const caixa = $('#tts-baixar');
-    if (s === 'ausente') { caixa.hidden = false; $('#tts-baixar-bt').disabled = false; $('#tts-progresso').textContent = ''; txt('#ficha-tts', 'não baixada'); }
+    if (s === 'ausente') { caixa.hidden = false; $('#tts-baixar-bt').disabled = false; $('#tts-progresso').textContent = ''; $('#ficha-tts').disabled = true; }
     else if (s === 'baixando') { caixa.hidden = false; $('#tts-baixar-bt').disabled = true; $('#tts-progresso').textContent = '0%'; }
-    else if (s === 'pronto') { caixa.hidden = true; txt('#ficha-tts', 'Kokoro'); falar('Voz fixa pronta — aperte "Ler resposta" para ouvir.', 'sistema', 'calmo'); }
+    else if (s === 'pronto') { caixa.hidden = true; $('#ficha-tts').disabled = false; falar('Voz fixa pronta — aperte "Ler resposta" para ouvir.', 'sistema', 'calmo'); }
     else { $('#tts-baixar-bt').disabled = false; mostrarErro(s); }
   }
   $('#tts-baixar-bt').addEventListener('click', () => { if (ponte) ponte.baixar_voz_tts(); });
+  $('#ficha-tts').addEventListener('change', e => { if (ponte) ponte.salvar('voz', JSON.stringify({ genero: e.target.value })); });
 
   // download do modelo fixo: o chip some quando a lfm3-omni aparece na lista
   $('#modelo-pull-bt').addEventListener('click', () => {
@@ -2188,7 +2189,11 @@
       ponte.voz_modelo.connect(aoModeloVoz);
       ponte.tts_estado.connect(aoTtsEstado);
       ponte.tts_download.connect(p => { $('#tts-progresso').textContent = p + '%'; });
-      ponte.estado_voz_tts(j => { const d = JSON.parse(j); if (d.pronto) txt('#ficha-tts', 'Kokoro'); else aoTtsEstado('ausente'); });
+      ponte.estado_voz_tts(j => {
+        const d = JSON.parse(j);
+        $('#ficha-tts').value = d.genero === 'feminina' ? 'feminina' : 'masculina';
+        if (d.pronto) $('#ficha-tts').disabled = false; else aoTtsEstado('ausente');
+      });
       ponte.modelo_pull.connect(s => aoModeloPull(JSON.parse(s)));
       ponte.gesto.connect(a => mascote.aoGesto(a));
       ponte.emocao.connect(a => mascote.definirEmocao(a));   // emoção instantânea, sem o atraso do snapshot
