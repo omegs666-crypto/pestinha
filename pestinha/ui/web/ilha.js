@@ -1831,6 +1831,16 @@
   }
   $('#voz-baixar-bt').addEventListener('click', () => { if (ponte) ponte.baixar_modelo_voz(); });
 
+  // Voz fixa (Kokoro): baixada → fala com a voz do Jorge; senão, chip de download na ficha
+  function aoTtsEstado(s) {
+    const caixa = $('#tts-baixar');
+    if (s === 'ausente') { caixa.hidden = false; $('#tts-baixar-bt').disabled = false; $('#tts-progresso').textContent = ''; txt('#ficha-tts', 'não baixada'); }
+    else if (s === 'baixando') { caixa.hidden = false; $('#tts-baixar-bt').disabled = true; $('#tts-progresso').textContent = '0%'; }
+    else if (s === 'pronto') { caixa.hidden = true; txt('#ficha-tts', 'Kokoro'); falar('Voz fixa pronta — aperte "Ler resposta" para ouvir.', 'sistema', 'calmo'); }
+    else { $('#tts-baixar-bt').disabled = false; mostrarErro(s); }
+  }
+  $('#tts-baixar-bt').addEventListener('click', () => { if (ponte) ponte.baixar_voz_tts(); });
+
   // download do modelo fixo: o chip some quando a lfm3-omni aparece na lista
   $('#modelo-pull-bt').addEventListener('click', () => {
     if (!ponte) return;
@@ -2176,6 +2186,9 @@
         if (vista === 'chat') $('#vibra-estado').textContent = s === 'ouvindo' ? 'Ouvindo você…' : s === 'transcrevendo' ? 'Entendendo…' : 'Pronta';
       });
       ponte.voz_modelo.connect(aoModeloVoz);
+      ponte.tts_estado.connect(aoTtsEstado);
+      ponte.tts_download.connect(p => { $('#tts-progresso').textContent = p + '%'; });
+      ponte.estado_voz_tts(j => { const d = JSON.parse(j); if (d.pronto) txt('#ficha-tts', 'Kokoro'); else aoTtsEstado('ausente'); });
       ponte.modelo_pull.connect(s => aoModeloPull(JSON.parse(s)));
       ponte.gesto.connect(a => mascote.aoGesto(a));
       ponte.emocao.connect(a => mascote.definirEmocao(a));   // emoção instantânea, sem o atraso do snapshot

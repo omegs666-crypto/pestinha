@@ -12,7 +12,7 @@ from PySide6.QtCore import QObject, Signal
 
 
 MAX_VOICE_TEXT = 2_000
-MAX_WAV_BYTES = 8_000_000
+MAX_WAV_BYTES = 12_000_000        # Kokoro sai a 24 kHz: respostas de ~2 min cabem aqui
 
 
 def _powershell_command(script):

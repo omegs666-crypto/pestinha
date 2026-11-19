@@ -14,6 +14,7 @@ from PySide6.QtCore import QEventLoop, QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from pestinha.mind.convivencia import Reacoes  # noqa: E402
+from pestinha.sense import falar as falar_mod  # noqa: E402
 from pestinha.sense.audio import BANDAS, TAXA, analisar  # noqa: E402
 from pestinha.ui import web_island  # noqa: E402
 from pestinha.ui.web_bridge import Ponte  # noqa: E402
@@ -99,6 +100,7 @@ def test_chat_respeita_modo_aviao_e_recusa_mensagens_malformadas(tmp_path):
 
 def test_voz_do_llm_sem_modelo_usa_voz_do_sistema(tmp_path, monkeypatch):
     _qt()
+    monkeypatch.setattr(falar_mod, "pronto", lambda *a, **k: False)   # simula máquina sem o Kokoro baixado
     ponte = Ponte(FakeApp(tmp_path))
     faladas = []
     monkeypatch.setattr(ponte._voz, "speak", faladas.append)

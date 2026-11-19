@@ -20,6 +20,7 @@ from ..mind.chat_voice import ChatVoice
 from ..mind.convivencia import ler_persona, prompt_fala
 from ..mind.narrador import Narrador, escolher_modelo, limpar_frase, prompt_insight
 from ..mind.ollama_local import OllamaLocal
+from ..sense import falar as falar_mod
 from ..sense import ouvir as ouvir_mod
 from ..sense.envelope import envelope_wav
 from ..sense.audio import CapturaLoopback
@@ -62,6 +63,8 @@ class Ponte(QObject):
     voz_estado = Signal(str)
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
     voz_download = Signal(int)
+    tts_estado = Signal(str)        # voz fixa (Kokoro): "pronto", "ausente", "baixando", erro
+    tts_download = Signal(int)
     modelo_pull = Signal(str)         # progresso do ollama pull do modelo fixo (JSON)
     envelope = Signal(str)          # volume da fala do LLM ao longo do tempo (para a vibração do chat)
     desgrudou = Signal()            # a pílula saiu do topo (o usuário a puxou para baixo)
@@ -145,7 +148,7 @@ class Ponte(QObject):
         self._ollama_narrador.shutdown()
         self._ollama_falas.shutdown()
         self._voz.shutdown()
-        for nome in ("_ouvinte", "_baixador"):
+        for nome in ("_ouvinte", "_baixador", "_sintetizador", "_baixador_tts"):
             tarefa = getattr(self, nome, None)
             if tarefa is not None and tarefa.isRunning():
                 tarefa.requestInterruption()
@@ -650,13 +653,46 @@ class Ponte(QObject):
 
     @Slot(str, str)
     def falar_resposta(self, modelo, texto):
-        """Voz do próprio LLM (/v1/audio/speech); sem ela, cai na voz do sistema."""
+        """Voz fixa (Kokoro) primeiro; sem ela, /v1/audio/speech do LLM; sem as duas, voz do sistema."""
         self._ultimo_texto = str(texto)[:2_000]
+        if falar_mod.disponivel() and falar_mod.pronto() and self._falar_fixa(self._ultimo_texto):
+            return
         candidatos = [m for m in self._modelos if m != modelo]   # outro modelo instalado pode ter voz (ex.: lfm3-omni)
         if modelo or candidatos:
             self._ollama.speak_async(modelo or candidatos[0], self._ultimo_texto, candidatos)
         else:
             self._voz.speak(self._ultimo_texto)
+
+    def _falar_fixa(self, texto):
+        """Sintetiza com o Kokoro num worker; segue a mesma trilha (envelope + play_wav)."""
+        anterior = getattr(self, "_sintetizador", None)
+        if anterior is not None and anterior.isRunning():
+            return True                                         # já falando com a voz fixa
+        if not texto:
+            return False
+        self._sintetizador = falar_mod.Sintetizador(texto, falar_mod.VOZ, self)
+        self._sintetizador.pronto.connect(self._envelope_fala)
+        self._sintetizador.pronto.connect(self._voz.play_wav)
+        self._sintetizador.erro.connect(self._voz_do_sistema)
+        self._sintetizador.start()
+        return True
+
+    @Slot(result=str)
+    def estado_voz_tts(self):
+        return json.dumps({"pronto": falar_mod.disponivel() and falar_mod.pronto(),
+                           "tamanho_mb": falar_mod.TAMANHO_MB})
+
+    @Slot()
+    def baixar_voz_tts(self):
+        """Baixa o Kokoro (~330 MB) só quando você pede; o progresso vai para a ilha."""
+        if getattr(self, "_baixador_tts", None) is not None and self._baixador_tts.isRunning():
+            return
+        self._baixador_tts = falar_mod.Baixador(self)
+        self._baixador_tts.progresso.connect(self.tts_download)
+        self._baixador_tts.concluido.connect(lambda: self.tts_estado.emit("pronto"))
+        self._baixador_tts.erro.connect(self.tts_estado)
+        self.tts_estado.emit("baixando")
+        self._baixador_tts.start()
 
     def _envelope_fala(self, dados):
         env = envelope_wav(bytes(dados))
