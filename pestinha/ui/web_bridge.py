@@ -6,6 +6,7 @@ Chamadas de rede (Ollama) e áudio rodam em workers; a ponte só troca sinais le
 """
 
 import json
+import re
 import time
 from pathlib import Path
 
@@ -639,12 +640,18 @@ class Ponte(QObject):
             sistema = {"role": "system", "content":
                        f"Você é {nome}, a mente do Pestinha — o lado que pensa e explica. "
                        f"{persona} Responda em português do Brasil."
-                       + (" Quando precisar entregar um arquivo, responda com um bloco "
-                          "```arquivo:nome.ext``` contendo o conteúdo completo — o chat o "
-                          "oferece para download."
+                       + (" Só quando o usuário pedir um arquivo ou quando a resposta for "
+                          "um documento/código para salvar, entregue-o num bloco "
+                          "```arquivo:nome.ext``` com o conteúdo completo — o chat o oferece "
+                          "para download. NUNCA envolva a resposta da conversa nesse bloco."
                           if self.app.perms.get("ia_arquivos", True) else "")}
             lista = [sistema] + [m for m in lista
                                  if not (isinstance(m, dict) and m.get("role") == "system")]
+        # respostas antigas embrulhadas em ```arquivo:``` voltam como texto puro —
+        # senão o modelo copia o próprio erro e embrulha tudo de novo
+        for m in lista:
+            if isinstance(m, dict) and m.get("role") == "assistant" and "arquivo:" in str(m.get("content", "")):
+                m["content"] = re.sub(r"```arquivo:\S*\s*(.*?)```", r"\1", str(m["content"]), flags=re.S)[:4_000]
         self._ollama.chat_stream_async(modelo, lista)
 
     @Slot()

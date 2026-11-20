@@ -1864,12 +1864,31 @@
     mensagens.scrollTop = mensagens.scrollHeight;
   }
 
+  // o que vai para a voz: cercas de código somem; um anexo curto de texto é lido
+  // em voz alta (o modelo às vezes embrulha a própria resposta num arquivo)
+  const EXT_CODIGO = /\.(py|js|ts|json|html|css|sh|bat|ps1|sql|csv|xml|ya?ml|rs|go|java|c|cpp|exe|bin)$/i;
+  function textoParaVoz(t) {
+    const partes = String(t).split('```');
+    let prosa = '';
+    for (let i = 0; i < partes.length; i++) {
+      if (i % 2 === 0) { prosa += ' ' + partes[i]; continue; }
+      const br = partes[i].indexOf('\n');
+      const lang = (br === -1 ? partes[i] : partes[i].slice(0, br)).trim();
+      const corpo = (br === -1 ? '' : partes[i].slice(br + 1)).trim();
+      if (lang.startsWith('arquivo:')) {
+        const nome = lang.slice(8).trim();
+        if (corpo && corpo.length <= 600 && !EXT_CODIGO.test(nome)) prosa += ' ' + corpo;
+      }
+    }
+    return prosa.replace(/\s+/g, ' ').trim();
+  }
+
   function aoFim() {
     if (bolhaAtual && textoAtual) {
       historico.push({ role: 'assistant', content: textoAtual });
       historico = historico.slice(-MAX_HISTORICO);
       if (($('#ler').checked || veioDeVoz) && ponte) {
-        ponte.falar_resposta($('#modelo').value, textoAtual);   // o Python escolhe o modelo que sabe falar
+        ponte.falar_resposta($('#modelo').value, textoParaVoz(textoAtual) || 'Te mandei um arquivo — dá uma olhada no chat.');
       }
       if (!aberta || vista !== 'chat') falar('Respondi no chat, quer dar uma olhada?', 'sistema', 'calmo');
     } else if (bolhaAtual) bolhaAtual.remove();
