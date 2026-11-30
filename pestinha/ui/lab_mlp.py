@@ -14,7 +14,7 @@ import numpy as np
 from PySide6.QtCore import QObject, QPointF, QRectF, QRunnable, QThreadPool, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
-    QGridLayout, QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget,
+    QCheckBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget,
 )
 
 from ..core.mlp import NeuralNetwork
@@ -31,6 +31,23 @@ EPOCAS_LOTE = 500
 TAXA = 0.5
 PASSO_PROGRESSO = 5          # a cada quantas épocas a interface recebe o estado
 MAX_PERDAS = 5000
+LIMITE_ENTRADA = (0.0, 1.0)         # sliders vão de 0 a 1: é o que a rede recebe
+PONTOS = (                          # estímulos prontos: entradas e a resposta que a rede deve dar
+    {"nome": "Ponto 1", "tema": "classe A", "X": (0.9, 0.85, 0.8, 0.1, 0.15, 0.2), "Y": (0.9, 0.1),
+     "dica": "Entradas 1 a 3 altas: a saída y1 deve ficar alta.",
+     "explica": "entradas x1 a x3 altas. A rede deve responder y1 alto e y2 baixo."},
+    {"nome": "Ponto 2", "tema": "classe B", "X": (0.1, 0.15, 0.2, 0.9, 0.85, 0.8), "Y": (0.1, 0.9),
+     "dica": "Entradas 4 a 6 altas: a saída y2 deve ficar alta.",
+     "explica": "entradas x4 a x6 altas. A rede deve responder y2 alto e y1 baixo."},
+    {"nome": "Ponto 3", "tema": "incerto", "X": (0.5, 0.5, 0.5, 0.5, 0.5, 0.5), "Y": (0.5, 0.5),
+     "dica": "Todas as entradas no meio: a resposta deve ficar equilibrada.",
+     "explica": "todas as entradas no meio. Sem preferência: as duas saídas devem ficar perto de 0,5."},
+)
+DURACAO = 2.5                       # um ciclo da coreografia do sinal, em segundos
+CHEGADA = (0.25, 0.70, 1.15, 1.60)  # quando a onda chega a cada camada (entrada pulsa antes, até 0,25 s)
+TRAJETO = 0.45                      # tempo base de um feixe entre camadas; conexão mais forte é mais rápida
+ONDA_S = 0.5                        # duração do anel de choque ao atingir um neurônio
+CORES_CAMADA = (tema.CYAN, tema.INDIGO, tema.VERDE, tema.LARANJA)   # entrada, oculta 1, oculta 2, saída
 
 
 def _pesos_validos(pesos):
@@ -108,20 +125,83 @@ class _TreinoTask(QRunnable):
         self.cancelamento.set()
 
 
+def _suave(t):
+    t = min(1.0, max(0.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def _bezier(p0, p1, p2, p3, s):
+    u = 1 - s
+    a, b, c, d = u * u * u, 3 * u * u * s, 3 * u * s * s, s * s * s
+    return (a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0], a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1])
+
+
 class RedeWidget(QWidget):
-    """Desenha a rede 6-4-4-2: neurônios acesos pela ativação real e conexões pela cor do peso."""
+    """Desenha a rede 6-4-4-2 e, por cima, a coreografia do sinal:
+    a entrada pulsa, feixes de luz percorrem as conexões, cada neurônio acende e emite um anel de choque,
+    e a saída mais forte fica pulsando como a decisão da rede."""
+
+    QUADRO_MS = 33
 
     def __init__(self):
         super().__init__()
         self.rede = None
         self.ativ = None          # [entrada, oculta1, oculta2, saída] do último forward
         self.alvo = np.zeros(2)
+        self._t = None            # tempo dentro do ciclo da coreografia; None = parada
+        self._continuo = False    # durante o treino a onda repete sem parar
         self.setMinimumSize(360, 230)
         self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setToolTip("Fluxo do sinal: entrada (ciano) → oculta 1 (índigo) → oculta 2 (verde) → saída (âmbar).\n"
+                        "Feixes = a luz que viaja pelas conexões; conexões fortes são mais rápidas.\n"
+                        "Anel rosa = resposta desejada (alvo). Conexão verde = peso positivo, vermelha = negativo.")
+        self._timer = QTimer(self)
+        self._timer.setInterval(self.QUADRO_MS)
+        self._timer.timeout.connect(self._quadro)
 
     def atualizar(self, rede, ativ, alvo):
         self.rede, self.ativ, self.alvo = rede, ativ, alvo
         self.update()
+
+    def disparar(self):
+        """Uma entrada mudou: a onda percorre a rede uma vez (o ciclo dura DURACAO segundos)."""
+        self._t = 0.0
+        self._ligar()
+
+    def definir_continuo(self, ativo):
+        """Durante o treino a onda repete em ciclos; ao parar, a onda atual termina e a rede se acalma."""
+        self._continuo = bool(ativo)
+        if self._continuo and self._t is None:
+            self._t = 0.0
+        self._ligar()
+
+    def _ligar(self):
+        if self.isVisible() and self._t is not None:
+            if not self._timer.isActive():
+                self._timer.start()
+        else:
+            self._timer.stop()
+
+    def _quadro(self):
+        if self._t is None:
+            self._timer.stop()
+            return
+        self._t += self.QUADRO_MS / 1000.0
+        if self._t >= DURACAO:
+            if self._continuo:
+                self._t -= DURACAO
+            else:
+                self._t = None
+                self._timer.stop()
+        self.update()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._ligar()
+
+    def hideEvent(self, event):
+        self._timer.stop()
+        super().hideEvent(event)
 
     def _posicoes(self):
         w, h = self.width(), self.height()
@@ -138,7 +218,7 @@ class RedeWidget(QWidget):
         pos = self._posicoes()
         p.setFont(tema.fonte(8))
         p.setPen(tema.FRACO)
-        p.drawText(12, 16, "pesos: verde +  ·  vermelho −  ·  anel = alvo")
+        p.drawText(12, 16, "entrada → oculta 1 → oculta 2 → saída")
         if self.rede is None or not _pesos_validos({n: getattr(self.rede, n) for n in NOMES_PESOS}):
             p.setPen(tema.FRACO)
             p.drawText(self.rect(), Qt.AlignCenter, "Pesos inválidos: clique em Reiniciar")
@@ -156,26 +236,104 @@ class RedeWidget(QWidget):
                     p.setPen(QPen(cor, 0.6 + 1.6 * forca))
                     p.drawLine(int(x0), int(y0), int(x1), int(y1))
         ativ = self.ativ or [np.zeros(6), np.zeros(4), np.zeros(4), np.zeros(2)]
+        if self._t is not None:
+            self._coreografia(p, pos, ativ)
         for ci, camada in enumerate(pos):
             for j, (x, y) in enumerate(camada):
                 a = _limitada(ativ[ci][j])
-                fill = QColor(tema.CYAN if ci < 3 else tema.AMBER)
+                fill = QColor(CORES_CAMADA[ci])
                 fill.setAlpha(int(40 + 215 * a))
                 p.setBrush(fill)
                 p.setPen(QPen(tema.INK, 1))
                 p.drawEllipse(int(x - 9), int(y - 9), 18, 18)
         p.setBrush(Qt.NoBrush)
         for j, (x, y) in enumerate(pos[-1]):
-            p.setPen(QPen(tema.AMBER, 1.5, Qt.DashLine))
+            p.setPen(QPen(tema.ROSA, 1.5, Qt.DashLine))
             p.drawEllipse(int(x - 15), int(y - 15), 30, 30)
         p.setFont(tema.fonte(8))
         p.setPen(tema.FRACO)
         for j, (x, y) in enumerate(pos[0]):
             p.drawText(int(x - 27), int(y + 4), ENTRADAS[j])
+        vencedora = int(np.argmax([float(v) if np.isfinite(v) else 0.0 for v in ativ[3]]))
         for j, (x, y) in enumerate(pos[-1]):
             saida = float(ativ[3][j]) if np.isfinite(ativ[3][j]) else 0.0
-            p.drawText(int(x + 20), int(y + 4), f"{SAIDAS[j]} {saida:.2f}  (alvo {self.alvo[j]:.2f})")
+            marca = "  ◂ decisão" if j == vencedora and saida > 0.5 else ""
+            p.drawText(int(x + 20), int(y + 4), f"{SAIDAS[j]} {saida:.2f}  (alvo {self.alvo[j]:.2f}){marca}")
+        p.setPen(tema.FRACO)
+        for ci, nome in enumerate(("entrada", "oculta 1", "oculta 2", "saída")):
+            x = pos[ci][0][0]
+            p.drawText(QRectF(x - 40, self.height() - 17, 80, 14), Qt.AlignCenter, nome)
         p.end()
+
+    def _coreografia(self, p, pos, ativ):
+        """Camada por camada: a onda chega, o neurônio acende, emite um anel e manda o feixe adiante."""
+        t = self._t
+        p.setBrush(Qt.NoBrush)
+        pulso = 1.0 + 0.15 * math.sin(math.pi * t / 0.3) if t < 0.3 else 1.0
+        for ci, camada in enumerate(pos):
+            for j, (x, y) in enumerate(camada):
+                if ci == 0:
+                    if t < 0.3:
+                        halo = QColor(CORES_CAMADA[0])
+                        halo.setAlpha(int(110 * math.sin(math.pi * t / 0.3)))
+                        p.setPen(Qt.NoPen)
+                        p.setBrush(halo)
+                        p.drawEllipse(QPointF(x, y), 9 * pulso + 4, 9 * pulso + 4)
+                    continue
+                desde = t - CHEGADA[ci]
+                if desde < 0:
+                    continue
+                if desde <= ONDA_S:
+                    fr = desde / ONDA_S
+                    cor = QColor(CORES_CAMADA[ci])
+                    cor.setAlpha(int(200 * (1 - fr)))
+                    p.setPen(QPen(cor, 1.6))
+                    raio = 9 + 16 * _suave(fr)
+                    p.drawEllipse(QPointF(x, y), raio, raio)
+                f = max(0.0, 1.0 - desde / 0.6)
+                if f > 0:
+                    halo = QColor(CORES_CAMADA[ci])
+                    halo.setAlpha(int(120 * f))
+                    p.setPen(Qt.NoPen)
+                    p.setBrush(halo)
+                    p.drawEllipse(QPointF(x, y), 9 + 6 * f, 9 + 6 * f)
+                    p.setBrush(Qt.NoBrush)
+        vencedora = int(np.argmax([float(v) if np.isfinite(v) else 0.0 for v in ativ[3]]))
+        desde = t - CHEGADA[3]
+        if desde >= 0:
+            x, y = pos[3][vencedora]
+            pulsa = 1 + 0.25 * max(0.0, math.sin(2 * math.pi * 2 * desde))
+            halo = QColor(CORES_CAMADA[3])
+            halo.setAlpha(90)
+            p.setPen(Qt.NoPen)
+            p.setBrush(halo)
+            p.drawEllipse(QPointF(x, y), 12 * pulsa, 12 * pulsa)
+            p.setBrush(Qt.NoBrush)
+        for cam, W in enumerate([self.rede.W1, self.rede.W2, self.rede.W3]):
+            wmax = max(1e-6, float(np.abs(W).max()))
+            inicio = CHEGADA[cam]
+            p.setPen(Qt.NoPen)
+            for i, (x0, y0) in enumerate(pos[cam]):
+                for j, (x1, y1) in enumerate(pos[cam + 1]):
+                    forca = abs(float(W[i, j])) / wmax
+                    if forca < 0.2:
+                        continue
+                    dur = TRAJETO * (1.25 - 0.5 * forca)           # conexão grossa = feixe mais rápido
+                    s = (t - inicio) / dur
+                    if s < 0 or s > 1:
+                        continue
+                    meio = (x0 + x1) / 2
+                    c1, c2 = (meio, y0), (meio, y1)
+                    for k, atraso in enumerate((0.0, 0.06, 0.12)):
+                        if s - atraso < 0:
+                            continue
+                        px, py = _bezier((x0, y0), c1, c2, (x1, y1), min(1.0, s - atraso))
+                        cor = QColor(CORES_CAMADA[cam])
+                        cor.setAlpha(int((235 - 85 * k) * (0.35 + 0.65 * forca)))
+                        p.setBrush(cor)
+                        raio = 3.4 - 0.9 * k
+                        p.drawEllipse(QPointF(px, py), raio, raio)
+        p.setBrush(Qt.NoBrush)
 
 
 class CurvaPerda(QWidget):
@@ -347,7 +505,7 @@ class LabMLP(FloatingWidget):
     """Painel 'Laboratório MLP': entradas e alvos ao vivo, treino com progresso, pausa e reinício."""
 
     def __init__(self, app, pos):
-        super().__init__(app, "mlp", "Laboratório MLP", (480, 660), (420, 580), pos)
+        super().__init__(app, "mlp", "Laboratório MLP", (480, 760), (420, 640), pos)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.rede = NeuralNetwork()
         self.perdas = []
@@ -366,6 +524,7 @@ class LabMLP(FloatingWidget):
         corpo.addWidget(subtitulo)
         self.desenho = RedeWidget()
         corpo.addWidget(self.desenho, 1)
+        self._x_visto = None
         grade = QGridLayout()
         grade.setHorizontalSpacing(8)
         grade.setVerticalSpacing(4)
@@ -373,14 +532,20 @@ class LabMLP(FloatingWidget):
         nomes = list(ENTRADAS) + list(SAIDAS)
         valores = [v for v in X_PADRAO] + [v for v in Y_PADRAO]
         for linha, (nome, valor) in enumerate(zip(nomes, valores)):
-            rotulo = QLabel(f"entrada {nome}" if nome in ENTRADAS else f"alvo {nome}")
+            entrada = nome in ENTRADAS
+            rotulo = QLabel(f"entrada {nome}" if entrada else f"alvo {nome}")
             rotulo.setStyleSheet(f"color: {tema.FRACO.name()}; font-family: '{tema.FONTE}'; font-size: 10px;")
             rotulo.setFixedWidth(84)
             sl = QSlider(Qt.Horizontal)
             sl.setMinimumWidth(120)
-            sl.setRange(0, 100)
+            sl.setRange(round(LIMITE_ENTRADA[0] * 100), round(LIMITE_ENTRADA[1] * 100))
             sl.setValue(round(valor * 100))
             sl.setStyleSheet(self._estilo_slider())
+            sl.setToolTip(
+                f"{nome}: sinal de entrada, de 0 a 1. Mexer recalcula a saída na hora e dispara a onda."
+                if entrada else
+                f"{nome}: resposta desejada, de 0 a 1. O treino empurra a saída para este valor."
+            )
             num = QLabel(f"{valor:.2f}")
             num.setStyleSheet(f"color: {tema.TEXTO.name()}; font-family: '{tema.FONTE}'; font-size: 10px;")
             num.setFixedWidth(34)
@@ -388,27 +553,63 @@ class LabMLP(FloatingWidget):
             grade.addWidget(rotulo, linha, 0)
             grade.addWidget(sl, linha, 1)
             grade.addWidget(num, linha, 2)
-            (self.sl_entrada if linha < 6 else self.sl_alvo).append(sl)
+            (self.sl_entrada if entrada else self.sl_alvo).append(sl)
             self.lbl_valor.append(num)
         corpo.addLayout(grade)
+        pontos = QHBoxLayout()
+        pontos.setSpacing(6)
+        rotulo_pontos = QLabel("estímulos:")
+        rotulo_pontos.setStyleSheet(f"color: {tema.FRACO.name()}; font-family: '{tema.FONTE}'; font-size: 10px;")
+        pontos.addWidget(rotulo_pontos)
+        self.btn_pontos = []
+        for i, ponto in enumerate(PONTOS):
+            botao = QPushButton(ponto["nome"])
+            botao.setStyleSheet(tema.qss_pill())
+            botao.setToolTip(ponto["dica"])
+            botao.clicked.connect(lambda _c=False, k=i: self.aplicar_ponto(k))
+            pontos.addWidget(botao)
+            self.btn_pontos.append(botao)
+        corpo.addLayout(pontos)
+        self.explica = QLabel("Escolha um estímulo para carregar entradas e alvo prontos, ou mexa nos sliders.")
+        self.explica.setWordWrap(True)
+        self.explica.setStyleSheet(f"color: {tema.TEXTO.name()}; font-family: '{tema.FONTE}'; font-size: 10px;")
+        corpo.addWidget(self.explica)
+        self.usar_pontos = QCheckBox("treinar com os 3 estímulos juntos (em vez do ponto atual)")
+        self.usar_pontos.setToolTip(
+            "Os três estímulos ao mesmo tempo ensinam a rede a separar as classes A e B e a ficar "
+            "no meio quando as entradas são incertas. Os sliders continuam mostrando o ponto atual.")
+        self.usar_pontos.setStyleSheet(f"color: {tema.FRACO.name()}; font-family: '{tema.FONTE}'; font-size: 10px;")
+        corpo.addWidget(self.usar_pontos)
         botoes = QHBoxLayout()
         self.btn_treinar = QPushButton(f"Treinar {EPOCAS_LOTE} épocas")
         self.btn_treinar.setStyleSheet(tema.qss_pill())
+        self.btn_treinar.setToolTip(
+            "Ajusta os pesos por 500 épocas com o estímulo atual (ou com os 3, se marcado). "
+            "Clique de novo para pausar: o ponto alcançado fica guardado.")
         self.btn_treinar.clicked.connect(self.treinar)
         self.btn_reiniciar = QPushButton("Reiniciar pesos")
         self.btn_reiniciar.setStyleSheet(tema.qss_pill())
+        self.btn_reiniciar.setToolTip("Volta aos pesos iniciais e apaga a curva. Indisponível durante o treino.")
         self.btn_reiniciar.clicked.connect(self.reiniciar)
         botoes.addWidget(self.btn_treinar)
         botoes.addWidget(self.btn_reiniciar)
         corpo.addLayout(botoes)
         self.curva = CurvaPerda()
+        self.curva.setToolTip("Perda (erro) por época, em escala logarítmica: quanto mais baixa, melhor a rede "
+                              "responde aos alvos.")
         corpo.addWidget(self.curva)
         self.saida_lbl = QLabel()
         self.saida_lbl.setStyleSheet(f"color: {tema.TEXTO.name()}; background: transparent; font-size: 11px;")
         corpo.addWidget(self.saida_lbl)
-        self.rotulo = QLabel("Mexa nas entradas: a rede responde na hora.")
+        self.rotulo = QLabel("Mexa nas entradas: a rede responde na hora e uma onda percorre a rede.")
+        self.rotulo.setWordWrap(True)
         self.rotulo.setStyleSheet(f"color: {tema.FRACO.name()}; font-family: '{tema.FONTE}'; font-size: 10px;")
         corpo.addWidget(self.rotulo)
+        self.limites = QLabel("limites: entradas e alvos de 0 a 1 · 500 épocas por clique · "
+                              "guarda até 5000 épocas (a curva mostra as últimas 600)")
+        self.limites.setWordWrap(True)
+        self.limites.setStyleSheet(f"color: {tema.FRACO.name()}; font-family: '{tema.FONTE}'; font-size: 9px;")
+        corpo.addWidget(self.limites)
         self._prever()
 
     def paintEvent(self, _ev):
@@ -453,14 +654,36 @@ class LabMLP(FloatingWidget):
         self.saida_lbl.setText(
             f"saída y1 {saida[0]:.3f} · y2 {saida[1]:.3f}  |  erro (MSE) {NeuralNetwork.mse(alvo, saida):.5f}"
         )
+        if self._x_visto is None or not np.allclose(x, self._x_visto):
+            self.desenho.disparar()           # só uma entrada nova dispara a onda; o treino não repete
+        self._x_visto = x.copy()
+
+    def aplicar_ponto(self, k):
+        """Carrega um estímulo pronto nas entradas e no alvo, de uma vez (uma só atualização da rede)."""
+        ponto = PONTOS[k]
+        todos = self.sl_entrada + self.sl_alvo
+        for sl, valor in zip(todos, ponto["X"] + ponto["Y"]):
+            sl.blockSignals(True)
+            sl.setValue(round(valor * 100))
+            sl.blockSignals(False)
+        for linha, sl in enumerate(todos):
+            self.lbl_valor[linha].setText(f"{sl.value() / 100:.2f}")
+        self.explica.setText(f"{ponto['nome']} · {ponto['tema']}: {ponto['explica']}")
+        self._prever()
 
     def treinar(self):
-        """Inicia o treino com as entradas e alvos atuais; com treino rodando, pausa."""
+        """Inicia o treino com o estímulo atual (ou com os três, se marcado); com treino rodando, pausa."""
         if self._treino_task is not None:
             self.cancelar_treino()
             return
-        X = self._valores_entrada().reshape(1, 6)
-        Y = self._valores_alvo().reshape(1, 2)
+        if self.usar_pontos.isChecked():
+            X = np.array([p["X"] for p in PONTOS], dtype=float)
+            Y = np.array([p["Y"] for p in PONTOS], dtype=float)
+            descricao = "os 3 estímulos juntos"
+        else:
+            X = self._valores_entrada().reshape(1, 6)
+            Y = self._valores_alvo().reshape(1, 2)
+            descricao = "o estímulo atual"
         task = _TreinoTask(_copia_pesos(self.rede), X, Y, EPOCAS_LOTE, TAXA, threading.Event())
         task.signals.progresso.connect(self._progresso)
         task.signals.concluido.connect(self._treino_concluido)
@@ -469,8 +692,10 @@ class LabMLP(FloatingWidget):
         self._treino_task = task
         self.btn_treinar.setText("Pausar")
         self.curva.pulsar(True)
+        self.desenho.definir_continuo(True)
         self.btn_reiniciar.setEnabled(False)
-        self.rotulo.setText("Treinando em segundo plano…")
+        self.usar_pontos.setEnabled(False)
+        self.rotulo.setText(f"Treinando com {descricao} em segundo plano…")
         self._pool.start(task)
 
     def _aplicar(self, pesos):
@@ -506,8 +731,10 @@ class LabMLP(FloatingWidget):
     def _treino_liberado(self, _task):
         self._treino_task = None
         self.curva.pulsar(False)
+        self.desenho.definir_continuo(False)
         self.btn_treinar.setText(f"Treinar {EPOCAS_LOTE} épocas")
         self.btn_reiniciar.setEnabled(True)
+        self.usar_pontos.setEnabled(True)
 
     def reiniciar(self):
         """Volta aos pesos iniciais e apaga a curva; só quando não há treino rodando."""

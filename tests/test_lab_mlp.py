@@ -139,3 +139,88 @@ def test_arrastar_pelo_grafico_move_o_painel(tmp_path):
     QTest.mouseRelease(lab.curva, Qt.LeftButton, Qt.NoModifier, centro + QPoint(40, 30))
     assert lab.pos() != antes
     lab.close()
+
+
+def test_estimulos_prontos_ficam_dentro_dos_limites_dos_sliders():
+    assert len(lab_mlp.PONTOS) == 3
+    for ponto in lab_mlp.PONTOS:
+        assert len(ponto["X"]) == 6 and len(ponto["Y"]) == 2
+        assert all(0.0 <= v <= 1.0 for v in ponto["X"] + ponto["Y"])
+        assert ponto["dica"] and ponto["explica"]
+
+
+def test_sliders_respeitam_o_limite_de_entrada(tmp_path):
+    lab = _lab(tmp_path)
+    for sl in lab.sl_entrada + lab.sl_alvo:
+        assert sl.minimum() == 0 and sl.maximum() == 100
+    lab.close()
+
+
+def test_aplicar_estimulo_carrega_entradas_e_alvo_e_explica(tmp_path):
+    lab = _lab(tmp_path)
+    lab.aplicar_ponto(1)
+    valores = [sl.value() for sl in lab.sl_entrada + lab.sl_alvo]
+    assert valores == [round(v * 100) for v in lab_mlp.PONTOS[1]["X"] + lab_mlp.PONTOS[1]["Y"]]
+    assert "classe B" in lab.explica.text()
+    assert lab.lbl_valor[0].text() == f"{lab_mlp.PONTOS[1]['X'][0]:.2f}"
+    lab.close()
+
+
+def test_entrada_nova_dispara_a_onda_e_ela_para_sozinha(tmp_path):
+    lab = _lab(tmp_path)
+    lab.show()
+    lab.sl_entrada[0].setValue(50)
+    assert lab.desenho._t is not None and lab.desenho._timer.isActive()
+    for _ in range(int(lab_mlp.DURACAO * 1000 / lab_mlp.RedeWidget.QUADRO_MS) + 5):
+        lab.desenho._quadro()
+    assert lab.desenho._t is None and not lab.desenho._timer.isActive()
+    lab.close()
+
+
+def test_mudar_so_a_resposta_nao_dispara_a_onda(tmp_path):
+    lab = _lab(tmp_path)
+    lab.show()
+    for _ in range(100):
+        lab.desenho._quadro()
+    lab.sl_alvo[0].setValue(30)
+    assert lab.desenho._t is None
+    lab.close()
+
+
+def test_treino_continuo_repete_a_onda_ate_parar(tmp_path):
+    lab = _lab(tmp_path)
+    lab.show()
+    lab.desenho.definir_continuo(True)
+    for _ in range(int(lab_mlp.DURACAO * 3 * 1000 / lab_mlp.RedeWidget.QUADRO_MS)):
+        lab.desenho._quadro()
+    assert lab.desenho._t is not None and lab.desenho._timer.isActive()
+    lab.desenho.definir_continuo(False)
+    for _ in range(int(lab_mlp.DURACAO * 1000 / lab_mlp.RedeWidget.QUADRO_MS) + 5):
+        lab.desenho._quadro()
+    assert lab.desenho._t is None
+    lab.close()
+
+
+def test_desenho_com_coreografia_pinta_sem_erro(tmp_path):
+    lab = _lab(tmp_path)
+    lab.resize(480, 760)
+    lab.show()
+    lab.desenho.disparar()
+    for _ in range(40):
+        lab.desenho._quadro()
+    imagem = lab.desenho.grab().toImage()
+    lab.close()
+    assert imagem.width() > 0
+
+
+def test_treino_com_os_tres_estimulos_usa_tres_linhas():
+    X = np.array([p["X"] for p in lab_mlp.PONTOS], dtype=float)
+    Y = np.array([p["Y"] for p in lab_mlp.PONTOS], dtype=float)
+    concluidos, progresso = [], []
+    task = lab_mlp._TreinoTask(_pesos_iniciais(), X, Y, 20, 0.5, threading.Event())
+    task.signals.concluido.connect(concluidos.append)
+    task.signals.progresso.connect(progresso.append)
+    task.run()
+    perdas = [v for p in progresso for v in p["perdas"]] + concluidos[0]["perdas"]
+    assert concluidos[0]["epoca"] == 20 and len(perdas) == 20
+    assert perdas[-1] < perdas[0]
