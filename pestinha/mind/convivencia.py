@@ -6,8 +6,7 @@ Três partes, todas locais:
   dispensou travessuras, arremessou ou prendeu o pet. Vira fato em texto para o Ollama.
 - Aprendizado de falas: cada fala mostrada ganha ponto se você reagir logo depois (cutucar ou
   carinho) e perde um pouco se for ignorada. Falas que você responde saem mais vezes.
-- Reações configuradas (memory/pets/<pet>/reacoes.json, aba Diagramas): gatilho -> fala inicial ->
-  espera -> se você reagir, fala e ação A; se não, fala e ação B.
+- As reações do pet agora são diagramas (grafos) em pestinha/grafos/persona.py.
 
 Nada disso sai do PC. As falas de IA são pedidas ao Ollama local pela ponte, em worker.
 """
@@ -150,65 +149,6 @@ class Convivencia:
             write_json(self.path, {"contagens": self.contagens, "pontos": self.pontos}, indent=1)
         except OSError as error:
             log(f"[convivência] não salvou a memória: {error}")
-
-
-class Reacoes:
-    """Reações configuradas pelo usuário: gatilho -> fala -> espera -> ramo sim ou não."""
-
-    def __init__(self, path):
-        self.path = path
-        self.ia = True
-        self.regras = normalizar_regras(PADRAO["regras"])
-        self._pendentes = []      # [(regra, quando)] esperando a sua reação
-
-    def load(self):
-        dados = read_json(self.path, default=None)
-        self.definir(dados if dados is not None else PADRAO)
-
-    def definir(self, bruto, salvar=False):
-        """Aceita o formato do arquivo ({ia, regras}) ou só a lista de regras; valida tudo."""
-        if isinstance(bruto, dict):
-            self.ia = bruto.get("ia") is not False
-            bruto = bruto.get("regras")
-        self.regras = normalizar_regras(bruto)
-        self._pendentes = []
-        if salvar:
-            self.salvar()
-
-    def exportar(self):
-        return {"ia": self.ia, "regras": self.regras, "gatilhos": GATILHOS, "acoes": ACOES}
-
-    def salvar(self):
-        try:
-            write_json(self.path, {"ia": self.ia, "regras": self.regras}, indent=1)
-        except OSError as error:
-            log(f"[reações] não salvou: {error}")
-
-    def disparar(self, gatilho, now):
-        """Um gatilho aconteceu: devolve a fala inicial da regra (ou None) e espera a sua reação."""
-        regra = next((r for r in self.regras if r["ativa"] and r["gatilho"] == gatilho), None)
-        if regra is None:
-            return None
-        self._pendentes = [(r, q) for r, q in self._pendentes if r["id"] != regra["id"]] + [(regra, now)]
-        return {"texto": regra["texto"], "tom": regra["tom"], "voz": regra["voz"]}
-
-    def reagiu(self, now):
-        """Você reagiu a tempo: as regras que esperavam seguem o ramo sim."""
-        dentro = [(r, q) for r, q in self._pendentes if now - q <= r["espera"]]
-        self._pendentes = [p for p in self._pendentes if p not in dentro]
-        return [self._ramo(r, "sim") for r, _ in dentro]
-
-    def expirar(self, now):
-        """Passou o tempo sem reação: as regras pendentes seguem o ramo não."""
-        fora = [(r, q) for r, q in self._pendentes if now - q > r["espera"]]
-        self._pendentes = [p for p in self._pendentes if p not in fora]
-        return [self._ramo(r, "nao") for r, _ in fora]
-
-    @staticmethod
-    def _ramo(regra, ramo):
-        saida = regra[ramo]
-        return {"texto": saida["texto"], "acao": saida["acao"], "tom": regra["tom"],
-                "voz": regra["voz"] or saida["acao"] == "falar_voz"}
 
 
 def ler_persona(pasta):

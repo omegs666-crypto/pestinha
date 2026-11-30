@@ -1,284 +1,386 @@
 (() => {
   'use strict';
   const $ = s => document.querySelector(s);
-  const triggerNames = {
-    manual: 'Início manual', mensagem: 'Mensagem recebida', bravo: 'Emoção: bravo', feliz: 'Emoção: feliz',
-    contente: 'Emoção: contente', curioso: 'Emoção: curioso', triste: 'Emoção: triste',
-    observando: 'Emoção: observando', assustado: 'Emoção: assustado',
-    preso: 'Pet preso', fuga: 'Pet escapou', notebook: 'Sentou no notebook',
-    arremesso: 'Pet arremessado', dispensa: 'Travessura dispensada',
-    cutucada: 'Você cutucou', carinho: 'Você fez carinho',
+  const NS = 'http://www.w3.org/2000/svg';
+  const params = new URLSearchParams(location.search);
+  const TIPO = params.get('tipo') === 'automacao' ? 'automacao' : 'persona';
+  const DIRETO = window.parent === window;
+  const LARGURA = 226, PORTA_Y = 39, PORTA_SIM = 57, PORTA_NAO = 76;
+  const ICONES = { gatilho: '↯', condicao: '◇', espera: '◷', esperar_reacao: '⧗', acao: '↗', fim: '✓' };
+  const TEXTOS = {
+    persona: { sub: 'PERSONA DO PET', titulo: 'Persona do pet', rodape: 'Falas, gestos e reações do pet. Os modelos trazem reações adversas prontas para editar.' },
+    automacao: { sub: 'AUTOMAÇÃO LOCAL', titulo: 'Automações', rodape: 'Só ações locais e apps que você cadastrou. Nada executa código.' },
   };
-  const titles = { gatilho: 'Gatilho', condicao: 'Condição', espera: 'Esperar', acao: 'Ação', fim: 'Fim' };
-  const icons = { gatilho: '↯', condicao: '◇', espera: '◷', acao: '↗', fim: '✓' };
-  const fields = {
-    evento: 'Evento', mensagem: 'Mensagem recebida', emocao: 'Emoção', energia: 'Energia (%)',
-    estimulacao: 'Estimulação (%)', contato: 'Contato (%)', atividade: 'Atividade', pausado: 'Pausado',
-  };
-  const freshId = prefix => prefix + '-' + (crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(16).slice(2, 10));
-  const makeNode = (tipo, x, y) => {
-    const names = { gatilho: 'Início manual', condicao: 'Verificar condição', espera: 'Esperar', acao: 'Nova ação', fim: 'Fim' };
-    const configs = {
-      gatilho: { evento: 'manual' },
-      condicao: { campo: 'energia', operador: 'maior', valor: 30 },
-      espera: { segundos: 3 },
-      acao: { acao: 'falar', texto: 'O fluxo local está funcionando.' },
-      fim: {},
-    };
-    return { id: freshId(tipo), tipo, nome: names[tipo], x, y, config: { ...configs[tipo] } };
-  };
-  const demonstracao = () => {
-    const a = makeNode('gatilho', 60, 100), b = makeNode('condicao', 330, 100);
-    const c = makeNode('acao', 630, 70), d = makeNode('espera', 630, 285);
-    d.config.segundos = 3;
-    const e = makeNode('acao', 900, 285);
-    e.config = { acao: 'falar_voz', texto: 'Estou precisando recarregar.' };
-    a.nome = 'Iniciar teste'; b.nome = 'Checar energia'; c.nome = 'Falar com você';
-    d.nome = 'Esperar recarga'; e.nome = 'Avisar em voz';
-    return { versao: 1, ativo: false, nos: [a, b, c, d, e], arestas: [
-      { id: freshId('e'), origem: a.id, porta: 'saida', destino: b.id },
-      { id: freshId('e'), origem: b.id, porta: 'sim', destino: c.id },
-      { id: freshId('e'), origem: b.id, porta: 'nao', destino: d.id },
-      { id: freshId('e'), origem: d.id, porta: 'saida', destino: e.id },
-    ] };
-  };
-
   const viewport = $('#viewport'), world = $('#world'), layer = $('#nodes'), wires = $('#wires');
-  const state = { graph: demonstracao(), selected: null, scale: .58, panX: 12, panY: 15, connect: null, saveTimer: 0 };
-  const say = text => {
-    const live = $('#live'); live.textContent = text; live.classList.add('visivel');
-    clearTimeout(live._timer); live._timer = setTimeout(() => live.classList.remove('visivel'), 2400);
-  };
-  const nodeById = id => state.graph.nos.find(n => n.id === id);
-  const setWorld = () => { world.style.transform = `translate(${state.panX}px,${state.panY}px) scale(${state.scale})`; $('#zoom').textContent = Math.round(state.scale * 100) + '%'; };
-  function saveSoon() {
+  const state = { grafo: null, catalogo: null, apps: [], selecionado: null, mostrarApps: false,
+                  escala: .6, panX: 16, panY: 16, conectar: null, timerSalvar: 0 };
+  let ponte = null;
+
+  const freshId = p => p + '-' + (crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(16).slice(2, 10));
+  const el = (tag, classe, texto) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texto != null) e.textContent = texto; return e; };
+  const nomeDe = (lista, id) => (lista || []).find(i => i.id === id)?.nome || id || '';
+  const tipoDe = id => state.catalogo.tipos.find(t => t.id === id);
+  const nodeById = id => state.grafo.nos.find(n => n.id === id);
+  const say = text => { const live = $('#live'); live.textContent = text; live.classList.add('visivel'); clearTimeout(live._t); live._t = setTimeout(() => live.classList.remove('visivel'), 2400); };
+
+  function enviar(msg) {
+    if (!DIRETO) return window.parent.postMessage(msg, '*');
+    if (!ponte) return;
+    if (msg.tipo === 'pedir') ponte.carregar(msg.nome, t => receber({ tipo: 'dados', nome: msg.nome, texto: t }));
+    else if (msg.tipo === 'salvar') ponte.salvar(msg.nome, msg.dados);
+    else if (msg.tipo === 'testar') ponte.testar_grafo(msg.nome, msg.evento, msg.texto, msg.dados);
+    else if (msg.tipo === 'janela') ponte.abrir_editor(msg.nome);
+  }
+  function receber(d) {
+    if (!d || !d.texto) return;
+    const dados = JSON.parse(d.texto);
+    if (d.nome === 'automacao_apps') { state.apps = dados.apps || []; renderInspector(); }
+    else if (d.nome === TIPO) { state.grafo = dados.grafo; state.catalogo = dados.catalogo; render(); }
+  }
+  window.addEventListener('message', e => { if (e.source === window.parent && e.data?.tipo === 'dados') receber(e.data); });
+  function iniciar() {
+    enviar({ tipo: 'pedir', nome: TIPO });
+    if (TIPO === 'automacao') enviar({ tipo: 'pedir', nome: 'automacao_apps' });
+  }
+
+  function configurarTela() {
+    const t = TEXTOS[TIPO];
+    $('#marca-sub').textContent = t.sub; $('#marca-titulo').textContent = t.titulo; $('#rodape').textContent = t.rodape;
+    $('#insp-titulo').textContent = 'Selecione um bloco';
+    $('#rotulo-ia').hidden = TIPO !== 'persona';
+    $('#apps-botao').hidden = TIPO !== 'automacao';
+    $('#janela').hidden = DIRETO;
+    $('#legenda').textContent = 'Arraste uma saída até uma entrada · Del remove · Esc cancela';
+  }
+
+  function salvarDepois() {
     $('#salvo').textContent = 'Salvando…'; $('#salvo').classList.add('pendente');
-    clearTimeout(state.saveTimer);
-    state.saveTimer = setTimeout(() => {
-      window.parent.postMessage({ tipo: 'salvar', nome: 'grafo', dados: JSON.stringify(state.graph) }, '*');
+    clearTimeout(state.timerSalvar);
+    state.timerSalvar = setTimeout(() => {
+      enviar({ tipo: 'salvar', nome: TIPO, dados: JSON.stringify(state.grafo) });
       $('#salvo').textContent = 'Salvo neste computador'; $('#salvo').classList.remove('pendente');
     }, 280);
   }
+  function mudou() { renderNodes(); renderWires(); renderInspector(); salvarDepois(); }
 
+  function setWorld() {
+    world.style.transform = `translate(${state.panX}px,${state.panY}px) scale(${state.escala})`;
+    $('#zoom').textContent = Math.round(state.escala * 100) + '%';
+  }
+  function mundo(ev) {
+    const r = viewport.getBoundingClientRect();
+    return { x: (ev.clientX - r.left - state.panX) / state.escala, y: (ev.clientY - r.top - state.panY) / state.escala };
+  }
+  function centro() {
+    return { x: Math.round((viewport.clientWidth / 2 - state.panX) / state.escala), y: Math.round((viewport.clientHeight / 2 - state.panY) / state.escala) };
+  }
+
+  function resumo(n) {
+    const c = n.config || {}, cat = state.catalogo;
+    if (n.tipo === 'gatilho') return nomeDe(cat.gatilhos, c.evento) + (c.filtro ? ` · “${c.filtro}”` : '');
+    if (n.tipo === 'condicao') return `${nomeDe(cat.campos, c.campo)} ${nomeDe(cat.operadores, c.operador)} “${c.valor ?? ''}”`;
+    if (n.tipo === 'espera') return `Pausa de ${c.segundos} s`;
+    if (n.tipo === 'esperar_reacao') return `Até ${c.segundos} s por uma reação sua`;
+    if (n.tipo === 'acao') return nomeDe(cat.acoes, c.acao) + (c.texto ? `: ${String(c.texto).slice(0, 36)}` : '');
+    return 'Encerra este caminho';
+  }
+  function saidaXY(n, porta) {
+    return { x: n.x + LARGURA, y: n.y + (porta === 'sim' ? PORTA_SIM : porta === 'nao' ? PORTA_NAO : PORTA_Y) };
+  }
+  function curva(a, b, classe) {
+    const c = Math.max(40, Math.abs(b.x - a.x) * .45);
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('class', classe);
+    p.setAttribute('d', `M ${a.x} ${a.y} C ${a.x + c} ${a.y}, ${b.x - c} ${b.y}, ${b.x} ${b.y}`);
+    return p;
+  }
   function renderWires() {
     wires.replaceChildren();
-    for (const edge of state.graph.arestas) {
-      const from = nodeById(edge.origem), to = nodeById(edge.destino);
-      if (!from || !to) continue;
-      const sy = from.y + (from.tipo === 'condicao' ? (edge.porta === 'sim' ? 57 : 76) : 39);
-      const sx = from.x + 226, tx = to.x, ty = to.y + 39;
-      const curve = Math.max(40, Math.abs(tx - sx) * .45);
-      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      path.setAttribute('d', `M ${sx} ${sy} C ${sx + curve} ${sy}, ${tx - curve} ${ty}, ${tx} ${ty}`);
-      path.setAttribute('class', 'wire'); wires.append(path);
+    for (const a of state.grafo.arestas) {
+      const de = nodeById(a.origem), para = nodeById(a.destino);
+      if (de && para) wires.append(curva(saidaXY(de, a.porta), { x: para.x, y: para.y + PORTA_Y }, 'wire'));
     }
-    if (state.connect) {
-      const { x, y, from, port } = state.connect, n = nodeById(from);
-      if (n) {
-        const sy = n.y + (n.tipo === 'condicao' ? (port === 'sim' ? 57 : 76) : 39);
-        const sx = n.x + 226, curve = Math.max(40, Math.abs(x - sx) * .45);
-        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        path.setAttribute('d', `M ${sx} ${sy} C ${sx + curve} ${sy}, ${x - curve} ${y}, ${x} ${y}`);
-        path.setAttribute('class', 'wire-preview'); wires.append(path);
-      }
+    if (state.conectar) {
+      const de = nodeById(state.conectar.de);
+      if (de) wires.append(curva(saidaXY(de, state.conectar.porta), { x: state.conectar.x, y: state.conectar.y }, 'wire-preview'));
     }
   }
 
-  function summary(n) {
-    const c = n.config;
-    if (n.tipo === 'gatilho') return triggerNames[c.evento] || 'Evento local';
-    if (n.tipo === 'condicao') return `${fields[c.campo] || c.campo} ${({ igual: '=', diferente: '≠', contem: 'contém', maior: '>', menor: '<' })[c.operador]} ${c.valor}`;
-    if (n.tipo === 'espera') return `Pausa de ${c.segundos} s`;
-    if (n.tipo === 'fim') return 'Encerra este caminho';
-    return ({ falar: 'Balão do Pestinha', falar_voz: 'Balão + voz', emocao: `Emoção: ${c.emocao}`, carinho: 'Reação de carinho', painel: `Abrir painel: ${c.painel}` })[c.acao] || 'Ação local';
-  }
-  function makePort(className, attrs = {}) {
-    const p = document.createElement('button'); p.type = 'button'; p.className = 'port ' + className;
-    Object.entries(attrs).forEach(([k, v]) => p.dataset[k] = v); p.setAttribute('aria-label', className === 'in' ? 'Entrada do nó' : 'Saída do nó');
-    return p;
+  function cartao(n) {
+    const info = tipoDe(n.tipo) || { nome: n.tipo, portas: [] };
+    const box = el('article', 'node' + (state.selecionado === n.id ? ' selecionado' : ''));
+    box.dataset.id = n.id; box.dataset.type = n.tipo;
+    box.style.left = n.x + 'px'; box.style.top = n.y + 'px';
+    const head = el('div', 'node-head');
+    head.append(el('span', 'node-icon', ICONES[n.tipo] || '•'), el('span', 'node-title', n.nome || info.nome), el('span', 'node-type', info.nome));
+    box.append(head, el('div', 'node-body', resumo(n)));
+    if (n.tipo !== 'gatilho') { const e = el('button', 'port in'); e.type = 'button'; e.dataset.in = '1'; e.setAttribute('aria-label', 'Entrada'); box.append(e); }
+    for (const p of info.portas) {
+      const s = el('button', 'port out'); s.type = 'button'; s.dataset.out = p; s.setAttribute('aria-label', `Saída ${p}`);
+      box.append(s);
+      if (p === 'sim' || p === 'nao') box.append(el('span', 'port-label ' + p, p === 'sim' ? 'Sim' : 'Não'));
+    }
+    head.addEventListener('pointerdown', ev => iniciarMover(ev, n));
+    box.addEventListener('pointerdown', ev => { if (!ev.target.closest('.port')) selecionar(n.id); });
+    return box;
   }
   function renderNodes() {
     layer.replaceChildren();
-    for (const n of state.graph.nos) {
-      const box = document.createElement('article');
-      box.className = 'node' + (state.selected === n.id ? ' selecionado' : '');
-      box.dataset.id = n.id; box.dataset.type = n.tipo;
-      box.style.left = n.x + 'px'; box.style.top = n.y + 'px';
-      const head = document.createElement('div'); head.className = 'node-head';
-      const icon = document.createElement('span'); icon.className = 'node-icon'; icon.textContent = icons[n.tipo];
-      const title = document.createElement('span'); title.className = 'node-title'; title.textContent = n.nome || titles[n.tipo];
-      const type = document.createElement('span'); type.className = 'node-type'; type.textContent = n.tipo;
-      head.append(icon, title, type);
-      const body = document.createElement('div'); body.className = 'node-body'; body.textContent = summary(n);
-      box.append(head, body);
-      if (n.tipo !== 'gatilho') box.append(makePort('in', { in: '1' }));
-      if (n.tipo === 'condicao') {
-        const sim = makePort('out', { out: 'sim' }), nao = makePort('out', { out: 'nao' });
-        const ls = document.createElement('span'); ls.className = 'port-label sim'; ls.textContent = 'Sim';
-        const ln = document.createElement('span'); ln.className = 'port-label nao'; ln.textContent = 'Não';
-        box.append(sim, nao, ls, ln);
-      } else if (n.tipo !== 'fim') box.append(makePort('out', { out: 'saida' }));
-      box.addEventListener('pointerdown', e => {
-        if (e.target.closest('.port')) return;
-        selectNode(n.id);
-      });
-      head.addEventListener('pointerdown', e => startMove(e, n));
-      layer.append(box);
-    }
+    for (const n of state.grafo.nos) layer.append(cartao(n));
   }
-
-  function selectNode(id) {
-    state.selected = id;
-    layer.querySelectorAll('.node').forEach(el => el.classList.toggle('selecionado', el.dataset.id === id));
+  function selecionar(id) {
+    state.selecionado = id;
+    layer.querySelectorAll('.node').forEach(b => b.classList.toggle('selecionado', b.dataset.id === id));
     renderInspector();
   }
+  function iniciarMover(ev, n) {
+    if (ev.button !== 0) return;
+    ev.preventDefault(); ev.stopPropagation();
+    selecionar(n.id);
+    const x0 = ev.clientX, y0 = ev.clientY, nx = n.x, ny = n.y;
+    const mover = e => {
+      n.x = Math.round(nx + (e.clientX - x0) / state.escala); n.y = Math.round(ny + (e.clientY - y0) / state.escala);
+      renderNodes(); renderWires();
+    };
+    const soltar = () => { document.removeEventListener('pointermove', mover); mudou(); };
+    document.addEventListener('pointermove', mover);
+    document.addEventListener('pointerup', soltar, { once: true });
+  }
 
-  function startMove(e, n) {
-    if (e.button !== 0) return;
-    e.preventDefault(); e.stopPropagation();
-    selectNode(n.id);
-    const startX = e.clientX, startY = e.clientY, x = n.x, y = n.y;
-    const move = ev => { n.x = Math.round(x + (ev.clientX - startX) / state.scale); n.y = Math.round(y + (ev.clientY - startY) / state.scale); renderNodes(); renderWires(); };
-    const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); changed(); };
-    document.addEventListener('pointermove', move); document.addEventListener('pointerup', up, { once: true });
+  function criarAresta(de, porta, para) {
+    state.conectar = null;
+    if (de !== para && !state.grafo.arestas.some(a => a.origem === de && a.porta === porta && a.destino === para)) {
+      state.grafo.arestas.push({ id: freshId('e'), origem: de, porta, destino: para });
+      mudou();
+    } else renderWires();
   }
-  function changed() { state.graph.configurado = true; renderNodes(); renderWires(); renderInspector(); saveSoon(); }
-
-  function label(text) { const l = document.createElement('label'); l.className = 'campo'; l.append(document.createElement('span')); l.firstChild.textContent = text; return l; }
-  function field(text, control, change) {
-    const l = label(text); l.append(control); control.addEventListener('change', () => { change(control.value); changed(); }); return l;
-  }
-  function select(options, current) {
-    const s = document.createElement('select');
-    Object.entries(options).forEach(([v, name]) => { const o = document.createElement('option'); o.value = v; o.textContent = name; o.selected = v === String(current); s.append(o); });
-    return s;
-  }
-  function input(value, type = 'text') { const i = document.createElement('input'); i.type = type; i.value = value ?? ''; return i; }
-  function renderInspector() {
-    const n = nodeById(state.selected), body = $('#insp-body');
-    body.replaceChildren(); $('#remover').hidden = !n;
-    $('#insp-titulo').textContent = n ? (n.nome || titles[n.tipo]) : 'Selecione um nó';
-    if (!n) { const p = document.createElement('p'); p.className = 'vazio'; p.textContent = 'Clique em um bloco do fluxo para editar seus parâmetros.'; body.append(p); return; }
-    const c = n.config;
-    const nome = input(n.nome || titles[n.tipo]);
-    nome.maxLength = 60;
-    body.append(field('Nome do nó', nome, v => n.nome = v.slice(0, 60)));
-    if (n.tipo === 'gatilho') {
-      body.append(field('Evento de início', select(triggerNames, c.evento), v => c.evento = v));
-      body.append(note('O fluxo começa quando o evento selecionado acontece. O botão “Testar fluxo” simula este gatilho.'));
-    } else if (n.tipo === 'condicao') {
-      body.append(field('Dado local', select(fields, c.campo), v => { c.campo = v; }));
-      body.append(field('Operador', select({ igual: 'é igual a', diferente: 'é diferente de', contem: 'contém', maior: 'maior que', menor: 'menor que' }, c.operador), v => c.operador = v));
-      if (c.campo === 'pausado') {
-        body.append(field('Valor', select({ true: 'Sim', false: 'Não' }, String(c.valor)), v => c.valor = v === 'true'));
-      } else {
-        const numeric = ['energia', 'estimulacao', 'contato'].includes(c.campo);
-        body.append(field('Valor', input(c.valor, numeric ? 'number' : 'text'), v => c.valor = numeric ? Number(v) || 0 : v));
-      }
-      body.append(note('Conecte as saídas Sim e Não a caminhos diferentes.'));
-    } else if (n.tipo === 'espera') {
-      const i = input(c.segundos, 'number'); i.min = 0; i.max = 120; i.step = 1;
-      body.append(field('Duração (segundos)', i, v => c.segundos = Math.max(0, Math.min(120, Number(v) || 0))));
-    } else if (n.tipo === 'acao') {
-      body.append(field('Ação permitida', select({ falar: 'Falar no balão', falar_voz: 'Falar com voz', emocao: 'Expressar emoção', carinho: 'Ficar contente', painel: 'Abrir painel' }, c.acao), v => { c.acao = v; changed(); }));
-      if (c.acao === 'falar' || c.acao === 'falar_voz') {
-        const t = document.createElement('textarea'); t.maxLength = 500; t.value = c.texto || '';
-        body.append(field('Mensagem', t, v => c.texto = v));
-      } else if (c.acao === 'emocao') {
-        body.append(field('Emoção', select({ feliz: 'Feliz', contente: 'Contente', curioso: 'Curioso', bravo: 'Bravo', triste: 'Triste', assustado: 'Assustado', observando: 'Observando' }, c.emocao), v => c.emocao = v));
-        const sec = input(c.segundos || 2, 'number'); sec.min = .1; sec.max = 10; sec.step = .1;
-        body.append(field('Duração (segundos)', sec, v => c.segundos = Math.max(.1, Math.min(10, Number(v) || 2))));
-      } else if (c.acao === 'painel') {
-        body.append(field('Painel', select({ neural: 'Monitor neural', greve: 'Painel de protesto', mlp: 'Laboratório MLP' }, c.painel), v => c.painel = v));
-      }
-      body.append(note('As ações são locais e limitadas aos recursos do Pestinha; este editor não executa scripts externos.'));
-    } else {
-      body.append(note('Este caminho termina aqui.'));
+  layer.addEventListener('pointerdown', ev => {
+    const entrada = ev.target.closest('[data-in]');
+    if (entrada && state.conectar) {
+      ev.preventDefault(); ev.stopPropagation();
+      return criarAresta(state.conectar.de, state.conectar.porta, entrada.closest('.node').dataset.id);
     }
-  }
-  function note(text) { const p = document.createElement('p'); p.className = 'nota'; p.textContent = text; return p; }
-
-  function render() { $('#ativo').checked = state.graph.ativo; renderNodes(); renderWires(); renderInspector(); setWorld(); }
-  function addNode(tipo) {
-    const n = makeNode(tipo, Math.round((viewport.clientWidth / 2 - state.panX) / state.scale), Math.round((viewport.clientHeight / 2 - state.panY) / state.scale));
-    state.graph.nos.push(n); state.selected = n.id; $('#menu').hidden = true; changed();
-  }
-  $('#adicionar').addEventListener('click', () => { $('#menu').hidden = !$('#menu').hidden; });
-  const menu = $('#menu');
-  for (const [tipo, nome] of Object.entries({ gatilho: '＋ Gatilho', condicao: '◇ Condição', espera: '◷ Esperar', acao: '↗ Ação', fim: '✓ Fim' })) {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = nome;
-    b.addEventListener('click', () => addNode(tipo)); menu.append(b);
-  }
-  $('#remover').addEventListener('click', () => {
-    const id = state.selected; if (!id) return;
-    state.graph.nos = state.graph.nos.filter(n => n.id !== id);
-    state.graph.arestas = state.graph.arestas.filter(a => a.origem !== id && a.destino !== id);
-    state.selected = null; changed();
-  });
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { state.connect = null; $('#menu').hidden = true; renderWires(); }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && state.selected
-        && !e.target.closest('input, textarea, select')) $('#remover').click();
-  });
-  $('#ativo').addEventListener('change', e => { state.graph.ativo = e.target.checked; changed(); });
-  $('#testar').addEventListener('click', () => {
-    const trigger = state.graph.nos.find(n => n.tipo === 'gatilho');
-    if (!trigger) { say('Adicione um gatilho antes de testar.'); return; }
-    state.graph.configurado = true;
-    window.parent.postMessage({ tipo: 'testar_grafo', evento: trigger.config.evento, grafo: state.graph }, '*');
-    say('Teste iniciado para: ' + (triggerNames[trigger.config.evento] || trigger.config.evento));
-  });
-  $('#mais').addEventListener('click', () => { state.scale = Math.min(1.45, state.scale + .1); setWorld(); });
-  $('#menos').addEventListener('click', () => { state.scale = Math.max(.45, state.scale - .1); setWorld(); });
-  $('#centralizar').addEventListener('click', () => { state.panX = 12; state.panY = 15; state.scale = .58; setWorld(); });
-  viewport.addEventListener('wheel', e => { e.preventDefault(); state.scale = Math.max(.45, Math.min(1.45, state.scale + (e.deltaY < 0 ? .06 : -.06))); setWorld(); }, { passive: false });
-  viewport.addEventListener('pointerdown', e => {
-    if (e.button !== 0 || e.target.closest('.node, .zoom-controls, .menu, #adicionar')) return;
-    const x = e.clientX, y = e.clientY, px = state.panX, py = state.panY;
-    const move = ev => { state.panX = px + ev.clientX - x; state.panY = py + ev.clientY - y; setWorld(); };
-    const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); };
-    document.addEventListener('pointermove', move); document.addEventListener('pointerup', up, { once: true });
-  });
-  viewport.addEventListener('pointermove', e => {
-    if (!state.connect) return;
-    const r = viewport.getBoundingClientRect();
-    state.connect.x = (e.clientX - r.left - state.panX) / state.scale;
-    state.connect.y = (e.clientY - r.top - state.panY) / state.scale; renderWires();
-  });
-  viewport.addEventListener('click', e => {
-    if (state.connect && !e.target.closest('.node')) { state.connect = null; renderWires(); }
-    if (e.target === viewport || e.target === world || e.target === wires) state.selected = null, renderInspector(), renderNodes();
-  });
-  document.addEventListener('pointerup', e => {
-    if (!state.connect) return;
-    const target = e.target.closest && e.target.closest('[data-in]');
-    if (target) {
-      const n = target.closest('.node'), edge = { id: freshId('e'), origem: state.connect.from, porta: state.connect.port, destino: n.dataset.id };
-      if (edge.origem !== edge.destino && !state.graph.arestas.some(a => a.origem === edge.origem && a.porta === edge.porta && a.destino === edge.destino)) {
-        state.graph.arestas.push(edge); changed();
-      }
-    } else if (e.target.closest && e.target.closest('[data-out]')) {
-      say('Saída selecionada. Arraste até uma entrada ou clique em uma entrada.');
-      state.connect.dragging = false;
-      renderWires(); return;
-    }
-    state.connect = null; renderWires();
-  });
-  $('#nodes').addEventListener('pointerdown', e => {
-    const output = e.target.closest('[data-out]');
-    if (!output) return;
-    e.preventDefault(); e.stopPropagation();
-    const n = output.closest('.node');
-    selectNode(n.dataset.id);
-    state.connect = { from: n.dataset.id, port: output.dataset.out, x: n.offsetLeft + 260, y: n.offsetTop + 39 };
+    const saida = ev.target.closest('[data-out]');
+    if (!saida) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const box = saida.closest('.node');
+    selecionar(box.dataset.id);
+    state.conectar = { de: box.dataset.id, porta: saida.dataset.out, x: 0, y: 0 };
+    const p = mundo(ev); state.conectar.x = p.x; state.conectar.y = p.y;
     renderWires();
   }, true);
-  window.addEventListener('message', e => {
-    if (e.source !== window.parent || e.data?.tipo !== 'init') return;
-    const incoming = e.data.grafo;
-    if (incoming && incoming.versao && incoming.configurado && Array.isArray(incoming.nos)) state.graph = incoming;
-    else { state.graph = demonstracao(); state.graph.configurado = true; saveSoon(); }
-    render();
+  document.addEventListener('pointerup', ev => {
+    if (!state.conectar) return;
+    const entrada = ev.target.closest && ev.target.closest('[data-in]');
+    if (entrada) return criarAresta(state.conectar.de, state.conectar.porta, entrada.closest('.node').dataset.id);
+    if (ev.target.closest && ev.target.closest('[data-out]')) { say('Agora clique na entrada do bloco de destino.'); return; }
+    state.conectar = null; renderWires();
   });
-  render();
+  viewport.addEventListener('pointermove', ev => {
+    if (!state.conectar) return;
+    const p = mundo(ev); state.conectar.x = p.x; state.conectar.y = p.y; renderWires();
+  });
+  viewport.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0 || ev.target.closest('.node, .zoom-controls, .menu, .tool, .legenda')) return;
+    if (state.conectar) { state.conectar = null; renderWires(); return; }
+    selecionar(null);
+    const x0 = ev.clientX, y0 = ev.clientY, px = state.panX, py = state.panY;
+    const mover = e => { state.panX = px + e.clientX - x0; state.panY = py + e.clientY - y0; setWorld(); };
+    const soltar = () => document.removeEventListener('pointermove', mover);
+    document.addEventListener('pointermove', mover);
+    document.addEventListener('pointerup', soltar, { once: true });
+  });
+  viewport.addEventListener('wheel', ev => {
+    ev.preventDefault();
+    state.escala = Math.max(.45, Math.min(1.45, state.escala + (ev.deltaY < 0 ? .06 : -.06))); setWorld();
+  }, { passive: false });
+
+  function configPadrao(tipo) {
+    const cat = state.catalogo;
+    if (tipo === 'gatilho') return { evento: cat.gatilhos[0].id, filtro: '' };
+    if (tipo === 'condicao') return { campo: cat.campos[0].id, operador: 'igual', valor: '' };
+    if (tipo === 'espera') return { segundos: 3 };
+    if (tipo === 'esperar_reacao') return { segundos: 10 };
+    if (tipo === 'acao') return configAcao(cat.acoes[0].id);
+    return {};
+  }
+  function configAcao(acaoId) {
+    const acao = state.catalogo.acoes.find(a => a.id === acaoId);
+    const c = { acao: acaoId };
+    (acao ? acao.campos : []).forEach(f => { c[f.chave] = f.padrao ?? ''; });
+    return c;
+  }
+  function addNode(tipo, x, y) {
+    const n = { id: freshId(tipo.replace('_', '-')), tipo, nome: '', x, y, config: configPadrao(tipo) };
+    state.grafo.nos.push(n);
+    state.selecionado = n.id;
+    mudou();
+  }
+  function inserirModelo(m) {
+    const p = centro(), mapa = {};
+    const novos = m.nos.map(no => {
+      const id = freshId(no.tipo.replace('_', '-'));
+      mapa[no.ref] = id;
+      return { id, tipo: no.tipo, nome: '', x: p.x + no.x, y: p.y + no.y, config: JSON.parse(JSON.stringify(no.config)) };
+    });
+    state.grafo.nos.push(...novos);
+    m.arestas.forEach(([o, porta, d]) => state.grafo.arestas.push({ id: freshId('e'), origem: mapa[o], porta, destino: mapa[d] }));
+    state.selecionado = novos[0] ? novos[0].id : null;
+    say(`Modelo “${m.nome}” inserido`);
+    mudou();
+  }
+  function removerSelecionado() {
+    const id = state.selecionado;
+    if (!id) return;
+    state.grafo.nos = state.grafo.nos.filter(n => n.id !== id);
+    state.grafo.arestas = state.grafo.arestas.filter(a => a.origem !== id && a.destino !== id);
+    state.selecionado = null;
+    mudou();
+  }
+
+  function campo(rotulo, controle) { const l = el('label', 'campo'); l.append(el('span', '', rotulo), controle); return l; }
+  function nota(texto) { return el('p', 'nota', texto); }
+  function input(valor, tipo, aoMudar, max) {
+    const i = el('input'); i.type = tipo || 'text'; i.value = valor ?? '';
+    if (max) i.maxLength = max;
+    i.addEventListener('change', () => { aoMudar(i.value); mudou(); });
+    return i;
+  }
+  function numero(valor, min, max, passo, aoMudar) {
+    const i = input(valor, 'number', v => aoMudar(Number(v)));
+    i.min = min; i.max = max; i.step = passo;
+    return i;
+  }
+  function select(itens, atual, aoMudar, vazio) {
+    const s = el('select');
+    if (vazio) s.append(opcao('', vazio, !atual));
+    itens.forEach(i => s.append(opcao(i.id, i.nome, i.id === atual)));
+    s.addEventListener('change', () => { aoMudar(s.value); mudou(); });
+    return s;
+  }
+  function opcao(valor, texto, marcada) { const o = el('option', '', texto); o.value = valor; o.selected = !!marcada; return o; }
+  function campoDaAcao(f, c, corpo) {
+    if (f.tipo === 'numero') return corpo.append(campo(f.rotulo, numero(c[f.chave], f.min, f.max, .1, v => { c[f.chave] = v; })));
+    if (f.tipo === 'opcao') return corpo.append(campo(f.rotulo, select(f.opcoes, c[f.chave], v => { c[f.chave] = v; })));
+    if (f.tipo === 'app') {
+      const vazio = state.apps.length ? 'Escolha um app' : 'Cadastre um app em “Apps permitidos”';
+      return corpo.append(campo(f.rotulo, select(state.apps, c[f.chave], v => { c[f.chave] = v; }, vazio)));
+    }
+    const longo = (f.max || 0) > 80;
+    const ctrl = longo ? el('textarea') : el('input');
+    if (!longo) ctrl.type = 'text';
+    ctrl.value = c[f.chave] ?? '';
+    if (f.max) ctrl.maxLength = f.max;
+    ctrl.addEventListener('change', () => { c[f.chave] = ctrl.value; mudou(); });
+    corpo.append(campo(f.rotulo, ctrl));
+  }
+  function painelApps(corpo) {
+    corpo.append(nota('Só estes aplicativos podem ser abertos ou fechados pelas automações. Use o caminho completo de um .exe.'));
+    state.apps.forEach(a => {
+      const linha = el('div', 'app-linha');
+      linha.append(el('span', 'app-nome', a.nome), el('span', 'app-caminho', a.caminho));
+      const x = el('button', 'app-remover', 'Remover'); x.type = 'button';
+      x.addEventListener('click', () => { state.apps = state.apps.filter(i => i.id !== a.id); salvarApps(); renderInspector(); });
+      linha.append(x);
+      corpo.append(linha);
+    });
+    const nome = el('input'); nome.type = 'text'; nome.maxLength = 40; nome.placeholder = 'Ex.: Spotify';
+    const caminho = el('input'); caminho.type = 'text'; caminho.maxLength = 260; caminho.placeholder = 'C:\\Programas\\app.exe';
+    const adicionar = el('button', 'tool primary', 'Adicionar app'); adicionar.type = 'button';
+    adicionar.addEventListener('click', () => {
+      const c = caminho.value.trim();
+      if (!c.toLowerCase().endsWith('.exe')) { say('O caminho precisa terminar em .exe'); return; }
+      state.apps.push({ id: freshId('app'), nome: nome.value.trim() || c.split(/[\\/]/).pop(), caminho: c });
+      salvarApps(); renderInspector();
+    });
+    corpo.append(campo('Nome', nome), campo('Caminho do .exe', caminho), adicionar);
+  }
+  function salvarApps() { enviar({ tipo: 'salvar', nome: 'automacao_apps', dados: JSON.stringify({ apps: state.apps }) }); }
+
+  function renderInspector() {
+    const corpo = $('#insp-body');
+    corpo.replaceChildren();
+    if (!state.grafo || !state.catalogo) { corpo.append(nota('Carregando…')); return; }
+    const n = nodeById(state.selecionado);
+    $('#remover').hidden = !n;
+    if (!n) {
+      if (state.mostrarApps && TIPO === 'automacao') { $('#insp-titulo').textContent = 'Apps permitidos'; painelApps(corpo); }
+      else { $('#insp-titulo').textContent = 'Selecione um bloco'; corpo.append(nota('Clique em um bloco para editar. Arraste uma saída até uma entrada para ligar dois blocos.')); }
+      return;
+    }
+    const info = tipoDe(n.tipo) || { nome: n.tipo };
+    const c = n.config, cat = state.catalogo;
+    $('#insp-titulo').textContent = n.nome || info.nome;
+    $('#insp-sub').textContent = info.nome.toUpperCase();
+    corpo.append(campo('Nome do bloco', input(n.nome || '', 'text', v => { n.nome = v.slice(0, 60); }, 60)));
+    if (n.tipo === 'gatilho') {
+      corpo.append(campo('Quando', select(cat.gatilhos, c.evento, v => { c.evento = v; })));
+      corpo.append(campo('Só se o texto contiver (opcional)', input(c.filtro, 'text', v => { c.filtro = v; }, 80)));
+    } else if (n.tipo === 'condicao') {
+      corpo.append(campo('Verificar', select(cat.campos, c.campo, v => { c.campo = v; })));
+      corpo.append(campo('Operador', select(cat.operadores, c.operador, v => { c.operador = v; })));
+      corpo.append(campo('Valor', input(c.valor, 'text', v => { c.valor = v; }, 200)));
+      corpo.append(nota('A saída “Sim” segue quando for verdadeiro; “Não” caso contrário.'));
+    } else if (n.tipo === 'espera' || n.tipo === 'esperar_reacao') {
+      const minimo = n.tipo === 'espera' ? 0 : 1;
+      corpo.append(campo(n.tipo === 'espera' ? 'Duração (segundos)' : 'Tempo para você reagir (segundos)',
+        numero(c.segundos, minimo, 120, 1, v => { c.segundos = v; })));
+      if (n.tipo === 'esperar_reacao') corpo.append(nota('Se você reagir a tempo (ex.: cutucar de novo), segue a saída “Sim”. Se o tempo acabar, segue “Não”.'));
+    } else if (n.tipo === 'acao') {
+      corpo.append(campo('Ação', select(cat.acoes, c.acao, v => { n.config = configAcao(v); renderInspector(); })));
+      const acao = cat.acoes.find(a => a.id === c.acao);
+      (acao ? acao.campos : []).forEach(f => campoDaAcao(f, c, corpo));
+      if (c.acao === 'fechar_app') corpo.append(nota('Pede para o app fechar como no botão X: ele pode perguntar se quer salvar.'));
+    } else corpo.append(nota('Este caminho termina aqui.'));
+    corpo.append(el('p', 'nota vazio', `Identificador: ${n.id}`));
+  }
+
+  function render() {
+    $('#ativo').checked = !!state.grafo.ativo;
+    $('#ia').checked = state.grafo.ia !== false;
+    montarMenus();
+    renderNodes(); renderWires(); renderInspector(); setWorld();
+  }
+  function montarMenus() {
+    const menu = $('#menu'); menu.replaceChildren();
+    state.catalogo.tipos.forEach(t => {
+      const b = el('button', '', `＋ ${t.nome}`); b.type = 'button';
+      b.addEventListener('click', () => { menu.hidden = true; const p = centro(); addNode(t.id, p.x, p.y); });
+      menu.append(b);
+    });
+    const modelos = $('#menu-modelos'); modelos.replaceChildren();
+    (state.catalogo.modelos || []).forEach(m => {
+      const b = el('button', ''); b.type = 'button';
+      b.append(el('strong', '', m.nome), el('small', '', m.descricao));
+      b.addEventListener('click', () => { modelos.hidden = true; inserirModelo(m); });
+      modelos.append(b);
+    });
+    $('#modelos').hidden = !(state.catalogo.modelos || []).length;
+  }
+
+  $('#adicionar').addEventListener('click', () => { $('#menu-modelos').hidden = true; $('#menu').hidden = !$('#menu').hidden; });
+  $('#modelos').addEventListener('click', () => { $('#menu').hidden = true; $('#menu-modelos').hidden = !$('#menu-modelos').hidden; });
+  $('#apps-botao').addEventListener('click', () => { state.mostrarApps = !state.mostrarApps; selecionar(null); });
+  $('#remover').addEventListener('click', removerSelecionado);
+  $('#ativo').addEventListener('change', e => { state.grafo.ativo = e.target.checked; mudou(); });
+  $('#ia').addEventListener('change', e => { state.grafo.ia = e.target.checked; mudou(); });
+  $('#janela').addEventListener('click', () => enviar({ tipo: 'janela', nome: TIPO }));
+  $('#testar').addEventListener('click', () => {
+    const gatilho = state.grafo && state.grafo.nos.find(n => n.tipo === 'gatilho');
+    if (!gatilho) { say('Adicione um gatilho antes de testar.'); return; }
+    const texto = $('#texto-teste').value || gatilho.config.filtro || '';
+    enviar({ tipo: 'testar', nome: TIPO, evento: gatilho.config.evento, texto, dados: JSON.stringify(state.grafo) });
+    say('Teste enviado: ' + nomeDe(state.catalogo.gatilhos, gatilho.config.evento));
+  });
+  $('#mais').addEventListener('click', () => { state.escala = Math.min(1.45, state.escala + .1); setWorld(); });
+  $('#menos').addEventListener('click', () => { state.escala = Math.max(.45, state.escala - .1); setWorld(); });
+  $('#centralizar').addEventListener('click', () => { state.panX = 16; state.panY = 16; state.escala = .6; setWorld(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { state.conectar = null; $('#menu').hidden = true; $('#menu-modelos').hidden = true; renderWires(); }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && state.selecionado && !e.target.closest('input, textarea, select')) removerSelecionado();
+  });
+
+  configurarTela();
+  if (DIRETO) new QWebChannel(qt.webChannelTransport, canal => { ponte = canal.objects.ponte; iniciar(); });
+  else iniciar();
 })();

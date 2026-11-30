@@ -181,4 +181,6 @@ Pestinha.
 - O editor linear Eslabón e as regras legadas de reação não são migrados nem
   substituídos. A execução do grafo é independente.
 
-**Status:** MVP inicial implementado e validado (2026-11-29).
+**Status:** substituída em 2026-11-29 pela divisão em dois diagramas, documentados em
+`docs/PERSONA.md` (reações do pet) e `docs/AUTOMACOES.md` (comandos e automações). O editor linear
+Eslabón foi removido da interface, e as reações antigas foram migradas para o novo formato.

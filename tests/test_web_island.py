@@ -13,7 +13,9 @@ import pytest  # noqa: E402
 from PySide6.QtCore import QEventLoop, QThread, QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from pestinha.mind.convivencia import Reacoes  # noqa: E402
+from pestinha.automacao.apps import Apps  # noqa: E402
+from pestinha.automacao.catalogo import criar_automacao  # noqa: E402
+from pestinha.grafos.persona import criar_persona  # noqa: E402
 from pestinha.sense import falar as falar_mod  # noqa: E402
 from pestinha.sense.audio import BANDAS, TAXA, analisar  # noqa: E402
 from pestinha.ui import web_island  # noqa: E402
@@ -30,8 +32,19 @@ class FakeApp:
         self.paths = SimpleNamespace(memory=memoria)
         self.chamadas = []
         self.floats = SimpleNamespace(toggle=lambda chave: self.chamadas.append(chave))
-        self.reacoes = Reacoes(memoria / "reacoes.json")
-        self.reacoes.load()
+        self.persona = criar_persona(memoria / "persona_grafo.json", memoria / "reacoes.json",
+                                     lambda cfg, ctx: None, lambda ms, fn: None, lambda evento="manual", texto="": {})
+        self.persona.carregar()
+        self.automacao = criar_automacao(memoria / "automacao.json", lambda cfg, ctx: None,
+                                         lambda ms, fn: None, lambda evento="manual", texto="": {})
+        self.automacao.carregar()
+        self.grafos = {"persona": self.persona, "automacao": self.automacao}
+        self.automacao_apps = Apps(memoria / "apps.json")
+        self.automacao_apps.carregar()
+        self.testes = []
+
+    def testar_grafo(self, tipo, evento, texto=""):
+        self.testes.append((tipo, evento, texto))
 
     def toggle_pause(self):
         self.paused = not self.paused
@@ -265,48 +278,31 @@ def test_pagina_carrega_com_tres_quadros_e_ponte(tmp_path):
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
-def test_modo_grafo_abre_o_editor_local(tmp_path):
+def test_modo_automacoes_abre_o_editor_local_e_testa(tmp_path):
     _qt()
     app = FakeApp(tmp_path)
-
-    class GrafoFake:
-        eventos_permitidos = {"manual"}
-
-        def __init__(self):
-            self.dados = json.dumps({"versao": 1, "ativo": False, "configurado": False, "nos": [], "arestas": []})
-
-        def exportar(self):
-            return self.dados
-
-        def definir(self, dados, salvar=False):
-            self.dados = json.dumps(dados)
-
-    app.fluxo_grafo = GrafoFake()
-    app.testes_grafo = []
-    app.disparar_grafo_teste = lambda evento: app.testes_grafo.append(evento)
     ilha = web_island.WebIlha(app)
     carga = QEventLoop()
     ilha.view.loadFinished.connect(lambda _ok: carga.quit())
     QTimer.singleShot(15_000, carga.quit)
     ilha.show()
     carga.exec()
-    _executar = lambda js: _js_pagina(ilha, js)
-    assert _executar("document.querySelector('[data-fluxo=\"grafo\"]').click(); true") is True
+    assert _js_pagina(ilha, "document.querySelector('[data-fluxo=\"automacao\"]').click(); true") is True
     espera = QEventLoop()
-    QTimer.singleShot(1800, espera.quit)
+    QTimer.singleShot(2000, espera.quit)
     espera.exec()
-    estado = _executar("""(() => {
-      const f = document.querySelector('[data-quadro="grafo"]');
+    estado = _js_pagina(ilha, """(() => {
+      const f = document.querySelector('[data-quadro="automacao"]');
       const nos = f.contentDocument ? f.contentDocument.querySelectorAll('.node').length : -1;
-      return String(!f.hidden) + ':' + f.getAttribute('src').includes('moxen/grafo/index.html') + ':' + nos;
+      return String(!f.hidden) + ':' + f.getAttribute('src').includes('tipo=automacao') + ':' + nos;
     })()""")
-    assert estado == "true:true:5"
-    assert _executar("""document.querySelector('[data-quadro="grafo"]').contentDocument
+    assert estado == "true:true:8"
+    assert _js_pagina(ilha, """document.querySelector('[data-quadro="automacao"]').contentDocument
       .querySelector('#testar').click(); true""") is True
     espera_teste = QEventLoop()
-    QTimer.singleShot(350, espera_teste.quit)
+    QTimer.singleShot(400, espera_teste.quit)
     espera_teste.exec()
-    assert app.testes_grafo == ["manual"]
+    assert app.testes == [("automacao", "email", "")]
     ilha.shutdown()
     ilha.close()
 

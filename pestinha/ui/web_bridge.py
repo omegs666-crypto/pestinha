@@ -26,7 +26,7 @@ from ..sense import ouvir as ouvir_mod
 from ..sense.envelope import envelope_wav
 from ..sense.audio import CapturaLoopback
 
-PERSISTIVEIS = {"layout", "diagrama", "voz"}
+PERSISTIVEIS = {"layout", "voz"}
 LIMITE_PERSISTENCIA = 200_000
 ESTADO_MS = 500
 LOGS_A_CADA = 4               # os logs vão junto a cada 2 s: o resto do estado é leve
@@ -69,6 +69,7 @@ class Ponte(QObject):
     modelo_pull = Signal(str)         # progresso do ollama pull do modelo fixo (JSON)
     envelope = Signal(str)          # volume da fala do LLM ao longo do tempo (para a vibração do chat)
     desgrudou = Signal()            # a pílula saiu do topo (o usuário a puxou para baixo)
+    janela_pedida = Signal(str)     # abrir o editor de um diagrama em tela cheia ("persona" ou "automacao")
     modo_mudou = Signal(str)        # "topo" (encostada) ou "livre"
     gesto = Signal(str)             # interação no pet Qt ("cutucada"|"carinho"|"arremesso") p/ o mascote reagir
     emocao = Signal(str)            # a emoção mudou AGORA (o snapshot de 500 ms chegaria atrasado)
@@ -98,6 +99,7 @@ class Ponte(QObject):
             lambda d: self.modelo_pull.emit(json.dumps(d)))
         self._ollama.pull_finished.connect(self._modelo_baixado)
         self._voz.transcribed.connect(self.transcrito)
+        self.transcrito.connect(self._voz_para_automacao)
         self._voz.error.connect(self.erro)
         self._voz.activity_changed.connect(self.voz_estado)
         # narrador: regras locais a cada estado + insight do Ollama num cliente separado do chat
@@ -167,7 +169,7 @@ class Ponte(QObject):
     def pedir_fala_ia(self):
         """Pede ao Ollama uma fala do pet no jeito dele, com o que ele lembra de você (worker)."""
         app = self.app
-        if not app.reacoes.ia or self.offline or self._pedindo_fala or app.paused or not app.pet.isVisible():
+        if not app.persona.ia or self.offline or self._pedindo_fala or app.paused or not app.pet.isVisible():
             return
         agora = time.monotonic()
         modelo = escolher_modelo(self._modelos, self._modelo_preferido)
@@ -586,19 +588,20 @@ class Ponte(QObject):
     def _arquivo(self, nome):
         return Path(self.app.paths.memory) / f"web_{nome}.json"
 
+    def _grafo_ou_apps(self, nome):
+        """Diagramas (persona, automacao) e a lista de apps permitidos: objetos que se salvam e carregam por nome."""
+        if nome == "automacao_apps":
+            return self.app.automacao_apps
+        return self.app.grafos.get(nome)
+
     @Slot(str, str)
     def salvar(self, nome, dados):
-        if nome == "grafo" and isinstance(dados, str) and len(dados) <= LIMITE_PERSISTENCIA:
+        alvo = self._grafo_ou_apps(nome)
+        if alvo is not None and isinstance(dados, str) and len(dados) <= LIMITE_PERSISTENCIA:
             try:
-                self.app.fluxo_grafo.definir(json.loads(dados), salvar=True)
-            except (ValueError, OSError):
-                log_module.log("[grafo] JSON invalido recebido da interface")
-            return
-        if nome == "reacoes" and isinstance(dados, str) and len(dados) <= LIMITE_PERSISTENCIA:
-            try:
-                self.app.reacoes.definir(json.loads(dados), salvar=True)
+                alvo.definir(json.loads(dados), salvar=True)
             except ValueError:
-                log_module.log("[reações] JSON inválido recebido da interface")
+                log_module.log(f"[{nome}] JSON inválido recebido da interface")
             return
         if nome not in PERSISTIVEIS or not isinstance(dados, str) or len(dados) > LIMITE_PERSISTENCIA:
             return
@@ -610,10 +613,9 @@ class Ponte(QObject):
 
     @Slot(str, result=str)
     def carregar(self, nome):
-        if nome == "reacoes":
-            return json.dumps(self.app.reacoes.exportar(), ensure_ascii=False)
-        if nome == "grafo":
-            return self.app.fluxo_grafo.exportar()
+        alvo = self._grafo_ou_apps(nome)
+        if alvo is not None:
+            return json.dumps(alvo.exportar(), ensure_ascii=False)
         if nome not in PERSISTIVEIS:
             return ""
         try:
@@ -623,16 +625,24 @@ class Ponte(QObject):
         except (OSError, ValueError):
             return ""
 
-    @Slot(str, str)
-    def testar_grafo(self, evento, dados):
-        fluxo = self.app.fluxo_grafo
-        if evento not in fluxo.eventos_permitidos or not isinstance(dados, str) or len(dados) > LIMITE_PERSISTENCIA:
+    @Slot(str, str, str, str)
+    def testar_grafo(self, tipo, evento, texto, dados):
+        alvo = self.app.grafos.get(tipo)
+        if alvo is None or evento not in alvo.spec.gatilhos or not isinstance(dados, str) or len(dados) > LIMITE_PERSISTENCIA:
             return
         try:
-            fluxo.definir(json.loads(dados), salvar=True)
-            self.app.disparar_grafo_teste(evento)
-        except (ValueError, OSError) as error:
-            log_module.log(f"[grafo] nao foi possivel testar: {error}")
+            alvo.definir(json.loads(dados), salvar=True)
+            self.app.testar_grafo(tipo, evento, str(texto)[:2_000])
+        except ValueError as error:
+            log_module.log(f"[{tipo}] não foi possível testar: {error}")
+
+    @Slot(str)
+    def abrir_editor(self, tipo):
+        if tipo in self.app.grafos:
+            self.janela_pedida.emit(tipo)
+
+    def _voz_para_automacao(self, texto):
+        self.app.disparar_automacao("voz", texto)
 
     # ----- chat local (Ollama) -----
     @Slot()
@@ -674,12 +684,6 @@ class Ponte(QObject):
         for m in lista:
             if isinstance(m, dict) and m.get("role") == "assistant" and "arquivo:" in str(m.get("content", "")):
                 m["content"] = re.sub(r"```arquivo:\S*\s*(.*?)```", r"\1", str(m["content"]), flags=re.S)[:4_000]
-        usuario = next((str(m.get("content", "")) for m in reversed(lista)
-                        if isinstance(m, dict) and m.get("role") == "user"), "")
-        fluxo_grafo = getattr(self.app, "fluxo_grafo", None)
-        if usuario and fluxo_grafo is not None:
-            fluxo_grafo.disparar(
-                "mensagem", self.app._contexto_grafo("mensagem", usuario[:2_000]))
         self._ollama.chat_stream_async(modelo, lista)
 
     @Slot()

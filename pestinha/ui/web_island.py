@@ -19,7 +19,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QPoint, QRect, Qt, QUrl
 from PySide6.QtGui import QColor, QGuiApplication, QRegion
-from PySide6.QtWidgets import QVBoxLayout, QWidget
+from PySide6.QtWidgets import QMainWindow, QVBoxLayout, QWidget
 
 from .ilha import Ilha
 from .web_bridge import Ponte
@@ -32,6 +32,8 @@ except ImportError:
     WEB_OK = False
 
 PAGINA = Path(__file__).resolve().parent / "web" / "index.html"
+EDITOR = Path(__file__).resolve().parent / "web" / "moxen" / "grafo" / "index.html"
+TITULOS_EDITOR = {"persona": "Persona do pet", "automacao": "Automações"}
 JANELA = (1040, 620)            # área máxima usada pela interface expandida
 REGIAO_INICIAL = (330, 0, 380, 52)
 ARQUIVO_POSICAO = "web_posicao.json"
@@ -79,6 +81,8 @@ class WebIlha(QWidget):
         self.ponte.movimento.connect(self.mover_por)
         self.ponte.soltou.connect(self.ao_soltar)
         self.ponte.desgrudou.connect(self.desgrudar)
+        self.ponte.janela_pedida.connect(self.abrir_janela)
+        self._janelas = {}
         self.view = QWebEngineView(self)
         self.view.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.view.page().setBackgroundColor(QColor(0, 0, 0, 0))
@@ -92,6 +96,23 @@ class WebIlha(QWidget):
         self.view.setUrl(QUrl.fromLocalFile(str(PAGINA)))
         self._posicionar()
         self.aplicar_regiao(*REGIAO_INICIAL)
+
+    def abrir_janela(self, tipo):
+        """Editor de diagrama em tela cheia: a mesma página, numa janela própria ligada à mesma ponte."""
+        janela = self._janelas.get(tipo)
+        if janela is None:
+            janela = QMainWindow()
+            janela.setWindowTitle(f"Pestinha · {TITULOS_EDITOR[tipo]}")
+            vista = QWebEngineView(janela)
+            canal = QWebChannel(vista.page())
+            canal.registerObject("ponte", self.ponte)
+            vista.page().setWebChannel(canal)
+            vista.setUrl(QUrl(f"{EDITOR.as_uri()}?tipo={tipo}&janela=1"))
+            janela.setCentralWidget(vista)
+            self._janelas[tipo] = janela
+        janela.showMaximized()
+        janela.raise_()
+        janela.activateWindow()
 
     def _posicionar(self):
         largura, altura = JANELA

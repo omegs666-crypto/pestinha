@@ -101,8 +101,13 @@ class PetPaths:
 
     @property
     def reacoes(self):
-        """Reações configuradas na aba Diagramas: gatilho, fala e ramos sim/não."""
+        """Reações do formato antigo (regras). Convertidas para `persona` na primeira vez; ficam como backup."""
         return self.base / "reacoes.json"
+
+    @property
+    def persona(self):
+        """Diagrama de reações do pet (grafo): falas, gestos, emoções e reações a você."""
+        return self.base / "persona_grafo.json"
 
     @property
     def marcador(self):
@@ -229,6 +234,24 @@ class Paths:
     def memory(self):
         """Pasta da memória (memory/ ou %LOCALAPPDATA%\\Pestinha): tudo que é seu e do app, fora do código."""
         return self.dados
+
+    @property
+    def automacoes(self):
+        """Pasta das automações: o diagrama, os apps permitidos e a pasta de entrada observada."""
+        return self.dados / "automacao"
+
+    @property
+    def automacoes_grafo(self):
+        return self.automacoes / "grafo.json"
+
+    @property
+    def automacoes_apps(self):
+        return self.automacoes / "apps.json"
+
+    @property
+    def automacoes_entrada(self):
+        """Arquivos soltos aqui disparam o gatilho 'Arquivo novo na pasta'."""
+        return self.automacoes / "entrada"
 
     @property
     def permissions(self):

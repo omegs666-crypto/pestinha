@@ -3,43 +3,51 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fluxograma do Pestinha</title>
-  <link rel="stylesheet" href="grafo.css?v=2026-11-29b">
+  <title>Diagrama do Pestinha</title>
+  <link rel="stylesheet" href="grafo.css?v=2026-11-29d">
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 </head>
 <body>
   <main class="app">
     <header class="topbar">
-      <div class="marca"><span class="marca-icone">✳</span><div><small>AUTOMAÇÃO LOCAL</small><h1>Fluxograma</h1></div></div>
+      <div class="marca"><span class="marca-icone" id="marca-icone">✳</span><div><small id="marca-sub">DIAGRAMA</small><h1 id="marca-titulo">Diagrama</h1></div></div>
       <div class="top-actions">
         <label class="toggle"><input id="ativo" type="checkbox"><span></span><b>Ativo</b></label>
-        <button id="testar" class="run" type="button"><span>▶</span> Testar fluxo</button>
+        <label class="toggle" id="rotulo-ia" hidden><input id="ia" type="checkbox"><span></span><b>Falas com IA local</b></label>
+        <button id="janela" class="tool" type="button" title="Abrir em tela cheia">⤢ Tela cheia</button>
+        <button id="testar" class="run" type="button"><span>▶</span> Testar</button>
       </div>
     </header>
     <section class="workspace">
       <div class="editor">
         <div class="toolbar">
-          <button class="tool primary" id="adicionar" type="button">＋ Adicionar nó</button>
-          <span class="hint" id="dica">Arraste uma saída até a entrada de outro nó para conectar.</span>
-          <span class="salvo" id="salvo">Salvo localmente</span>
+          <div class="dropdown">
+            <button class="tool primary" id="adicionar" type="button">＋ Adicionar</button>
+            <div class="menu" id="menu" hidden></div>
+          </div>
+          <button class="tool" id="modelos" type="button">Modelos</button>
+          <button class="tool" id="apps-botao" type="button" hidden>Apps permitidos</button>
+          <input id="texto-teste" class="entrada-teste" placeholder="Texto do teste (ex.: assunto do e-mail)">
+          <span class="salvo" id="salvo">Salvo neste computador</span>
         </div>
         <div class="viewport" id="viewport">
           <div class="world" id="world">
             <svg class="wires" id="wires" aria-hidden="true"></svg>
             <div class="nodes" id="nodes"></div>
-            <div class="menu" id="menu" hidden></div>
           </div>
+          <div class="menu menu-modelos" id="menu-modelos" hidden></div>
           <div class="zoom-controls"><button id="menos" type="button" aria-label="Diminuir zoom">−</button><span id="zoom">100%</span><button id="mais" type="button" aria-label="Aumentar zoom">+</button><button id="centralizar" type="button" aria-label="Centralizar">⌖</button></div>
-          <div class="legenda"><i></i> Gatilho <i></i> Lógica <i></i> Ação</div>
+          <div class="legenda" id="legenda"></div>
         </div>
       </div>
-      <aside class="inspector" id="inspector">
-        <header><div><small>CONFIGURAÇÃO</small><h2 id="insp-titulo">Selecione um nó</h2></div><button id="remover" type="button" title="Remover nó" hidden>×</button></header>
-        <div class="insp-body" id="insp-body"><p class="vazio">Clique em um bloco do fluxo para editar seus parâmetros.</p></div>
-        <footer>Este fluxo é salvo neste computador.</footer>
+      <aside class="inspector">
+        <header><div><small id="insp-sub">CONFIGURAÇÃO</small><h2 id="insp-titulo">Selecione um bloco</h2></div><button id="remover" type="button" title="Remover bloco" hidden>×</button></header>
+        <div class="insp-body" id="insp-body"></div>
+        <footer id="rodape">Os diagramas ficam salvos neste computador.</footer>
       </aside>
     </section>
     <div class="live" id="live" role="status" aria-live="polite"></div>
   </main>
-  <script src="grafo.js?v=2026-11-29b"></script>
+  <script src="grafo.js?v=2026-11-29d"></script>
 </body>
 </html>

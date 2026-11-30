@@ -24,6 +24,7 @@ Quem faz o quê:
 
 import math
 import time
+from datetime import datetime
 
 from PySide6.QtCore import QObject, Qt, QTimer
 from PySide6.QtGui import QGuiApplication
@@ -53,6 +54,9 @@ from .body.pet import PetWindow, cursor_pos
 from .body.pet_state import PetState
 from .body.toy import ToyTracker, bounce_off, push_from_cursor
 from .controle.interacao import InteracaoMixin
+from .automacao import midia
+from .automacao.apps import Apps
+from .automacao.catalogo import criar_automacao
 from .controle.sessao import SessaoMixin
 from .core.conditioning import Conditioning
 from .core.emotion import PRIORITY, EmotionState
@@ -63,9 +67,8 @@ from .core.protesto import STAGE_NAMES, Protesto
 from .log import log
 from .mathutil import clamp
 from .mind.castigo_ctl import CastigoController
-from .mind.convivencia import BALAO_INTERVALO_S, EVENTOS, Convivencia, Reacoes
+from .mind.convivencia import BALAO_INTERVALO_S, EVENTOS, Convivencia
 from .mind.festa import FestaController
-from .mind.fluxo_grafo import FluxoGrafo
 from .mind.mesa import MesaController, pull
 from .mind.mischief_ctl import MischiefController
 from .mind.protest_ctl import ProtestController
@@ -74,6 +77,7 @@ from .mind.segundo_cerebro import SegundoCerebro
 from .mind.sleep import SleepController
 from .mind.voz import Voz
 from .paths import Paths
+from .grafos.persona import criar_persona
 from .sense import senses
 from .sense.timeline import TimelineRecorder
 from .ui.float_manager import FloatManager
@@ -201,15 +205,16 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
         self.cerebro2 = SegundoCerebro(self.perms, pet_id, self.nome)
         self.convivencia = Convivencia(self.pet_paths.convivencia)      # o que ele lembra de você
         self.convivencia.load()
-        self.reacoes = Reacoes(self.pet_paths.reacoes)                  # reações configuradas (aba Diagramas)
-        self.reacoes.load()
-        self.fluxo_grafo = FluxoGrafo(
-            self.pet_paths.base / "fluxo_grafo.json",
-            self._executar_acao_grafo,
-            lambda ms, fn: QTimer.singleShot(ms, fn),
-            self._contexto_grafo,
-        )
-        self.fluxo_grafo.carregar()
+        self.persona = criar_persona(self.pet_paths.persona, self.pet_paths.reacoes, self._executar_acao_persona,
+                                     self._adiar, self._contexto_persona)       # reações do pet (aba Persona)
+        self.persona.carregar()
+        self.automacao_apps = Apps(self.paths.automacoes_apps)
+        self.automacao_apps.carregar()
+        self.automacao = criar_automacao(self.paths.automacoes_grafo, self._executar_acao_automacao,
+                                         self._adiar, self._contexto_automacao)   # automações (aba Automações)
+        self.automacao.carregar()
+        self.grafos = {"persona": self.persona, "automacao": self.automacao}
+        self._iniciar_gatilhos_automacao()
         self.ultimo_balao = -1e9
         self.voz = Voz(self.perms, self.conteudo, self.debugging, pesos=self.convivencia.peso)
         self._c2 = {"carinho": False, "preso": False, "sentado": False,
@@ -521,8 +526,6 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
         self._atualizar_mesa(now)
         self.memory.tick(now, self.prof["episode_ok"], self.prof["episode_window"])
         self.convivencia.expirar(now)
-        for ramo in self.reacoes.expirar(now):
-            self._executar_ramo(ramo, now)
         st.emotion = emotion
         self.behavior.on_emotion(emotion, time.monotonic())
         if emotion != self._c2["emocao"]:
@@ -766,14 +769,12 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
     def _evento(self, motivo):
         """Algo aconteceu com o pet: a reação que você configurou responde; senão, uma fala do motivo, com peso."""
         now = time.monotonic()
-        self.fluxo_grafo.disparar(motivo, self._contexto_grafo(motivo))
         if self.pet_state.bracos.reagir(motivo):                # arremesso/dispensa/preso/susto também mexem os braços
             self._gesto_ilha(motivo)                            # e o mascote repete o gesto
         if motivo in EVENTOS:
             self.convivencia.registrar(motivo, now)
-        regra = self.reacoes.disparar(motivo, now)
-        if regra and regra["texto"]:
-            return self.falar_pet(regra["texto"], regra["tom"], voz=regra["voz"], forcar=True)
+        if self.persona.disparar(motivo):                       # um diagrama da Persona responde no lugar da fala padrão
+            return
         tom = "alerta" if motivo in ("bravo", "assustado", "preso", "protesto") else "calmo"
         return self.falar_pet(self.voz.frase(motivo), tom, voz=True)
 
@@ -782,49 +783,95 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
         if tipo:
             self.convivencia.registrar(tipo, now)
             self.pet_state.bracos.reagir(tipo)                  # os braços reagem ao gesto, não só à emoção
-            self.fluxo_grafo.disparar(tipo, self._contexto_grafo(tipo))
         self.convivencia.reagiu(now)
-        for ramo in self.reacoes.reagiu(now):
-            self._executar_ramo(ramo, now)
+        self.persona.reagiu(tipo or "atencao")                  # esperas por reação seguem o ramo 'sim'
+        if tipo:
+            self.persona.disparar(tipo)
 
-    def _executar_ramo(self, ramo, now):
-        """Executa a ação de um ramo de reação (fala, voz, ou ficar feliz)."""
-        if ramo["acao"] == "carinho":
-            self.emotion.force("contente", 0.5, now, PRIORITY["carinho"])
-        if ramo["acao"] in ("falar", "falar_voz") and ramo["texto"]:
-            self.falar_pet(ramo["texto"], ramo["tom"], voz=ramo["voz"], forcar=True)
+    def _adiar(self, ms, fn):
+        QTimer.singleShot(ms, fn)
 
-    def _contexto_grafo(self, evento="manual", mensagem=""):
-        """Snapshot somente de sinais locais permitidos nas condicoes do grafo."""
-        return {
-            "evento": evento,
-            "mensagem": str(mensagem)[:2_000],
-            "emocao": self.emotion.current,
-            "energia": round(self.drives.energy * 100),
-            "estimulacao": round(self.drives.stimulation * 100),
-            "contato": round(self.drives.contact * 100),
-            "atividade": self.activity,
-            "pausado": bool(self.paused),
-        }
+    def _contexto_persona(self, evento="manual", texto=""):
+        """Sinais locais que as condições da Persona podem ler."""
+        return {"evento": evento, "texto": str(texto)[:2_000], "emocao": self.emotion.current}
 
-    def disparar_grafo_teste(self, evento="manual"):
-        """Testa o grafo explicitamente, mesmo quando o fluxo automatico esta desativado."""
-        mensagem = "Teste local do fluxo." if evento == "mensagem" else ""
-        return self.fluxo_grafo.disparar(
-            evento, self._contexto_grafo(evento, mensagem), forcar=True)
+    def _contexto_automacao(self, evento="manual", texto=""):
+        """Sinais locais das Automações: evento, texto recebido (mensagem, assunto, arquivo, fala) e hora."""
+        return {"evento": evento, "texto": str(texto)[:2_000], "hora": datetime.now().strftime("%H:%M")}
 
-    def _executar_acao_grafo(self, config_acao, contexto):
-        """Executa a allowlist de efeitos locais; o grafo nunca chama codigo arbitrario."""
-        acao = config_acao["acao"]
+    def _executar_acao_persona(self, cfg, contexto):
+        """Ações permitidas na Persona: falas, emoções, gestos dos braços e carinho."""
+        acao, agora = cfg["acao"], time.monotonic()
         if acao in ("falar", "falar_voz"):
-            self.falar_pet(config_acao["texto"], voz=acao == "falar_voz", forcar=True)
+            if cfg["texto"]:
+                self.falar_pet(cfg["texto"], cfg["tom"], voz=acao == "falar_voz", forcar=True)
         elif acao == "emocao" and not self.asleep and not self.paused:
-            self.emotion.force(config_acao["emocao"], config_acao["segundos"],
-                               time.monotonic(), priority=10)
-        elif acao == "carinho" and not self.asleep and not self.paused:
-            self.emotion.force("contente", 0.5, time.monotonic(), PRIORITY["carinho"])
-        elif acao == "painel":
-            self.floats.toggle(config_acao["painel"])
+            self.emotion.force(cfg["emocao"], cfg["segundos"], agora, priority=10)
+        elif acao == "carinho":
+            self.emotion.force("contente", 0.5, agora, PRIORITY["carinho"])
+        elif acao == "gesto":
+            self.pet_state.bracos.reagir(cfg["gesto"])
+            self._gesto_ilha(cfg["gesto"])
+
+    def _executar_acao_automacao(self, cfg, contexto):
+        """Ações permitidas nas Automações: aviso, fala, música e apps que você cadastrou."""
+        acao = cfg["acao"]
+        if acao == "notificar":
+            self.tray.icon.showMessage(cfg["titulo"], cfg["texto"], QSystemTrayIcon.Information, 5000)
+        elif acao in ("falar", "falar_voz") and cfg["texto"]:
+            self.falar_pet(cfg["texto"], cfg["tom"], voz=acao == "falar_voz", forcar=True)
+        elif acao == "musica":
+            midia.executar(cfg["comando"])
+        elif acao == "abrir_app":
+            self.automacao_apps.abrir(cfg["app"])
+        elif acao == "fechar_app":
+            self.automacao_apps.fechar(cfg["app"])
+
+    def disparar_automacao(self, evento, texto=""):
+        """Um evento local aconteceu (voz, pasta, horário...): as automações ativas que começam nele rodam."""
+        return self.automacao.disparar(evento, self._contexto_automacao(evento, texto))
+
+    def testar_grafo(self, tipo, evento, texto=""):
+        """Teste explícito do editor: roda o gatilho escolhido mesmo com o diagrama desligado."""
+        contexto = self._contexto_persona(evento, texto) if tipo == "persona" else self._contexto_automacao(evento, texto)
+        return self.grafos[tipo].disparar(evento, contexto, forcar=True)
+
+    def _iniciar_gatilhos_automacao(self):
+        """Relógio (a cada minuto e a cada 5) e pasta observada: a pasta avisa só de arquivos novos."""
+        self._minutos = 0
+        self._pasta = self.paths.automacoes_entrada
+        try:
+            self._pasta.mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            log(f"[automação] pasta de entrada indisponível: {error}")
+        self._vistos = self._nomes_da_pasta()
+        self._timer_relogio = QTimer(self)
+        self._timer_relogio.setInterval(60_000)
+        self._timer_relogio.timeout.connect(self._tique_relogio)
+        self._timer_relogio.start()
+        self._timer_pasta = QTimer(self)
+        self._timer_pasta.setInterval(5_000)
+        self._timer_pasta.timeout.connect(self._varrer_pasta)
+        self._timer_pasta.start()
+
+    def _tique_relogio(self):
+        self._minutos += 1
+        agora = datetime.now().strftime("%H:%M")
+        self.disparar_automacao("horario", agora)
+        if self._minutos % 5 == 0:
+            self.disparar_automacao("intervalo", agora)
+
+    def _nomes_da_pasta(self):
+        try:
+            return {p.name for p in self._pasta.iterdir() if p.is_file()}
+        except OSError:
+            return set()
+
+    def _varrer_pasta(self):
+        nomes = self._nomes_da_pasta()
+        novos, self._vistos = sorted(nomes - self._vistos), nomes
+        for nome in novos:
+            self.disparar_automacao("pasta", nome)
 
     def _pode_soltar_fogo(self):
         """Diz se pode soltar fogos de artifício agora (permitido, acordado e pet visível)."""

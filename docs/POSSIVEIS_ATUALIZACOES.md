@@ -67,7 +67,7 @@ que precisa já existir. Riscar/mover para "Feito" conforme for saindo.
 
 | # | Ideia | Impacto | Esforço | Notas |
 |---|-------|---------|---------|-------|
-| F1 | **Modo Grafo visual**: nós conectados por arestas explícitas, lógica Sim/Não, espera e ações locais | Alto | Alto | MVP implementado em 2026-11-29 como modo separado; preserva a sequência linear e os diagramas atuais. Próxima evolução possível: nós de IA local e integrações explicitamente autorizadas. Modelo em `docs/PLANO_CHAT_DIAGRAMA.md`, Frente C. |
+| F1 | **Diagramas em grafo**: Persona do pet (`docs/PERSONA.md`) e Automações (`docs/AUTOMACOES.md`), com nós, conexões Sim/Não e ações locais | Alto | Alto | Implementado em 2026-11-29. O Eslabón linear foi removido da interface. Próximos passos listados em `docs/AUTOMACOES.md`. |
 
 ---
 
@@ -89,3 +89,47 @@ que precisa já existir. Riscar/mover para "Feito" conforme for saindo.
 4. **B1** (perguntar ao cérebro) — o "uau" técnico: grafo + LLM local.
 5. **A4** (mini-grafo na Home) — o cérebro visível o tempo todo.
 6. **B3** (exportar pro Obsidian) — conecta com o mundo real.
+
+## G. Automações — integrações futuras (só análise, nada implementado)
+
+Registrado em 2026-11-29. Objetivo: o diagrama de Automações ler e agir sobre e-mail, mensagens e agenda,
+sempre com autorização sua e com o processamento local. Antes de escolher, comparar riscos e custo.
+
+### G1. WhatsApp (mensagens com resposta por voz)
+
+Não existe API local oficial para o WhatsApp pessoal. Opções:
+
+| Opção | Como funciona | Prós | Contras e riscos |
+|---|---|---|---|
+| **WhatsApp Business Platform (Cloud API)** | conta comercial da Meta, webhook recebe as mensagens e a API envia respostas | oficial, estável, permitido | exige conta de negócio e número dedicado; precisa de endpoint HTTPS público (webhook); custo por mensagem; não lê o WhatsApp pessoal |
+| **Automação do WhatsApp Web** (navegador, Selenium ou similar) | o app controla a página do WhatsApp Web | funciona com a conta pessoal | viola os termos de uso e pode bloquear a conta; quebra a cada atualização da página |
+| **Captura de notificações do Windows** | lê o texto das notificações que chegam na central de notificações (acesso do usuário) | sem conta, local, sem rede | só vê o que aparece na notificação (texto pode ser cortado); depende das permissões do Windows; não responde pela mesma API |
+
+Recomendação para análise posterior: começar pela **captura de notificações** (local, sem risco de conta)
+e, se precisar de resposta automática confiável, avaliar a **Cloud API** com um número dedicado.
+Evitar automação do WhatsApp Web pelo risco de bloqueio.
+
+Fluxo desejado (ainda não implementado): mensagem chega → gatilho "Mensagem chegou" com `texto` →
+condição (ex.: remetente ou palavra) → falar no balão e em voz → opcionalmente responder por voz
+(reconhecimento local do Parakeet) → envio pela fonte escolhida.
+
+### G2. E-mail
+
+- **Gmail**: API do Gmail com OAuth (você autoriza uma vez; o token fica local). Permite ler
+  cabeçalhos e assunto de mensagens novas.
+- **Outlook / Microsoft 365**: Microsoft Graph, mesmo modelo (OAuth).
+- **IMAP genérico**: funciona com qualquer provedor, mas exige senha ou senha de app; menos seguro.
+
+Ponto de atenção: e-mail contém dados sensíveis. Guardar só o necessário (remetente e assunto) e
+nunca enviar o corpo para a nuvem.
+
+### G3. Agenda
+
+- **Google Calendar** (API com OAuth) ou **Outlook** (Graph).
+- **Arquivo .ics local** exportado da agenda: sem conta, funciona offline, mas não atualiza sozinho.
+
+### G4. Outras ideias da mesma família
+
+- Tocar uma playlist específica (Spotify pela API, em vez de teclas de mídia).
+- Abrir um site ou uma pasta de projeto pelo comando de voz.
+- Enviar um aviso para o celular (ex.: serviço de notificação push), com autorização explícita.

@@ -105,5 +105,18 @@ button { cursor: pointer; }
 .menu button:hover { background: rgba(80,219,220,.1); }
 .live { position: absolute; left: 50%; bottom: 13px; z-index: 20; padding: 6px 10px; border: 1px solid var(--linha); border-radius: 8px; color: var(--texto); background: #15202a; opacity: 0; transform: translate(-50%, 8px); transition: .2s; pointer-events: none; }
 .live.visivel { opacity: 1; transform: translate(-50%, 0); }
+.dropdown { position: relative; }
+.dropdown > .menu { top: 34px; left: 0; }
+.menu-modelos { top: 12px; left: 12px; width: 260px; }
+.menu button small { display: block; margin-top: 2px; color: var(--apagado); font-size: 8px; line-height: 1.4; white-space: normal; }
+.menu button strong { display: block; font-size: 10px; }
+.entrada-teste { width: 220px; height: 27px; padding: 0 9px; border: 1px solid var(--linha); border-radius: 7px; background: #0c1218; font-size: 9px; outline: none; }
+.entrada-teste:focus { border-color: rgba(80, 219, 220, .55); }
+.campo textarea { font-family: var(--sans); }
+.nota.vazio { color: var(--apagado); }
+.app-linha { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; margin-bottom: 8px; padding: 8px; border: 1px solid var(--linha); border-radius: 8px; background: rgba(255,255,255,.02); }
+.app-nome { font-size: 10px; font-weight: 700; }
+.app-caminho { grid-column: 1 / 2; overflow: hidden; color: var(--apagado); font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+.app-remover { grid-row: 1 / 3; grid-column: 2; height: 24px; padding: 0 8px; border: 1px solid rgba(255,120,135,.3); border-radius: 6px; color: #ff919a; background: transparent; font-size: 8px; }
 @media (max-width: 760px) { .workspace { grid-template-columns: minmax(0, 1fr) 220px; } .hint { display: none; } }
 @media (max-width: 540px) { .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(180px, 1fr) 170px; } .inspector { border-left: 0; border-top: 1px solid var(--linha); } .insp-body { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .campo { margin: 0; } }

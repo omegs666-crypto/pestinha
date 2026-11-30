@@ -151,15 +151,11 @@
       <section class="vista" data-vista="fluxos">
         <div class="fluxos">
           <div class="topo-fluxos">
-            <button type="button" class="pilula ligada" data-fluxo="reacoes">Reações do pet</button>
-            <button type="button" class="pilula" data-fluxo="livre">Diagrama livre</button>
-            <button type="button" class="pilula" data-fluxo="grafo">Fluxograma</button>
-            <button type="button" class="pilula" id="nova-reacao">+ Nova reação</button>
-            <label class="marca" id="marca-ia"><input type="checkbox" id="ia-falas"> Falas com IA local</label>
+            <button type="button" class="pilula ligada" data-fluxo="persona">Persona do pet</button>
+            <button type="button" class="pilula" data-fluxo="automacao">Automações</button>
           </div>
-          <div class="reacoes-lista" id="lista-reacoes" data-vazia="Nenhuma reação ainda. Crie uma com + Nova reação."></div>
-          <iframe data-src="moxen/eslabon/index.html?tema=oscuro" data-quadro="eslabon" title="Diagramas livres" hidden></iframe>
-          <iframe data-src="moxen/grafo/index.html?tema=oscuro" data-quadro="grafo" title="Fluxograma local" hidden></iframe>
+          <iframe data-src="moxen/grafo/index.html?tipo=persona" data-quadro="persona" title="Persona do pet" hidden></iframe>
+          <iframe data-src="moxen/grafo/index.html?tipo=automacao" data-quadro="automacao" title="Automações" hidden></iframe>
         </div>
       </section>
 
@@ -288,6 +284,6 @@
     <i class="contagem" id="contagem" aria-hidden="true"></i>
   </div>
 </div>
-<script src="ilha.js?v=2026-11-29g"></script>
+<script src="ilha.js?v=2026-11-29h"></script>
 </body>
 </html>

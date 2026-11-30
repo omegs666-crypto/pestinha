@@ -1488,10 +1488,6 @@
     if (!ponte) return;
     if (quadro.dataset.quadro === 'parrilla') {
       ponte.carregar('layout', t => enviar(quadro, { tipo: 'init', layout: t ? JSON.parse(t) : null }));
-    } else if (quadro.dataset.quadro === 'eslabon') {
-      ponte.carregar('diagrama', t => { const d = t ? JSON.parse(t) : {}; enviar(quadro, { tipo: 'init', flujo: d.flujo || null, soltos: d.soltos || null }); });
-    } else if (quadro.dataset.quadro === 'grafo') {
-      ponte.carregar('grafo', t => enviar(quadro, { tipo: 'init', grafo: t ? JSON.parse(t) : null }));
     }
     enviarMetricas();
   }
@@ -1505,8 +1501,12 @@
       quadro._salvar = setTimeout(() => ponte.salvar(d.nome, d.dados), 350);
     } else if (d.tipo === 'acao') {
       ponte.acao(d.nome, !!d.valor);
-    } else if (d.tipo === 'testar_grafo' && quadro.dataset.quadro === 'grafo') {
-      ponte.testar_grafo(String(d.evento || 'manual'), JSON.stringify(d.grafo || {}));
+    } else if (d.tipo === 'pedir') {
+      ponte.carregar(String(d.nome), t => enviar(quadro, { tipo: 'dados', nome: d.nome, texto: t }));
+    } else if (d.tipo === 'testar') {
+      ponte.testar_grafo(String(d.nome), String(d.evento || 'manual'), String(d.texto || ''), JSON.stringify(d.dados || {}));
+    } else if (d.tipo === 'janela') {
+      ponte.abrir_editor(String(d.nome));
     }
   });
 
@@ -1910,108 +1910,15 @@
     if (respondendo && bolhaAtual && !textoAtual) { bolhaAtual.remove(); bolhaAtual = null; }
   }
 
-  /* ======================= reações do pet (aba Diagramas) ======================= */
-  // Cada reação: gatilho -> fala inicial -> espera -> se você reagir (sim) ou não (não), fala e ação.
-  // Montado com DOM (sem innerHTML) porque o texto vem do usuário; o Python valida tudo ao salvar.
-  const reacoes = (() => {
-    const lista = $('#lista-reacoes');
-    let dados = { ia: true, regras: [], gatilhos: {}, acoes: {} };
-    let salvarT = null;
-
-    const el = (tag, classe, texto) => {
-      const e = document.createElement(tag);
-      if (classe) e.className = classe;
-      if (texto != null) e.textContent = texto;
-      return e;
-    };
-    const salvarDepois = () => { clearTimeout(salvarT); salvarT = setTimeout(enviar, 300); };
-    function enviar() {
-      if (ponte) ponte.salvar('reacoes', JSON.stringify({ ia: dados.ia, regras: dados.regras }));
-    }
-    function selecao(mapa, atual, aoMudar) {
-      const s = el('select');
-      Object.entries(mapa || {}).forEach(([k, v]) => { const o = el('option', '', v); o.value = k; o.selected = k === atual; s.appendChild(o); });
-      s.addEventListener('change', () => { aoMudar(s.value); salvarDepois(); });
-      return s;
-    }
-    function texto(valor, aoMudar, dica) {
-      const i = el('input');
-      i.type = 'text'; i.value = valor || ''; i.maxLength = 160; i.placeholder = dica;
-      i.addEventListener('input', () => { aoMudar(i.value.trim()); salvarDepois(); });
-      return i;
-    }
-    function ramo(classe, rotulo, dadosRamo) {
-      const box = el('div', `ramo ${classe}`);
-      box.appendChild(el('span', 'tag', rotulo));
-      box.appendChild(texto(dadosRamo.texto, t => { dadosRamo.texto = t; }, classe === 'sim' ? 'Fala se você reagir' : 'Fala se você não reagir'));
-      const linha = el('div', 'linha');
-      linha.appendChild(selecao(dados.acoes, dadosRamo.acao, a => { dadosRamo.acao = a; }));
-      box.appendChild(linha);
-      return box;
-    }
-    function cartao(regra) {
-      const art = el('article', 'regra' + (regra.ativa ? '' : ' desligada'));
-      const topo = el('div', 'regra-topo');
-      const ativa = el('label', 'marca');
-      const chk = el('input'); chk.type = 'checkbox'; chk.checked = !!regra.ativa;
-      chk.addEventListener('change', () => { regra.ativa = chk.checked; art.classList.toggle('desligada', !chk.checked); salvarDepois(); });
-      ativa.append(chk, ' ativa');
-      const espera = el('label', 'espera', 'espera ');
-      const seg = el('input'); seg.type = 'number'; seg.min = 5; seg.max = 120; seg.value = regra.espera;
-      seg.addEventListener('change', () => { regra.espera = lim(Number(seg.value) || 20, 5, 120); seg.value = regra.espera; salvarDepois(); });
-      espera.append(seg, ' s');
-      const remover = el('button', 'pilula remover', 'Remover');
-      remover.type = 'button';
-      remover.addEventListener('click', () => { dados.regras = dados.regras.filter(r => r !== regra); render(); salvarDepois(); });
-      topo.append(ativa, selecao(dados.gatilhos, regra.gatilho, g => { regra.gatilho = g; }), espera, remover);
-
-      const fluxo = el('div', 'fluxo');
-      const inicio = el('div', 'inicio');
-      inicio.appendChild(el('span', 'tag', 'Quando acontece'));
-      inicio.appendChild(texto(regra.texto, t => { regra.texto = t; }, 'Fala inicial (vazio = fala normal do pet)'));
-      const linha = el('div', 'linha');
-      linha.appendChild(selecao({ calmo: 'Tom calmo', alerta: 'Tom de alerta' }, regra.tom, t => { regra.tom = t; }));
-      const vozL = el('label', 'marca');
-      const vz = el('input'); vz.type = 'checkbox'; vz.checked = !!regra.voz;
-      vz.addEventListener('change', () => { regra.voz = vz.checked; salvarDepois(); });
-      vozL.append(vz, ' em voz');
-      linha.appendChild(vozL);
-      inicio.appendChild(linha);
-      const ramos = el('div', 'ramos');
-      ramos.append(ramo('sim', 'Se eu reagir', regra.sim), ramo('nao', 'Se não reagir', regra.nao));
-      fluxo.append(inicio, el('div', 'seta'), ramos);
-
-      art.append(topo, fluxo);
-      return art;
-    }
-    function render() { lista.replaceChildren(...dados.regras.map(cartao)); }
-    function nova() {
-      dados.regras.push({ id: 'r' + Date.now().toString(36), gatilho: 'bravo', ativa: true, texto: '', tom: 'calmo', voz: false,
-        espera: 20, sim: { texto: '', acao: 'carinho' }, nao: { texto: '', acao: 'falar' } });
-      render(); salvarDepois();
-      if (lista.lastElementChild) lista.lastElementChild.scrollIntoView({ block: 'nearest' });
-    }
-    function carregar(bruto) {
-      try { dados = JSON.parse(bruto); } catch (_) { return; }
-      dados.regras = Array.isArray(dados.regras) ? dados.regras : [];
-      $('#ia-falas').checked = dados.ia !== false;
-      render();
-    }
-    $('#ia-falas').addEventListener('change', e => { dados.ia = e.target.checked; salvarDepois(); });
-    $('#nova-reacao').addEventListener('click', nova);
-    return { carregar };
-  })();
-
+  /* ======================= diagramas (Persona e Automações) ======================= */
+  // Os diagramas são editados no iframe (moxen/grafo). A ilha só encaminha pedidos e respostas.
   function mostrarFluxo(modo) {
     $$('[data-fluxo]').forEach(b => b.classList.toggle('ligada', b.dataset.fluxo === modo));
-    $('#lista-reacoes').hidden = modo !== 'reacoes';
-    $('#nova-reacao').hidden = modo !== 'reacoes';
-    $('#marca-ia').hidden = modo !== 'reacoes';
-    const linear = $('[data-quadro="eslabon"]'), grafo = $('[data-quadro="grafo"]');
-    linear.hidden = modo !== 'livre';
-    grafo.hidden = modo !== 'grafo';
-    if (modo === 'livre') carregarQuadro(linear);
-    if (modo === 'grafo') carregarQuadro(grafo);
+    ['persona', 'automacao'].forEach(nome => {
+      const quadro = $(`[data-quadro="${nome}"]`);
+      quadro.hidden = nome !== modo;
+      if (nome === modo) carregarQuadro(quadro);
+    });
   }
   $$('[data-fluxo]').forEach(b => b.addEventListener('click', () => mostrarFluxo(b.dataset.fluxo)));
 
@@ -2227,12 +2134,11 @@
       ponte.obter_estado(s => aplicarEstado(JSON.parse(s)));
       ponte.mente_dados(s => jorgito.configurar(JSON.parse(s)));
       ponte.listar_modelos();
-      ponte.carregar('reacoes', t => reacoes.carregar(t));
       informarRegiao(mola.w, mola.h);
       setTimeout(() => falar(`Núcleo online. Estou de olho no ${estado.pet || 'Pestinha'}.`, 'sistema', 'calmo'), 900);
     });
   }
 
-  mostrarFluxo('reacoes');
+  mostrarFluxo('persona');
   window.nucleoDebug = { abrir, mostrarVista, falar, niveis: aoReceberNiveis, audio: aoEstadoAudio, modelos: aoModelos, agendar: agendarRecolher, controles: atualizarControles, marcar: () => $("#estudio").dispatchEvent(new MouseEvent("click")), cerebro, jorgeIlha };   // testes e capturas
 })();

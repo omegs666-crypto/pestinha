@@ -12,7 +12,7 @@ import numpy as np  # noqa: E402
 
 from pestinha import config  # noqa: E402
 from pestinha.mind import convivencia as cv  # noqa: E402
-from pestinha.mind.convivencia import Convivencia, Reacoes, normalizar_regras, prompt_fala, ler_persona  # noqa: E402
+from pestinha.mind.convivencia import Convivencia, normalizar_regras, prompt_fala, ler_persona  # noqa: E402
 from pestinha.mind.voz import Voz  # noqa: E402
 from pestinha.sense.audio import Suavizador, analisar  # noqa: E402
 
@@ -48,58 +48,6 @@ def test_normaliza_ids_repetidos_e_limite():
 def test_normaliza_lixo_nao_quebra():
     assert normalizar_regras(None) == []
     assert normalizar_regras(["texto", 3, {"gatilho": None}]) == []
-
-
-# ---------------- reações: sim, não e espera ----------------
-
-def test_reacao_sim_quando_voce_reage_a_tempo():
-    r = Reacoes(Path("nao_usado.json"))
-    r.definir([regra()])
-    inicial = r.disparar("bravo", now=100.0)
-    assert inicial == {"texto": "ei!", "tom": "alerta", "voz": False}
-    ramos = r.reagiu(now=110.0)
-    assert ramos == [{"texto": "ok", "acao": "carinho", "tom": "alerta", "voz": False}]
-    assert r.expirar(now=500.0) == []                      # já resolvida: não vira ramo não
-
-
-def test_reacao_nao_quando_passa_a_espera():
-    r = Reacoes(Path("nao_usado.json"))
-    r.definir([regra(espera=10)])
-    r.disparar("bravo", now=100.0)
-    assert r.expirar(now=105.0) == []                      # ainda dentro da espera
-    ramos = r.expirar(now=111.0)
-    assert ramos == [{"texto": "hmph", "acao": "falar_voz", "tom": "alerta", "voz": True}]
-
-
-def test_regra_desativada_nao_dispara():
-    r = Reacoes(Path("nao_usado.json"))
-    r.definir([regra(ativa=False)])
-    assert r.disparar("bravo", now=1.0) is None
-
-
-def test_disparo_repetido_reinicia_a_espera():
-    r = Reacoes(Path("nao_usado.json"))
-    r.definir([regra(espera=10)])
-    r.disparar("bravo", now=100.0)
-    r.disparar("bravo", now=108.0)                         # segunda vez: a espera recomeça
-    assert r.expirar(now=112.0) == []
-    assert len(r.expirar(now=119.0)) == 1
-
-
-def test_definir_aceita_formato_do_arquivo_e_salva(tmp_path):
-    caminho = tmp_path / "reacoes.json"
-    r = Reacoes(caminho)
-    r.definir({"ia": False, "regras": [regra()]}, salvar=True)
-    assert r.ia is False and len(r.regras) == 1
-    novo = Reacoes(caminho)
-    novo.load()
-    assert novo.ia is False and novo.regras[0]["gatilho"] == "bravo"
-
-
-def test_exportar_inclui_gatilhos_e_acoes():
-    dados = Reacoes(Path("nao_usado.json")).exportar()
-    assert "preso" in dados["gatilhos"] and "bravo" in dados["gatilhos"]
-    assert set(dados["acoes"]) == {"falar", "falar_voz", "carinho", "nada"}
 
 
 # ---------------- memória de convivência ----------------
