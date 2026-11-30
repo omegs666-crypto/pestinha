@@ -153,7 +153,10 @@ class Ponte(QObject):
             tarefa = getattr(self, nome, None)
             if tarefa is not None and tarefa.isRunning():
                 tarefa.requestInterruption()
-                tarefa.wait(1500)
+                cancelar = getattr(tarefa, "cancel", None)
+                if callable(cancelar):
+                    cancelar()
+                tarefa.wait()
 
     # ----- falas do pet (balões) -----
     def anunciar(self, texto, tom="calmo", origem="pet"):
@@ -807,5 +810,5 @@ class Ponte(QObject):
         elif not ligado and self._captura is not None:
             captura, self._captura = self._captura, None
             captura.requestInterruption()
-            captura.wait(1500)
+            captura.wait()
             self.audio_estado.emit("parado")

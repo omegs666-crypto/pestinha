@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT))
 
 import numpy as np  # noqa: E402
 import pytest  # noqa: E402
-from PySide6.QtCore import QEventLoop, QTimer  # noqa: E402
+from PySide6.QtCore import QEventLoop, QThread, QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from pestinha.mind.convivencia import Reacoes  # noqa: E402
@@ -109,6 +109,22 @@ def test_voz_do_llm_sem_modelo_usa_voz_do_sistema(tmp_path, monkeypatch):
     ponte._voz_do_sistema("falha")
     assert faladas == ["resposta curta", "resposta curta"]
     ponte.shutdown()
+
+
+def test_shutdown_espera_worker_qthread_ativo(tmp_path):
+    _qt()
+
+    class Worker(QThread):
+        def run(self):
+            while not self.isInterruptionRequested():
+                self.msleep(5)
+
+    ponte = Ponte(FakeApp(tmp_path))
+    worker = Worker()
+    ponte._baixador_tts = worker
+    worker.start()
+    ponte.shutdown()
+    assert not worker.isRunning()
 
 
 def test_persistencia_aceita_so_json_valido_e_nomes_conhecidos(tmp_path):

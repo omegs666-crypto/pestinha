@@ -7,13 +7,14 @@
 - Vozes pt-BR do pacote: pf_dora (sid 42), pm_alex (43), pm_santa (44).
 """
 
+import hashlib
 import io
 import os
 import sys
 import tarfile
 import threading
 import wave
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import numpy as np
 import requests
@@ -31,7 +32,15 @@ def sid_para(genero):
     """'masculina'|'feminina' → sid do pacote; qualquer outra coisa cai na masculina."""
     return GENERO.get(str(genero).lower(), GENERO["masculina"])
 NECESSARIOS = ("model.onnx", "voices.bin", "tokens.txt", "espeak-ng-data")
-TAMANHO_MB = 330                               # compactado; ~1 GB extraído
+TAMANHO_MB = 330                               # compactado; ~400 MB extraídos
+MAX_DOWNLOAD_BYTES = 450_000_000
+MAX_EXTRAIDO_BYTES = 1_000_000_000
+MAX_MEMBROS_TAR = 5_000
+ARQUIVOS_CRITICOS = {
+    "model.onnx": (325_560_556, "b40f62b166ac8164b0627ef48a0b358eda0985e272fb03ef5252e7206305da11"),
+    "voices.bin": (28_200_960, "1c5a5b983d3d50d8586d437a51f3faa2da7919ce76a013c081e65671a3447c29"),
+    "tokens.txt": (687, "6ebb6bb288f20f3ae8d004d3c2ca27697da27c037d75e81a60e2a6a663f95425"),
+}
 
 
 def pasta_modelo():
@@ -45,7 +54,47 @@ def pasta_modelo():
 
 def pronto(pasta=None):
     pasta = pasta or pasta_modelo()
-    return all((pasta / nome).exists() for nome in NECESSARIOS)
+    for nome, (tamanho, _) in ARQUIVOS_CRITICOS.items():
+        arquivo = pasta / nome
+        if not arquivo.is_file() or arquivo.stat().st_size != tamanho:
+            return False
+    return (pasta / "espeak-ng-data").is_dir()
+
+
+def sha256(caminho):
+    digest = hashlib.sha256()
+    with open(caminho, "rb") as arquivo:
+        for bloco in iter(lambda: arquivo.read(1 << 20), b""):
+            digest.update(bloco)
+    return digest.hexdigest()
+
+
+def validar_modelo(pasta=None):
+    """Confere tamanho e SHA-256 dos arquivos críticos após extrair o pacote."""
+    pasta = pasta or pasta_modelo()
+    if not pronto(pasta):
+        return False
+    return all(sha256(pasta / nome) == esperado
+               for nome, (_, esperado) in ARQUIVOS_CRITICOS.items())
+
+
+def validar_membros_tar(membros):
+    """Limita expansão e rejeita caminhos fora do diretório esperado e tipos especiais."""
+    if len(membros) > MAX_MEMBROS_TAR:
+        raise RuntimeError("O pacote de voz contém arquivos demais.")
+    prefixo = NOME_PASTA
+    total = 0
+    for membro in membros:
+        caminho = PurePosixPath(membro.name)
+        if ("\\" in membro.name or ":" in membro.name or caminho.is_absolute()
+                or ".." in caminho.parts or not caminho.parts or caminho.parts[0] != prefixo):
+            raise RuntimeError("O pacote de voz contém um caminho inválido.")
+        if not (membro.isfile() or membro.isdir()):
+            raise RuntimeError("O pacote de voz contém um tipo de arquivo não permitido.")
+        total += max(0, membro.size)
+        if total > MAX_EXTRAIDO_BYTES:
+            raise RuntimeError("O pacote de voz excede o limite de extração.")
+    return total
 
 
 def disponivel():
@@ -135,34 +184,87 @@ class Baixador(QThread):
     def __init__(self, parent=None, pasta=None):
         super().__init__(parent)
         self.pasta = pasta or pasta_modelo()
+        self._response_lock = threading.Lock()
+        self._response = None
+
+    def _set_response(self, response):
+        with self._response_lock:
+            self._response = response
+
+    def cancel(self):
+        """Solicita interrupção e fecha a conexão de download para liberar a leitura."""
+        self.requestInterruption()
+        with self._response_lock:
+            resposta = self._response
+        if resposta is not None:
+            try:
+                resposta.close()
+            except Exception:
+                pass
 
     def run(self):
+        arq = None
         try:
             raiz = self.pasta.parent
             raiz.mkdir(parents=True, exist_ok=True)
             arq = raiz / (NOME_PASTA + ".tar.bz2.part")
             sessao = requests.Session()
             sessao.trust_env = False
-            with sessao.get(URL, stream=True, timeout=(15, 120)) as resposta:
-                resposta.raise_for_status()
-                total = int(resposta.headers.get("content-length") or 0)
-                feito = 0
-                with open(arq, "wb") as f:
-                    for bloco in resposta.iter_content(1 << 20):
-                        if self.isInterruptionRequested():
-                            return
-                        f.write(bloco)
-                        feito += len(bloco)
-                        if total:
-                            self.progresso.emit(min(89, feito * 89 // total))
+            resposta = sessao.get(URL, stream=True, timeout=(15, 20))
+            self._set_response(resposta)
+            try:
+                if self.isInterruptionRequested():
+                    resposta.close()
+                    arq.unlink(missing_ok=True)
+                    return
+                with resposta:
+                    resposta.raise_for_status()
+                    total = int(resposta.headers.get("content-length") or 0)
+                    if total > MAX_DOWNLOAD_BYTES:
+                        raise RuntimeError("O pacote de voz excede o limite de download.")
+                    feito = 0
+                    with open(arq, "wb") as f:
+                        for bloco in resposta.iter_content(1 << 20):
+                            if self.isInterruptionRequested():
+                                arq.unlink(missing_ok=True)
+                                return
+                            if not bloco:
+                                continue
+                            feito += len(bloco)
+                            if feito > MAX_DOWNLOAD_BYTES:
+                                raise RuntimeError("O pacote de voz excede o limite de download.")
+                            f.write(bloco)
+                            if total:
+                                self.progresso.emit(min(89, feito * 89 // total))
+            finally:
+                self._set_response(None)
+            if self.isInterruptionRequested():
+                arq.unlink(missing_ok=True)
+                return
             self.progresso.emit(92)
-            # o tar já traz a pasta do modelo no topo; filter="data" bloqueia path traversal
+            # Valida caminhos, tipos e tamanho antes da extração.
             with tarfile.open(arq) as t:
+                validar_membros_tar(t.getmembers())
+                if self.isInterruptionRequested():
+                    arq.unlink(missing_ok=True)
+                    return
                 t.extractall(raiz, filter="data")
             arq.unlink(missing_ok=True)
-            if not pronto(self.pasta):
-                raise RuntimeError("o pacote chegou incompleto — faltam arquivos do modelo")
+            if not validar_modelo(self.pasta):
+                raise RuntimeError("O pacote está incompleto ou a verificação SHA-256 falhou.")
             self.progresso.emit(100)
             self.concluido.emit()
         except Exception as error:
-            self.erro.emit(f"Download da voz fixa falhou: {str(error)[:200]}")
+            if not self.isInterruptionRequested():
+                self.erro.emit(f"Download da voz fixa falhou: {str(error)[:200]}")
+        finally:
+            resposta = None
+            with self._response_lock:
+                resposta, self._response = self._response, None
+            if resposta is not None:
+                try:
+                    resposta.close()
+                except Exception:
+                    pass
+            if arq is not None:
+                arq.unlink(missing_ok=True)

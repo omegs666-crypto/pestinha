@@ -184,8 +184,26 @@ class Baixador(QThread):
     def __init__(self, parent=None, pasta=None):
         super().__init__(parent)
         self.pasta = pasta or pasta_modelo()
+        self._response_lock = threading.Lock()
+        self._response = None
+
+    def _set_response(self, response):
+        with self._response_lock:
+            self._response = response
+
+    def cancel(self):
+        """Solicita interrupção e fecha a conexão para não esperar o timeout de rede."""
+        self.requestInterruption()
+        with self._response_lock:
+            resposta = self._response
+        if resposta is not None:
+            try:
+                resposta.close()
+            except Exception:
+                pass
 
     def run(self):
+        parcial = None
         try:
             self.pasta.mkdir(parents=True, exist_ok=True)
             total = sum(t for _, t, _ in ARQUIVOS)
@@ -198,20 +216,52 @@ class Baixador(QThread):
                     feito += tamanho
                     continue
                 parcial = destino.with_name(nome + ".part")
-                with sessao.get(BASE + nome, stream=True, timeout=(10, 60)) as resposta:
-                    resposta.raise_for_status()
-                    with open(parcial, "wb") as f:
-                        for bloco in resposta.iter_content(1 << 20):
-                            if self.isInterruptionRequested():
-                                return
-                            f.write(bloco)
-                            feito += len(bloco)
-                            self.progresso.emit(min(99, int(feito * 100 / total)))
-                if sha256(parcial) != esperado:
+                resposta = sessao.get(BASE + nome, stream=True, timeout=(10, 20))
+                self._set_response(resposta)
+                try:
+                    if self.isInterruptionRequested():
+                        resposta.close()
+                        return
+                    with resposta:
+                        resposta.raise_for_status()
+                        tamanho_resposta = int(resposta.headers.get("content-length") or 0)
+                        if tamanho_resposta > tamanho:
+                            raise RuntimeError(f"{nome} excedeu o tamanho esperado.")
+                        bytes_arquivo = 0
+                        with open(parcial, "wb") as f:
+                            for bloco in resposta.iter_content(1 << 20):
+                                if self.isInterruptionRequested():
+                                    return
+                                if not bloco:
+                                    continue
+                                bytes_arquivo += len(bloco)
+                                feito += len(bloco)
+                                if bytes_arquivo > tamanho:
+                                    raise RuntimeError(f"{nome} excedeu o tamanho esperado.")
+                                f.write(bloco)
+                                self.progresso.emit(min(99, int(feito * 100 / total)))
+                finally:
+                    self._set_response(None)
+                if self.isInterruptionRequested():
+                    return
+                if parcial.stat().st_size != tamanho or sha256(parcial) != esperado:
                     parcial.unlink(missing_ok=True)
-                    raise RuntimeError(f"{nome} chegou corrompido (SHA-256 diferente). Tente de novo.")
+                    parcial = None
+                    raise RuntimeError(f"{nome} chegou incompleto ou corrompido (SHA-256 diferente). Tente de novo.")
                 os.replace(parcial, destino)
+                parcial = None
             self.progresso.emit(100)
             self.concluido.emit()
         except Exception as error:
-            self.erro.emit(f"Download do modelo de voz falhou: {str(error)[:200]}")
+            if not self.isInterruptionRequested():
+                self.erro.emit(f"Download do modelo de voz falhou: {str(error)[:200]}")
+        finally:
+            with self._response_lock:
+                resposta, self._response = self._response, None
+            if resposta is not None:
+                try:
+                    resposta.close()
+                except Exception:
+                    pass
+            if parcial is not None:
+                parcial.unlink(missing_ok=True)
