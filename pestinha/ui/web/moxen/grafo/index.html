@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fluxograma do Pestinha</title>
+  <link rel="stylesheet" href="grafo.css?v=2026-11-29b">
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="marca"><span class="marca-icone">✳</span><div><small>AUTOMAÇÃO LOCAL</small><h1>Fluxograma</h1></div></div>
+      <div class="top-actions">
+        <label class="toggle"><input id="ativo" type="checkbox"><span></span><b>Ativo</b></label>
+        <button id="testar" class="run" type="button"><span>▶</span> Testar fluxo</button>
+      </div>
+    </header>
+    <section class="workspace">
+      <div class="editor">
+        <div class="toolbar">
+          <button class="tool primary" id="adicionar" type="button">＋ Adicionar nó</button>
+          <span class="hint" id="dica">Arraste uma saída até a entrada de outro nó para conectar.</span>
+          <span class="salvo" id="salvo">Salvo localmente</span>
+        </div>
+        <div class="viewport" id="viewport">
+          <div class="world" id="world">
+            <svg class="wires" id="wires" aria-hidden="true"></svg>
+            <div class="nodes" id="nodes"></div>
+            <div class="menu" id="menu" hidden></div>
+          </div>
+          <div class="zoom-controls"><button id="menos" type="button" aria-label="Diminuir zoom">−</button><span id="zoom">100%</span><button id="mais" type="button" aria-label="Aumentar zoom">+</button><button id="centralizar" type="button" aria-label="Centralizar">⌖</button></div>
+          <div class="legenda"><i></i> Gatilho <i></i> Lógica <i></i> Ação</div>
+        </div>
+      </div>
+      <aside class="inspector" id="inspector">
+        <header><div><small>CONFIGURAÇÃO</small><h2 id="insp-titulo">Selecione um nó</h2></div><button id="remover" type="button" title="Remover nó" hidden>×</button></header>
+        <div class="insp-body" id="insp-body"><p class="vazio">Clique em um bloco do fluxo para editar seus parâmetros.</p></div>
+        <footer>Este fluxo é salvo neste computador.</footer>
+      </aside>
+    </section>
+    <div class="live" id="live" role="status" aria-live="polite"></div>
+  </main>
+  <script src="grafo.js?v=2026-11-29b"></script>
+</body>
+</html>

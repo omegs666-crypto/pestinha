@@ -582,12 +582,18 @@ class Ponte(QObject):
         if chave in PAINEIS:
             self.app.floats.toggle(chave)
 
-    # ----- persistência (layout da Parrilla e diagrama do Eslabón) -----
+    # ----- persistencia (layout, diagrama linear e grafo visual) -----
     def _arquivo(self, nome):
         return Path(self.app.paths.memory) / f"web_{nome}.json"
 
     @Slot(str, str)
     def salvar(self, nome, dados):
+        if nome == "grafo" and isinstance(dados, str) and len(dados) <= LIMITE_PERSISTENCIA:
+            try:
+                self.app.fluxo_grafo.definir(json.loads(dados), salvar=True)
+            except (ValueError, OSError):
+                log_module.log("[grafo] JSON invalido recebido da interface")
+            return
         if nome == "reacoes" and isinstance(dados, str) and len(dados) <= LIMITE_PERSISTENCIA:
             try:
                 self.app.reacoes.definir(json.loads(dados), salvar=True)
@@ -606,6 +612,8 @@ class Ponte(QObject):
     def carregar(self, nome):
         if nome == "reacoes":
             return json.dumps(self.app.reacoes.exportar(), ensure_ascii=False)
+        if nome == "grafo":
+            return self.app.fluxo_grafo.exportar()
         if nome not in PERSISTIVEIS:
             return ""
         try:
@@ -614,6 +622,17 @@ class Ponte(QObject):
             return texto
         except (OSError, ValueError):
             return ""
+
+    @Slot(str, str)
+    def testar_grafo(self, evento, dados):
+        fluxo = self.app.fluxo_grafo
+        if evento not in fluxo.eventos_permitidos or not isinstance(dados, str) or len(dados) > LIMITE_PERSISTENCIA:
+            return
+        try:
+            fluxo.definir(json.loads(dados), salvar=True)
+            self.app.disparar_grafo_teste(evento)
+        except (ValueError, OSError) as error:
+            log_module.log(f"[grafo] nao foi possivel testar: {error}")
 
     # ----- chat local (Ollama) -----
     @Slot()
@@ -655,6 +674,12 @@ class Ponte(QObject):
         for m in lista:
             if isinstance(m, dict) and m.get("role") == "assistant" and "arquivo:" in str(m.get("content", "")):
                 m["content"] = re.sub(r"```arquivo:\S*\s*(.*?)```", r"\1", str(m["content"]), flags=re.S)[:4_000]
+        usuario = next((str(m.get("content", "")) for m in reversed(lista)
+                        if isinstance(m, dict) and m.get("role") == "user"), "")
+        fluxo_grafo = getattr(self.app, "fluxo_grafo", None)
+        if usuario and fluxo_grafo is not None:
+            fluxo_grafo.disparar(
+                "mensagem", self.app._contexto_grafo("mensagem", usuario[:2_000]))
         self._ollama.chat_stream_async(modelo, lista)
 
     @Slot()

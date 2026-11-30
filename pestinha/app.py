@@ -65,6 +65,7 @@ from .mathutil import clamp
 from .mind.castigo_ctl import CastigoController
 from .mind.convivencia import BALAO_INTERVALO_S, EVENTOS, Convivencia, Reacoes
 from .mind.festa import FestaController
+from .mind.fluxo_grafo import FluxoGrafo
 from .mind.mesa import MesaController, pull
 from .mind.mischief_ctl import MischiefController
 from .mind.protest_ctl import ProtestController
@@ -202,6 +203,13 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
         self.convivencia.load()
         self.reacoes = Reacoes(self.pet_paths.reacoes)                  # reações configuradas (aba Diagramas)
         self.reacoes.load()
+        self.fluxo_grafo = FluxoGrafo(
+            self.pet_paths.base / "fluxo_grafo.json",
+            self._executar_acao_grafo,
+            lambda ms, fn: QTimer.singleShot(ms, fn),
+            self._contexto_grafo,
+        )
+        self.fluxo_grafo.carregar()
         self.ultimo_balao = -1e9
         self.voz = Voz(self.perms, self.conteudo, self.debugging, pesos=self.convivencia.peso)
         self._c2 = {"carinho": False, "preso": False, "sentado": False,
@@ -758,6 +766,7 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
     def _evento(self, motivo):
         """Algo aconteceu com o pet: a reação que você configurou responde; senão, uma fala do motivo, com peso."""
         now = time.monotonic()
+        self.fluxo_grafo.disparar(motivo, self._contexto_grafo(motivo))
         if self.pet_state.bracos.reagir(motivo):                # arremesso/dispensa/preso/susto também mexem os braços
             self._gesto_ilha(motivo)                            # e o mascote repete o gesto
         if motivo in EVENTOS:
@@ -773,6 +782,7 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
         if tipo:
             self.convivencia.registrar(tipo, now)
             self.pet_state.bracos.reagir(tipo)                  # os braços reagem ao gesto, não só à emoção
+            self.fluxo_grafo.disparar(tipo, self._contexto_grafo(tipo))
         self.convivencia.reagiu(now)
         for ramo in self.reacoes.reagiu(now):
             self._executar_ramo(ramo, now)
@@ -783,6 +793,38 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
             self.emotion.force("contente", 0.5, now, PRIORITY["carinho"])
         if ramo["acao"] in ("falar", "falar_voz") and ramo["texto"]:
             self.falar_pet(ramo["texto"], ramo["tom"], voz=ramo["voz"], forcar=True)
+
+    def _contexto_grafo(self, evento="manual", mensagem=""):
+        """Snapshot somente de sinais locais permitidos nas condicoes do grafo."""
+        return {
+            "evento": evento,
+            "mensagem": str(mensagem)[:2_000],
+            "emocao": self.emotion.current,
+            "energia": round(self.drives.energy * 100),
+            "estimulacao": round(self.drives.stimulation * 100),
+            "contato": round(self.drives.contact * 100),
+            "atividade": self.activity,
+            "pausado": bool(self.paused),
+        }
+
+    def disparar_grafo_teste(self, evento="manual"):
+        """Testa o grafo explicitamente, mesmo quando o fluxo automatico esta desativado."""
+        mensagem = "Teste local do fluxo." if evento == "mensagem" else ""
+        return self.fluxo_grafo.disparar(
+            evento, self._contexto_grafo(evento, mensagem), forcar=True)
+
+    def _executar_acao_grafo(self, config_acao, contexto):
+        """Executa a allowlist de efeitos locais; o grafo nunca chama codigo arbitrario."""
+        acao = config_acao["acao"]
+        if acao in ("falar", "falar_voz"):
+            self.falar_pet(config_acao["texto"], voz=acao == "falar_voz", forcar=True)
+        elif acao == "emocao" and not self.asleep and not self.paused:
+            self.emotion.force(config_acao["emocao"], config_acao["segundos"],
+                               time.monotonic(), priority=10)
+        elif acao == "carinho" and not self.asleep and not self.paused:
+            self.emotion.force("contente", 0.5, time.monotonic(), PRIORITY["carinho"])
+        elif acao == "painel":
+            self.floats.toggle(config_acao["painel"])
 
     def _pode_soltar_fogo(self):
         """Diz se pode soltar fogos de artifício agora (permitido, acordado e pet visível)."""
@@ -809,4 +851,3 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
     # ---------------- controles ----------------
 
     # ---------------- menu do botão direito ----------------
-

@@ -1490,6 +1490,8 @@
       ponte.carregar('layout', t => enviar(quadro, { tipo: 'init', layout: t ? JSON.parse(t) : null }));
     } else if (quadro.dataset.quadro === 'eslabon') {
       ponte.carregar('diagrama', t => { const d = t ? JSON.parse(t) : {}; enviar(quadro, { tipo: 'init', flujo: d.flujo || null, soltos: d.soltos || null }); });
+    } else if (quadro.dataset.quadro === 'grafo') {
+      ponte.carregar('grafo', t => enviar(quadro, { tipo: 'init', grafo: t ? JSON.parse(t) : null }));
     }
     enviarMetricas();
   }
@@ -1503,6 +1505,8 @@
       quadro._salvar = setTimeout(() => ponte.salvar(d.nome, d.dados), 350);
     } else if (d.tipo === 'acao') {
       ponte.acao(d.nome, !!d.valor);
+    } else if (d.tipo === 'testar_grafo' && quadro.dataset.quadro === 'grafo') {
+      ponte.testar_grafo(String(d.evento || 'manual'), JSON.stringify(d.grafo || {}));
     }
   });
 
@@ -2003,9 +2007,11 @@
     $('#lista-reacoes').hidden = modo !== 'reacoes';
     $('#nova-reacao').hidden = modo !== 'reacoes';
     $('#marca-ia').hidden = modo !== 'reacoes';
-    const quadro = $('[data-quadro="eslabon"]');
-    quadro.hidden = modo !== 'livre';
-    if (modo === 'livre') carregarQuadro(quadro);
+    const linear = $('[data-quadro="eslabon"]'), grafo = $('[data-quadro="grafo"]');
+    linear.hidden = modo !== 'livre';
+    grafo.hidden = modo !== 'grafo';
+    if (modo === 'livre') carregarQuadro(linear);
+    if (modo === 'grafo') carregarQuadro(grafo);
   }
   $$('[data-fluxo]').forEach(b => b.addEventListener('click', () => mostrarFluxo(b.dataset.fluxo)));
 

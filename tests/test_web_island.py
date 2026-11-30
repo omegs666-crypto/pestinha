@@ -239,7 +239,7 @@ def test_factory_escolhe_webengine_ou_nativa(tmp_path, monkeypatch):
     assert web_island.criar_ilha(app) == ("nativa", app)
 
 
-def test_pagina_carrega_com_dois_quadros_e_ponte(tmp_path):
+def test_pagina_carrega_com_tres_quadros_e_ponte(tmp_path):
     _qt()
     if not web_island.WEB_OK:
         pytest.skip("PySide6-WebEngine não instalado")
@@ -259,7 +259,54 @@ def test_pagina_carrega_com_dois_quadros_e_ponte(tmp_path):
     ilha.view.page().runJavaScript("document.querySelectorAll('iframe').length + ':' + typeof QWebChannel", coletar)
     QTimer.singleShot(5_000, laco2.quit)
     laco2.exec()
-    assert resultado.get("v") == "2:function"
+    assert resultado.get("v") == "3:function"
+    ilha.shutdown()
+    ilha.close()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_modo_grafo_abre_o_editor_local(tmp_path):
+    _qt()
+    app = FakeApp(tmp_path)
+
+    class GrafoFake:
+        eventos_permitidos = {"manual"}
+
+        def __init__(self):
+            self.dados = json.dumps({"versao": 1, "ativo": False, "configurado": False, "nos": [], "arestas": []})
+
+        def exportar(self):
+            return self.dados
+
+        def definir(self, dados, salvar=False):
+            self.dados = json.dumps(dados)
+
+    app.fluxo_grafo = GrafoFake()
+    app.testes_grafo = []
+    app.disparar_grafo_teste = lambda evento: app.testes_grafo.append(evento)
+    ilha = web_island.WebIlha(app)
+    carga = QEventLoop()
+    ilha.view.loadFinished.connect(lambda _ok: carga.quit())
+    QTimer.singleShot(15_000, carga.quit)
+    ilha.show()
+    carga.exec()
+    _executar = lambda js: _js_pagina(ilha, js)
+    assert _executar("document.querySelector('[data-fluxo=\"grafo\"]').click(); true") is True
+    espera = QEventLoop()
+    QTimer.singleShot(1800, espera.quit)
+    espera.exec()
+    estado = _executar("""(() => {
+      const f = document.querySelector('[data-quadro="grafo"]');
+      const nos = f.contentDocument ? f.contentDocument.querySelectorAll('.node').length : -1;
+      return String(!f.hidden) + ':' + f.getAttribute('src').includes('moxen/grafo/index.html') + ':' + nos;
+    })()""")
+    assert estado == "true:true:5"
+    assert _executar("""document.querySelector('[data-quadro="grafo"]').contentDocument
+      .querySelector('#testar').click(); true""") is True
+    espera_teste = QEventLoop()
+    QTimer.singleShot(350, espera_teste.quit)
+    espera_teste.exec()
+    assert app.testes_grafo == ["manual"]
     ilha.shutdown()
     ilha.close()
 
@@ -432,6 +479,21 @@ def _js(ilha, codigo):
     ilha.view.page().runJavaScript(codigo, coletar)
     QTimer.singleShot(5_000, laco2.quit)
     laco2.exec()
+    return resultado.get("v")
+
+
+def _js_pagina(ilha, codigo):
+    """Executa JavaScript numa página já carregada, sem aguardar outro loadFinished."""
+    resultado = {}
+    laco = QEventLoop()
+
+    def coletar(valor):
+        resultado["v"] = valor
+        laco.quit()
+
+    ilha.view.page().runJavaScript(codigo, coletar)
+    QTimer.singleShot(5_000, laco.quit)
+    laco.exec()
     return resultado.get("v")
 
 

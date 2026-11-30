@@ -158,3 +158,27 @@ Decididos na revisão:
   solta com imã no fluxo, `soltos` persistidos em `web_diagrama.json`.
   Semântica de execução linear preservada.
 - Teste: `tests/test_narrador.py` — insight agora sai com `origem: jorge`.
+
+## Frente C — modo Grafo (referência: canvas visual de automação)
+
+O editor linear continua intacto. O novo modo fica ao lado dele, com canvas
+pontilhado, nós conectados por portas e inspetor de parâmetros à direita,
+seguindo a organização da referência enviada pelo usuário e as cores do
+Pestinha.
+
+- Modelo versionado: `{versao, ativo, configurado, nos, arestas}`; cada nó
+  guarda tipo, posição e configuração; cada aresta guarda origem, saída e
+  destino. O arquivo fica separado por pet em `fluxo_grafo.json`.
+- Nós iniciais: gatilho (evento local ou mensagem), condição (Sim/Não),
+  espera, ação e fim. Ações são locais: fala, fala com voz, emoção, carinho e
+  abrir um painel permitido.
+- O botão Testar força uma execução do gatilho escolhido; Ativo controla os
+  eventos automáticos. Condições usam snapshot local (evento, mensagem,
+  emoção, energia, estimulação, contato, atividade e pausa).
+- Segurança: lista explícita de ações e eventos; sem código arbitrário,
+  comandos do sistema ou chamadas de rede; limites de 100 nós, 200 arestas,
+  128 passos por execução e 12 execuções simultâneas.
+- O editor linear Eslabón e as regras legadas de reação não são migrados nem
+  substituídos. A execução do grafo é independente.
+
+**Status:** MVP inicial implementado e validado (2026-11-29).

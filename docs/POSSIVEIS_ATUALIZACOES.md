@@ -63,11 +63,11 @@ que precisa já existir. Riscar/mover para "Feito" conforme for saindo.
 | E4 | **Limpeza de `.corrompido`**: rotina que arquiva/apaga os backups de JSON corrompido antigos | Baixo | Baixo | Vários arquivos `.corrompido` acumulados |
 | E5 | **Fix `AttributeError 'bool' object has no attribute 'strip'`**: erro recorrente nos logs, origem não localizada | Médio | Baixo | Investigar próximo debug de log |
 
-## F. Diagrama livre (eslabon) — adiado, o usuário ainda vai pensar
+## F. Diagrama livre (Eslabón) — evolução para grafo visual
 
 | # | Ideia | Impacto | Esforço | Notas |
 |---|-------|---------|---------|-------|
-| F1 | **Diagrama como grafo livre** (estilo n8n completo): múltiplas entradas por nó, loops, ordem pelos fios e não pela sequência | Alto | Alto | Versão linear (caixa solta + puxar fio, nó entra na sequência ao conectar) implementada em 2026-11-17. Esta seria o próximo degrau: modelo `arestas` explícitas + regras de fan-in. Plano: `docs/PLANO_CHAT_DIAGRAMA.md` Frente B |
+| F1 | **Modo Grafo visual**: nós conectados por arestas explícitas, lógica Sim/Não, espera e ações locais | Alto | Alto | MVP implementado em 2026-11-29 como modo separado; preserva a sequência linear e os diagramas atuais. Próxima evolução possível: nós de IA local e integrações explicitamente autorizadas. Modelo em `docs/PLANO_CHAT_DIAGRAMA.md`, Frente C. |
 
 ---
 
