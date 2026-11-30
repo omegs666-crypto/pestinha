@@ -36,6 +36,7 @@
   const MAX_HISTORICO = 20;
 
   let ponte = null;
+  const DIAGRAMAS = ['persona', 'automacao', 'automacao_apps'];
   let modoTopo = true;                    // encostada no topo da tela (false: livre, arrastável)
   let modoRodape = false;                 // encostada no rodapé: mini-faixa, desgruda puxando para cima
   const DESGRUDAR_PX = 14;                // puxar este tanto para baixo a solta do topo
@@ -1496,7 +1497,9 @@
     const d = ev.data || {};
     const quadro = $$('iframe').find(f => f.contentWindow === ev.source);
     if (!quadro || !ponte) return;
-    if (d.tipo === 'salvar') {
+    if (d.tipo === 'salvar' && DIAGRAMAS.includes(d.nome)) {
+      ponte.salvar_grafo(d.nome, String(d.origem || ''), d.dados);
+    } else if (d.tipo === 'salvar') {
       clearTimeout(quadro._salvar);
       quadro._salvar = setTimeout(() => ponte.salvar(d.nome, d.dados), 350);
     } else if (d.tipo === 'acao') {
@@ -2091,6 +2094,12 @@
   if (window.QWebChannel && window.qt) {
     new QWebChannel(qt.webChannelTransport, canal => {
       ponte = canal.objects.ponte;
+      ponte.grafo_mudou.connect((nome, origem, dados) => {
+        $$('iframe[data-quadro]').forEach(q => {
+          if (q.dataset.quadro === nome || (nome === 'automacao_apps' && q.dataset.quadro === 'automacao'))
+            enviar(q, { tipo: 'remoto', nome, origem, texto: dados });
+        });
+      });
       ponte.modo_inicial(m => aplicarModo(m));
       ponte.modo_mudou.connect(m => aplicarModo(m));
       ponte.aparencia_pet(s => mascote.configurar(JSON.parse(s)));

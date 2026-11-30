@@ -277,6 +277,20 @@ def test_pagina_carrega_com_tres_quadros_e_ponte(tmp_path):
     ilha.close()
 
 
+def test_salvar_grafo_avisa_as_outras_telas_com_a_origem(tmp_path):
+    _qt()
+    ponte = Ponte(FakeApp(tmp_path))
+    recebidos = []
+    ponte.grafo_mudou.connect(lambda *dados: recebidos.append(dados))
+    ponte.salvar_grafo("persona", "tela-1", json.dumps({"ativo": True, "nos": [], "arestas": []}))
+    assert recebidos[0][0] == "persona" and recebidos[0][1] == "tela-1"
+    assert json.loads(recebidos[0][2])["ativo"] is True
+    ponte.salvar_grafo("persona", "tela-1", "isto não é json")
+    ponte.salvar("automacao", json.dumps({"ativo": False, "nos": [], "arestas": []}))
+    assert len(recebidos) == 2 and recebidos[1][0] == "automacao" and recebidos[1][1] == ""
+    ponte.shutdown()
+
+
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
 def test_modo_automacoes_abre_o_editor_local_e_testa(tmp_path):
     _qt()

@@ -70,6 +70,7 @@ class Ponte(QObject):
     envelope = Signal(str)          # volume da fala do LLM ao longo do tempo (para a vibração do chat)
     desgrudou = Signal()            # a pílula saiu do topo (o usuário a puxou para baixo)
     janela_pedida = Signal(str)     # abrir o editor de um diagrama em tela cheia ("persona" ou "automacao")
+    grafo_mudou = Signal(str, str, str)   # (nome, quem salvou, dados já validados): avisa todas as telas abertas
     modo_mudou = Signal(str)        # "topo" (encostada) ou "livre"
     gesto = Signal(str)             # interação no pet Qt ("cutucada"|"carinho"|"arremesso") p/ o mascote reagir
     emocao = Signal(str)            # a emoção mudou AGORA (o snapshot de 500 ms chegaria atrasado)
@@ -594,15 +595,24 @@ class Ponte(QObject):
             return self.app.automacao_apps
         return self.app.grafos.get(nome)
 
+    @Slot(str, str, str)
+    def salvar_grafo(self, nome, origem, dados):
+        """Grava um diagrama (ou os apps) e avisa as outras telas; `origem` identifica quem salvou."""
+        alvo = self._grafo_ou_apps(nome)
+        if alvo is None or not isinstance(dados, str) or len(dados) > LIMITE_PERSISTENCIA:
+            return
+        try:
+            alvo.definir(json.loads(dados), salvar=True)
+        except ValueError:
+            log_module.log(f"[{nome}] JSON inválido recebido da interface")
+            return
+        atual = {"apps": alvo.itens} if nome == "automacao_apps" else alvo.grafo
+        self.grafo_mudou.emit(nome, str(origem)[:40], json.dumps(atual, ensure_ascii=False))
+
     @Slot(str, str)
     def salvar(self, nome, dados):
-        alvo = self._grafo_ou_apps(nome)
-        if alvo is not None and isinstance(dados, str) and len(dados) <= LIMITE_PERSISTENCIA:
-            try:
-                alvo.definir(json.loads(dados), salvar=True)
-            except ValueError:
-                log_module.log(f"[{nome}] JSON inválido recebido da interface")
-            return
+        if self._grafo_ou_apps(nome) is not None:
+            return self.salvar_grafo(nome, "", dados)
         if nome not in PERSISTIVEIS or not isinstance(dados, str) or len(dados) > LIMITE_PERSISTENCIA:
             return
         try:
@@ -631,7 +641,7 @@ class Ponte(QObject):
         if alvo is None or evento not in alvo.spec.gatilhos or not isinstance(dados, str) or len(dados) > LIMITE_PERSISTENCIA:
             return
         try:
-            alvo.definir(json.loads(dados), salvar=True)
+            self.salvar_grafo(tipo, "teste", dados)
             self.app.testar_grafo(tipo, evento, str(texto)[:2_000])
         except ValueError as error:
             log_module.log(f"[{tipo}] não foi possível testar: {error}")

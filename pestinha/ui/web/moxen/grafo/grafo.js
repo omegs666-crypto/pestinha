@@ -5,6 +5,7 @@
   const params = new URLSearchParams(location.search);
   const TIPO = params.get('tipo') === 'automacao' ? 'automacao' : 'persona';
   const DIRETO = window.parent === window;
+  const ORIGEM = Math.random().toString(36).slice(2, 10);
   const LARGURA = 226, PORTA_Y = 39, PORTA_SIM = 57, PORTA_NAO = 76;
   const ICONES = { gatilho: '↯', condicao: '◇', espera: '◷', esperar_reacao: '⧗', acao: '↗', fim: '✓' };
   const TEXTOS = {
@@ -27,7 +28,7 @@
     if (!DIRETO) return window.parent.postMessage(msg, '*');
     if (!ponte) return;
     if (msg.tipo === 'pedir') ponte.carregar(msg.nome, t => receber({ tipo: 'dados', nome: msg.nome, texto: t }));
-    else if (msg.tipo === 'salvar') ponte.salvar(msg.nome, msg.dados);
+    else if (msg.tipo === 'salvar') ponte.salvar_grafo(msg.nome, ORIGEM, msg.dados);
     else if (msg.tipo === 'testar') ponte.testar_grafo(msg.nome, msg.evento, msg.texto, msg.dados);
     else if (msg.tipo === 'janela') ponte.abrir_editor(msg.nome);
   }
@@ -37,7 +38,23 @@
     if (d.nome === 'automacao_apps') { state.apps = dados.apps || []; renderInspector(); }
     else if (d.nome === TIPO) { state.grafo = dados.grafo; state.catalogo = dados.catalogo; render(); }
   }
-  window.addEventListener('message', e => { if (e.source === window.parent && e.data?.tipo === 'dados') receber(e.data); });
+  function remoto(nome, origem, texto) {
+    if (origem === ORIGEM || !texto || !state.grafo) return;
+    const dados = JSON.parse(texto);
+    if (nome === 'automacao_apps') { state.apps = dados.apps || []; renderInspector(); return; }
+    if (nome !== TIPO) return;
+    clearTimeout(state.timerSalvar);
+    $('#salvo').textContent = 'Salvo neste computador'; $('#salvo').classList.remove('pendente');
+    state.grafo = dados;
+    if (!nodeById(state.selecionado)) state.selecionado = null;
+    render();
+    say('Atualizado pela outra tela');
+  }
+  window.addEventListener('message', e => {
+    if (e.source !== window.parent) return;
+    if (e.data?.tipo === 'dados') receber(e.data);
+    if (e.data?.tipo === 'remoto') remoto(e.data.nome, e.data.origem, e.data.texto);
+  });
   function iniciar() {
     enviar({ tipo: 'pedir', nome: TIPO });
     if (TIPO === 'automacao') enviar({ tipo: 'pedir', nome: 'automacao_apps' });
@@ -57,7 +74,7 @@
     $('#salvo').textContent = 'Salvando…'; $('#salvo').classList.add('pendente');
     clearTimeout(state.timerSalvar);
     state.timerSalvar = setTimeout(() => {
-      enviar({ tipo: 'salvar', nome: TIPO, dados: JSON.stringify(state.grafo) });
+      enviar({ tipo: 'salvar', nome: TIPO, origem: ORIGEM, dados: JSON.stringify(state.grafo) });
       $('#salvo').textContent = 'Salvo neste computador'; $('#salvo').classList.remove('pendente');
     }, 280);
   }
@@ -295,7 +312,7 @@
     });
     corpo.append(campo('Nome', nome), campo('Caminho do .exe', caminho), adicionar);
   }
-  function salvarApps() { enviar({ tipo: 'salvar', nome: 'automacao_apps', dados: JSON.stringify({ apps: state.apps }) }); }
+  function salvarApps() { enviar({ tipo: 'salvar', nome: 'automacao_apps', origem: ORIGEM, dados: JSON.stringify({ apps: state.apps }) }); }
 
   function renderInspector() {
     const corpo = $('#insp-body');
@@ -381,6 +398,10 @@
   });
 
   configurarTela();
-  if (DIRETO) new QWebChannel(qt.webChannelTransport, canal => { ponte = canal.objects.ponte; iniciar(); });
+  if (DIRETO) new QWebChannel(qt.webChannelTransport, canal => {
+    ponte = canal.objects.ponte;
+    ponte.grafo_mudou.connect((nome, origem, texto) => remoto(nome, origem, texto));
+    iniciar();
+  });
   else iniciar();
 })();
