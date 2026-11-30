@@ -21,8 +21,28 @@ from ..core.mlp import NeuralNetwork
 from ..world.arrastavel import FloatingWidget
 from . import tema
 
-ENTRADAS = ("x1", "x2", "x3", "x4", "x5", "x6")
-SAIDAS = ("y1", "y2")
+ENTRADAS_INFO = (                    # as seis medidas do pet que a rede recebe
+    {"id": "x1", "nome": "energia", "escala": "0 = esgotado · 1 = cheio",
+     "desc": "Quanto ele tem de energia. Baixa energia leva ao cansaço e ao descanso."},
+    {"id": "x2", "nome": "estimulação", "escala": "0 = tédio · 1 = animado",
+     "desc": "Quanto ele está estimulado pelo que acontece no PC. Pouca estimulação gera tédio."},
+    {"id": "x3", "nome": "contato", "escala": "0 = sozinho · 1 = muito contato",
+     "desc": "Quanto você interagiu com ele recentemente (cutucadas e carinhos)."},
+    {"id": "x4", "nome": "atividade", "escala": "0 = parado · 1 = trabalhando",
+     "desc": "O que você está fazendo: ocioso, programando ou jogando."},
+    {"id": "x5", "nome": "insatisfação", "escala": "0 = tranquilo · 1 = irritado",
+     "desc": "Acúmulo de queixas: travessuras ignoradas, cantinho e castigos."},
+    {"id": "x6", "nome": "hora do dia", "escala": "0 = madrugada · 1 = fim do dia",
+     "desc": "Momento do dia: influencia o sono e a disposição."},
+)
+SAIDAS_INFO = (                      # o que a rede responde
+    {"id": "y1", "nome": "ficar contente",
+     "desc": "Quão contente ele fica: sobe com carinho e bom contato."},
+    {"id": "y2", "nome": "pedir atenção",
+     "desc": "Quanto ele pede atenção: sobe com solidão e insatisfação."},
+)
+ENTRADAS = tuple(e["id"] for e in ENTRADAS_INFO)
+SAIDAS = tuple(s["id"] for s in SAIDAS_INFO)
 X_PADRAO = (0.2, 0.8, 0.5, 0.1, 0.9, 0.3)
 Y_PADRAO = (0.9, 0.1)
 NOMES_PESOS = ("W1", "W2", "W3", "b1", "b2", "b3")
@@ -33,15 +53,20 @@ PASSO_PROGRESSO = 5          # a cada quantas épocas a interface recebe o estad
 MAX_PERDAS = 5000
 LIMITE_ENTRADA = (0.0, 1.0)         # sliders vão de 0 a 1: é o que a rede recebe
 PONTOS = (                          # estímulos prontos: entradas e a resposta que a rede deve dar
-    {"nome": "Ponto 1", "tema": "classe A", "X": (0.9, 0.85, 0.8, 0.1, 0.15, 0.2), "Y": (0.9, 0.1),
-     "dica": "Entradas 1 a 3 altas: a saída y1 deve ficar alta.",
-     "explica": "entradas x1 a x3 altas. A rede deve responder y1 alto e y2 baixo."},
-    {"nome": "Ponto 2", "tema": "classe B", "X": (0.1, 0.15, 0.2, 0.9, 0.85, 0.8), "Y": (0.1, 0.9),
-     "dica": "Entradas 4 a 6 altas: a saída y2 deve ficar alta.",
-     "explica": "entradas x4 a x6 altas. A rede deve responder y2 alto e y1 baixo."},
-    {"nome": "Ponto 3", "tema": "incerto", "X": (0.5, 0.5, 0.5, 0.5, 0.5, 0.5), "Y": (0.5, 0.5),
-     "dica": "Todas as entradas no meio: a resposta deve ficar equilibrada.",
-     "explica": "todas as entradas no meio. Sem preferência: as duas saídas devem ficar perto de 0,5."},
+    {"nome": "Ponto 1", "tema": "contente",
+     "X": (0.9, 0.8, 0.85, 0.3, 0.1, 0.4), "Y": (0.9, 0.1),
+     "dica": "Pet feliz: muita energia, estimulado e com contato. Fica contente.",
+     "explica": "energia, estimulação e contato altos, insatisfação baixa. "
+                "Esperado: ficar contente alto e pedir atenção baixo."},
+    {"nome": "Ponto 2", "tema": "carente",
+     "X": (0.4, 0.2, 0.1, 0.2, 0.85, 0.8), "Y": (0.1, 0.9),
+     "dica": "Pet carente: pouco contato e muita insatisfação. Pede atenção.",
+     "explica": "contato e estimulação baixos, insatisfação alta e fim do dia. "
+                "Esperado: pedir atenção alto e ficar contente baixo."},
+    {"nome": "Ponto 3", "tema": "indeciso",
+     "X": (0.5, 0.5, 0.5, 0.5, 0.5, 0.5), "Y": (0.5, 0.5),
+     "dica": "Todas as medidas no meio: a resposta fica equilibrada.",
+     "explica": "todas as medidas no meio. Sem preferência: as duas respostas ficam perto de 0,5."},
 )
 DURACAO = 2.5                       # um ciclo da coreografia do sinal, em segundos
 CHEGADA = (0.25, 0.70, 1.15, 1.60)  # quando a onda chega a cada camada (entrada pulsa antes, até 0,25 s)
@@ -213,7 +238,7 @@ class RedeWidget(QWidget):
     def _posicoes(self):
         w, h = self.width(), self.height()
         camadas = [6, 4, 4, 2]
-        esq, dir_ = 44, 122                      # à esquerda cabe o rótulo x1..x6; à direita, y1 e o alvo
+        esq, dir_ = 100, 130                      # à esquerda cabe o rótulo x1..x6; à direita, y1 e o alvo
         xs = [esq + (w - esq - dir_) * i / (len(camadas) - 1) for i in range(len(camadas))]
         margem = 26
         return [[(x, margem + (h - 2 * margem) * (i + 0.5) / n) for i in range(n)] for x, n in zip(xs, camadas)]
@@ -245,13 +270,16 @@ class RedeWidget(QWidget):
         p.setFont(tema.fonte(8))
         for j, (x, y) in enumerate(pos[0]):
             p.setPen(QPen(CORES_CAMADA[0]))
-            p.drawText(int(x - 36), int(y + 4), ENTRADAS[j])
+            p.drawText(QRectF(0, y - 8, x - 16, 16), Qt.AlignRight | Qt.AlignVCenter, ENTRADAS_INFO[j]["nome"])
         vencedora = int(np.argmax([float(v) if np.isfinite(v) else 0.0 for v in ativ[3]]))
         for j, (x, y) in enumerate(pos[-1]):
             saida = float(ativ[3][j]) if np.isfinite(ativ[3][j]) else 0.0
-            marca = "  ◂ decisão" if j == vencedora and saida > 0.5 else ""
+            nome = ("★ " if j == vencedora and saida > 0.5 else "") + SAIDAS_INFO[j]["nome"]
             p.setPen(QPen(CORES_ALVO))
-            p.drawText(int(x + 20), int(y + 4), f"{SAIDAS[j]} {saida:.2f} (alvo {self.alvo[j]:.2f}){marca}")
+            p.drawText(QRectF(x + 18, y - 17, 130, 14), Qt.AlignLeft | Qt.AlignVCenter, nome)
+            p.setPen(tema.FRACO)
+            p.drawText(QRectF(x + 18, y + 1, 130, 14), Qt.AlignLeft | Qt.AlignVCenter,
+                       f"{saida:.2f} · alvo {self.alvo[j]:.2f}")
         p.setPen(tema.FRACO)
         for ci, nome in enumerate(("entrada", "oculta 1", "oculta 2", "saída")):
             x = pos[ci][0][0]
@@ -545,11 +573,14 @@ class LabMLP(FloatingWidget):
         grade.setHorizontalSpacing(8)
         grade.setVerticalSpacing(4)
         self.sl_entrada, self.sl_alvo, self.lbl_valor = [], [], []
-        nomes = list(ENTRADAS) + list(SAIDAS)
+        info = list(ENTRADAS_INFO) + list(SAIDAS_INFO)
         valores = [v for v in X_PADRAO] + [v for v in Y_PADRAO]
-        for linha, (nome, valor) in enumerate(zip(nomes, valores)):
-            entrada = nome in ENTRADAS
-            rotulo = QLabel(f"entrada {nome}" if entrada else f"alvo {nome}")
+        for linha, (item, valor) in enumerate(zip(info, valores)):
+            nome = item["id"]
+            entrada = linha < len(ENTRADAS_INFO)
+            rotulo = QLabel(f"{item['nome']} ({nome})")
+            escala = item.get('escala', 'resposta da rede, de 0 a 1')
+            rotulo.setToolTip(f"{item['nome']}: {item['desc']}\nEscala: {escala}")
             rotulo.setStyleSheet(f"color: {tema.FRACO.name()}; font-family: '{tema.FONTE}'; font-size: 10px;")
             rotulo.setFixedWidth(84)
             sl = QSlider(Qt.Horizontal)
@@ -557,11 +588,11 @@ class LabMLP(FloatingWidget):
             sl.setRange(round(LIMITE_ENTRADA[0] * 100), round(LIMITE_ENTRADA[1] * 100))
             sl.setValue(round(valor * 100))
             sl.setStyleSheet(self._estilo_slider())
-            sl.setToolTip(
-                f"{nome}: sinal de entrada, de 0 a 1. Mexer recalcula a saída na hora e dispara a onda."
-                if entrada else
-                f"{nome}: resposta desejada, de 0 a 1. O treino empurra a saída para este valor."
-            )
+            if entrada:
+                dica = f"{item['nome']} · {item['escala']}\n{item['desc']}"
+            else:
+                dica = f"alvo para {item['nome']} ({nome}), de 0 a 1.\nO treino empurra a resposta para este valor."
+            sl.setToolTip(dica)
             num = QLabel(f"{valor:.2f}")
             num.setStyleSheet(f"color: {tema.TEXTO.name()}; font-family: '{tema.FONTE}'; font-size: 10px;")
             num.setFixedWidth(34)
@@ -592,8 +623,8 @@ class LabMLP(FloatingWidget):
         corpo.addWidget(self.explica)
         self.usar_pontos = QCheckBox("treinar com os 3 estímulos juntos (em vez do ponto atual)")
         self.usar_pontos.setToolTip(
-            "Os três estímulos ao mesmo tempo ensinam a rede a separar as classes A e B e a ficar "
-            "no meio quando as entradas são incertas. Os sliders continuam mostrando o ponto atual.")
+            "Os três estímulos ao mesmo tempo ensinam a rede a responder certo nos casos contente, "
+            "carente e indeciso. Os sliders continuam mostrando o ponto atual.")
         self.usar_pontos.setStyleSheet(f"color: {tema.FRACO.name()}; font-family: '{tema.FONTE}'; font-size: 10px;")
         corpo.addWidget(self.usar_pontos)
         botoes = QHBoxLayout()

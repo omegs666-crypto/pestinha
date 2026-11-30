@@ -161,7 +161,7 @@ def test_aplicar_estimulo_carrega_entradas_e_alvo_e_explica(tmp_path):
     lab.aplicar_ponto(1)
     valores = [sl.value() for sl in lab.sl_entrada + lab.sl_alvo]
     assert valores == [round(v * 100) for v in lab_mlp.PONTOS[1]["X"] + lab_mlp.PONTOS[1]["Y"]]
-    assert "classe B" in lab.explica.text()
+    assert "carente" in lab.explica.text()
     assert lab.lbl_valor[0].text() == f"{lab_mlp.PONTOS[1]['X'][0]:.2f}"
     lab.close()
 

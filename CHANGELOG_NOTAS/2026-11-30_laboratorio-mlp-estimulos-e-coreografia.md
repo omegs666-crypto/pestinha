@@ -35,3 +35,12 @@
   pontos brancos percorrendo as fibras fortes e neurônios como discos luminosos.
 - A topologia continua sendo a real 6→4→4→2; a referência tem mais camadas e conexões, então o layout não é cópia exata.
 - Testes: `tests/test_lab_mlp.py` continua com 18 aprovados.
+
+## Entradas e saídas com significado (terceira rodada)
+
+- Entradas (medidas do pet): energia (x1), estimulação (x2), contato (x3), atividade (x4),
+  insatisfação (x5) e hora do dia (x6). Cada uma tem escala e descrição no passe do mouse.
+- Saídas: ficar contente (y1) e pedir atenção (y2), com descrição e a saída vencedora marcada com ★.
+- Estímulos reescritos com esses nomes: Ponto 1 (contente), Ponto 2 (carente), Ponto 3 (indeciso).
+- Layout: nomes das entradas alinhados à esquerda, saídas em duas linhas (nome e valor/alvo).
+- Testes: `tests/test_lab_mlp.py` com 18 aprovados.
