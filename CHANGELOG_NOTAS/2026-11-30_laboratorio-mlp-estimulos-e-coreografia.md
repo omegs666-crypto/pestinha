@@ -27,3 +27,11 @@
 
 - `tests/test_lab_mlp.py`: 18 casos, incluindo estímulos dentro dos limites, sliders com faixa 0–100,
   aplicação de estímulo, disparo e término da onda, treino contínuo, pintura da coreografia e treino com os três pontos.
+
+## Revisão visual (segunda rodada)
+
+- O desenho anterior (cartão de fundo, cabos verde/vermelho, nós chapados) foi refeito no estilo de rede
+  neural animada: fundo preto, fibras curvas coloridas pela camada de origem com brilho proporcional ao peso,
+  pontos brancos percorrendo as fibras fortes e neurônios como discos luminosos.
+- A topologia continua sendo a real 6→4→4→2; a referência tem mais camadas e conexões, então o layout não é cópia exata.
+- Testes: `tests/test_lab_mlp.py` continua com 18 aprovados.

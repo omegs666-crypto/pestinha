@@ -48,6 +48,7 @@ CHEGADA = (0.25, 0.70, 1.15, 1.60)  # quando a onda chega a cada camada (entrada
 TRAJETO = 0.45                      # tempo base de um feixe entre camadas; conexão mais forte é mais rápida
 ONDA_S = 0.5                        # duração do anel de choque ao atingir um neurônio
 CORES_CAMADA = (tema.CYAN, tema.INDIGO, tema.VERDE, tema.LARANJA)   # entrada, oculta 1, oculta 2, saída
+CORES_ALVO = tema.ROSA              # resposta desejada e rótulos da saída
 
 
 def _pesos_validos(pesos):
@@ -130,6 +131,12 @@ def _suave(t):
     return t * t * (3 - 2 * t)
 
 
+def _curva(x0, y0, x1, y1):
+    """Fibra em S: sai na horizontal do neurônio de origem e chega na horizontal do de destino."""
+    dx = (x1 - x0) * 0.5
+    return (x0, y0), (x0 + dx, y0), (x1 - dx, y1), (x1, y1)
+
+
 def _bezier(p0, p1, p2, p3, s):
     u = 1 - s
     a, b, c, d = u * u * u, 3 * u * u * s, 3 * u * s * s, s * s * s
@@ -137,9 +144,9 @@ def _bezier(p0, p1, p2, p3, s):
 
 
 class RedeWidget(QWidget):
-    """Desenha a rede 6-4-4-2 e, por cima, a coreografia do sinal:
-    a entrada pulsa, feixes de luz percorrem as conexões, cada neurônio acende e emite um anel de choque,
-    e a saída mais forte fica pulsando como a decisão da rede."""
+    """Rede 6-4-4-2 desenhada como fibras luminosas sobre fundo preto (estilo de rede neural animada):
+    cada conexão é uma fibra curva colorida pela camada de origem, com brilho proporcional ao peso;
+    a onda é um ponto branco que percorre as fibras, e cada neurônio acende e emite um anel."""
 
     QUADRO_MS = 33
 
@@ -152,9 +159,9 @@ class RedeWidget(QWidget):
         self._continuo = False    # durante o treino a onda repete sem parar
         self.setMinimumSize(360, 230)
         self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setToolTip("Fluxo do sinal: entrada (ciano) → oculta 1 (índigo) → oculta 2 (verde) → saída (âmbar).\n"
-                        "Feixes = a luz que viaja pelas conexões; conexões fortes são mais rápidas.\n"
-                        "Anel rosa = resposta desejada (alvo). Conexão verde = peso positivo, vermelha = negativo.")
+        self.setToolTip("Fibras = conexões entre neurônios; quanto mais brilhante, mais forte o peso.\n"
+                        "Pontos brancos = o sinal viajando pela rede.\n"
+                        "Anel vermelho tracejado = resposta desejada (alvo).")
         self._timer = QTimer(self)
         self._timer.setInterval(self.QUADRO_MS)
         self._timer.timeout.connect(self._quadro)
@@ -164,12 +171,12 @@ class RedeWidget(QWidget):
         self.update()
 
     def disparar(self):
-        """Uma entrada mudou: a onda percorre a rede uma vez (o ciclo dura DURACAO segundos)."""
+        """Uma entrada mudou: o sinal percorre a rede uma vez (o ciclo dura DURACAO segundos)."""
         self._t = 0.0
         self._ligar()
 
     def definir_continuo(self, ativo):
-        """Durante o treino a onda repete em ciclos; ao parar, a onda atual termina e a rede se acalma."""
+        """Durante o treino o sinal repete em ciclos; ao parar, o ciclo atual termina e a rede se acalma."""
         self._continuo = bool(ativo)
         if self._continuo and self._t is None:
             self._t = 0.0
@@ -206,98 +213,111 @@ class RedeWidget(QWidget):
     def _posicoes(self):
         w, h = self.width(), self.height()
         camadas = [6, 4, 4, 2]
-        esq, dir_ = 30, 128                      # à direita cabe o rótulo das saídas (y1, alvo)
+        esq, dir_ = 44, 122                      # à esquerda cabe o rótulo x1..x6; à direita, y1 e o alvo
         xs = [esq + (w - esq - dir_) * i / (len(camadas) - 1) for i in range(len(camadas))]
-        margem = 30
+        margem = 26
         return [[(x, margem + (h - 2 * margem) * (i + 0.5) / n) for i in range(n)] for x, n in zip(xs, camadas)]
 
     def paintEvent(self, _ev):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        tema.fundo_arredondado(p, self.width(), self.height(), raio=12, cor=tema.CARTAO)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(0, 0, 0))
+        p.drawRoundedRect(QRectF(0, 0, self.width(), self.height()), 12, 12)
         pos = self._posicoes()
-        p.setFont(tema.fonte(8))
-        p.setPen(tema.FRACO)
-        p.drawText(12, 16, "entrada → oculta 1 → oculta 2 → saída")
         if self.rede is None or not _pesos_validos({n: getattr(self.rede, n) for n in NOMES_PESOS}):
+            p.setFont(tema.fonte(8))
             p.setPen(tema.FRACO)
             p.drawText(self.rect(), Qt.AlignCenter, "Pesos inválidos: clique em Reiniciar")
             p.end()
             return
-        pesos = [self.rede.W1, self.rede.W2, self.rede.W3]
-        for cam, W in enumerate(pesos):
-            wmax = max(1e-6, float(np.abs(W).max()))
-            for i, (x0, y0) in enumerate(pos[cam]):
-                for j, (x1, y1) in enumerate(pos[cam + 1]):
-                    w = float(W[i, j])
-                    forca = abs(w) / wmax
-                    cor = QColor(tema.VERDE) if w > 0 else QColor(tema.VERMELHO)
-                    cor.setAlpha(int(30 + 200 * forca))
-                    p.setPen(QPen(cor, 0.6 + 1.6 * forca))
-                    p.drawLine(int(x0), int(y0), int(x1), int(y1))
         ativ = self.ativ or [np.zeros(6), np.zeros(4), np.zeros(4), np.zeros(2)]
+        self._fibras(p, pos, [self.rede.W1, self.rede.W2, self.rede.W3])
         if self._t is not None:
             self._coreografia(p, pos, ativ)
         for ci, camada in enumerate(pos):
             for j, (x, y) in enumerate(camada):
-                a = _limitada(ativ[ci][j])
-                fill = QColor(CORES_CAMADA[ci])
-                fill.setAlpha(int(40 + 215 * a))
-                p.setBrush(fill)
-                p.setPen(QPen(tema.INK, 1))
-                p.drawEllipse(int(x - 9), int(y - 9), 18, 18)
+                self._neuronio(p, x, y, CORES_CAMADA[ci], _limitada(ativ[ci][j]), 0.0)
         p.setBrush(Qt.NoBrush)
         for j, (x, y) in enumerate(pos[-1]):
-            p.setPen(QPen(tema.ROSA, 1.5, Qt.DashLine))
-            p.drawEllipse(int(x - 15), int(y - 15), 30, 30)
+            p.setPen(QPen(CORES_ALVO, 1.2, Qt.DashLine))
+            p.drawEllipse(QPointF(x, y), 15, 15)
         p.setFont(tema.fonte(8))
-        p.setPen(tema.FRACO)
         for j, (x, y) in enumerate(pos[0]):
-            p.drawText(int(x - 27), int(y + 4), ENTRADAS[j])
+            p.setPen(QPen(CORES_CAMADA[0]))
+            p.drawText(int(x - 36), int(y + 4), ENTRADAS[j])
         vencedora = int(np.argmax([float(v) if np.isfinite(v) else 0.0 for v in ativ[3]]))
         for j, (x, y) in enumerate(pos[-1]):
             saida = float(ativ[3][j]) if np.isfinite(ativ[3][j]) else 0.0
             marca = "  ◂ decisão" if j == vencedora and saida > 0.5 else ""
-            p.drawText(int(x + 20), int(y + 4), f"{SAIDAS[j]} {saida:.2f}  (alvo {self.alvo[j]:.2f}){marca}")
+            p.setPen(QPen(CORES_ALVO))
+            p.drawText(int(x + 20), int(y + 4), f"{SAIDAS[j]} {saida:.2f} (alvo {self.alvo[j]:.2f}){marca}")
         p.setPen(tema.FRACO)
         for ci, nome in enumerate(("entrada", "oculta 1", "oculta 2", "saída")):
             x = pos[ci][0][0]
             p.drawText(QRectF(x - 40, self.height() - 17, 80, 14), Qt.AlignCenter, nome)
         p.end()
 
-    def _coreografia(self, p, pos, ativ):
-        """Camada por camada: a onda chega, o neurônio acende, emite um anel e manda o feixe adiante."""
-        t = self._t
+    def _fibras(self, p, pos, pesos):
+        """Todas as conexões como fibras curvas: cor da camada de origem, brilho pelo peso."""
         p.setBrush(Qt.NoBrush)
+        for cam, W in enumerate(pesos):
+            wmax = max(1e-6, float(np.abs(W).max()))
+            for i, (x0, y0) in enumerate(pos[cam]):
+                for j, (x1, y1) in enumerate(pos[cam + 1]):
+                    forca = abs(float(W[i, j])) / wmax
+                    caminho = QPainterPath(QPointF(x0, y0))
+                    a, b, c, d = _curva(x0, y0, x1, y1)
+                    caminho.cubicTo(QPointF(*b), QPointF(*c), QPointF(*d))
+                    brilho = QColor(CORES_CAMADA[cam])
+                    brilho.setAlpha(int(40 + 70 * forca))
+                    p.setPen(QPen(brilho, 4.0))
+                    p.drawPath(caminho)
+                    nucleo = QColor(CORES_CAMADA[cam]).lighter(140)
+                    nucleo.setAlpha(int(90 + 165 * forca))
+                    p.setPen(QPen(nucleo, 0.7 + 1.1 * forca))
+                    p.drawPath(caminho)
+
+    def _neuronio(self, p, x, y, cor, a, f):
+        """Neurônio: anel colorido sobre miolo escuro; acende com a ativação e com o brilho da onda."""
+        intensidade = min(1.0, 0.45 + 0.5 * a + f)
+        for raio, alfa in ((15 + 3 * f, 45), (10.5, 110), (7.5, 255)):
+            disco = QColor(cor).lighter(120 if raio == 7.5 else 100)
+            disco.setAlpha(int(alfa * intensidade))
+            p.setPen(Qt.NoPen)
+            p.setBrush(disco)
+            p.drawEllipse(QPointF(x, y), raio, raio)
+        p.setBrush(QColor(255, 255, 255, int(60 + 180 * min(1.0, a + f))))
+        p.drawEllipse(QPointF(x, y), 2.6, 2.6)
+
+    def _coreografia(self, p, pos, ativ):
+        """O sinal: entrada pulsa, um ponto branco percorre cada fibra forte, o neurônio acende e emite um anel."""
+        t = self._t
         pulso = 1.0 + 0.15 * math.sin(math.pi * t / 0.3) if t < 0.3 else 1.0
-        for ci, camada in enumerate(pos):
-            for j, (x, y) in enumerate(camada):
-                if ci == 0:
-                    if t < 0.3:
-                        halo = QColor(CORES_CAMADA[0])
-                        halo.setAlpha(int(110 * math.sin(math.pi * t / 0.3)))
-                        p.setPen(Qt.NoPen)
-                        p.setBrush(halo)
-                        p.drawEllipse(QPointF(x, y), 9 * pulso + 4, 9 * pulso + 4)
-                    continue
-                desde = t - CHEGADA[ci]
+        p.setPen(Qt.NoPen)
+        if t < 0.3:
+            for x, y in pos[0]:
+                halo = QColor(CORES_CAMADA[0])
+                halo.setAlpha(int(90 * math.sin(math.pi * t / 0.3)))
+                p.setBrush(halo)
+                p.drawEllipse(QPointF(x, y), 8.5 * pulso + 3, 8.5 * pulso + 3)
+        for ci in range(1, len(pos)):
+            desde = t - CHEGADA[ci]
+            for j, (x, y) in enumerate(pos[ci]):
                 if desde < 0:
                     continue
                 if desde <= ONDA_S:
                     fr = desde / ONDA_S
                     cor = QColor(CORES_CAMADA[ci])
-                    cor.setAlpha(int(200 * (1 - fr)))
-                    p.setPen(QPen(cor, 1.6))
-                    raio = 9 + 16 * _suave(fr)
-                    p.drawEllipse(QPointF(x, y), raio, raio)
+                    cor.setAlpha(int(190 * (1 - fr)))
+                    p.setBrush(Qt.NoBrush)
+                    p.setPen(QPen(cor, 1.4))
+                    r = 9 + 16 * _suave(fr)
+                    p.drawEllipse(QPointF(x, y), r, r)
+                    p.setPen(Qt.NoPen)
                 f = max(0.0, 1.0 - desde / 0.6)
                 if f > 0:
-                    halo = QColor(CORES_CAMADA[ci])
-                    halo.setAlpha(int(120 * f))
-                    p.setPen(Qt.NoPen)
-                    p.setBrush(halo)
-                    p.drawEllipse(QPointF(x, y), 9 + 6 * f, 9 + 6 * f)
-                    p.setBrush(Qt.NoBrush)
+                    self._neuronio(p, x, y, CORES_CAMADA[ci], _limitada(ativ[ci][j]), f)
         vencedora = int(np.argmax([float(v) if np.isfinite(v) else 0.0 for v in ativ[3]]))
         desde = t - CHEGADA[3]
         if desde >= 0:
@@ -307,32 +327,28 @@ class RedeWidget(QWidget):
             halo.setAlpha(90)
             p.setPen(Qt.NoPen)
             p.setBrush(halo)
-            p.drawEllipse(QPointF(x, y), 12 * pulsa, 12 * pulsa)
-            p.setBrush(Qt.NoBrush)
+            p.drawEllipse(QPointF(x, y), 13 * pulsa, 13 * pulsa)
         for cam, W in enumerate([self.rede.W1, self.rede.W2, self.rede.W3]):
             wmax = max(1e-6, float(np.abs(W).max()))
             inicio = CHEGADA[cam]
-            p.setPen(Qt.NoPen)
             for i, (x0, y0) in enumerate(pos[cam]):
                 for j, (x1, y1) in enumerate(pos[cam + 1]):
                     forca = abs(float(W[i, j])) / wmax
                     if forca < 0.2:
                         continue
-                    dur = TRAJETO * (1.25 - 0.5 * forca)           # conexão grossa = feixe mais rápido
-                    s = (t - inicio) / dur
+                    s = (t - inicio) / (TRAJETO * (1.25 - 0.5 * forca))   # conexão forte = ponto mais rápido
                     if s < 0 or s > 1:
                         continue
-                    meio = (x0 + x1) / 2
-                    c1, c2 = (meio, y0), (meio, y1)
-                    for k, atraso in enumerate((0.0, 0.06, 0.12)):
+                    a, b, c, d = _curva(x0, y0, x1, y1)
+                    for k, atraso in enumerate((0.0, 0.05)):
                         if s - atraso < 0:
                             continue
-                        px, py = _bezier((x0, y0), c1, c2, (x1, y1), min(1.0, s - atraso))
-                        cor = QColor(CORES_CAMADA[cam])
-                        cor.setAlpha(int((235 - 85 * k) * (0.35 + 0.65 * forca)))
+                        px, py = _bezier(a, b, c, d, min(1.0, s - atraso))
+                        cor = QColor(255, 255, 255)
+                        cor.setAlpha(int((240 - 150 * k) * (0.4 + 0.6 * forca)))
                         p.setBrush(cor)
-                        raio = 3.4 - 0.9 * k
-                        p.drawEllipse(QPointF(px, py), raio, raio)
+                        r = 2.6 - 1.0 * k
+                        p.drawEllipse(QPointF(px, py), r, r)
         p.setBrush(Qt.NoBrush)
 
 
