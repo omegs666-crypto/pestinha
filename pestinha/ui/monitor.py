@@ -33,6 +33,8 @@ GOOD = tema.VERDE
 # cor do disparo por tipo: 0 sensor, 1 excitatório, 2 inibitório, 3 motor
 KIND_RGB = {0: (79, 179, 255), 1: (95, 224, 122), 2: (255, 140, 90), 3: (255, 216, 77)}
 
+IMPULSOS = ("POKE", "CARESS", "NOVELTY", "THROW", "BOREDOM", "LONELY")   # canais que você pode forçar
+
 MOTOR_EFFECT = {
     "WANDER": "velocidade, passeios",
     "WATCH": "fixa o cursor",
@@ -53,6 +55,7 @@ class NeuralMonitor(FloatingWidget):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.update)
+        self._chips = []
 
     def showEvent(self, event):
         """Ao abrir, a rede passa a gravar os disparos para o desenho."""
@@ -84,6 +87,7 @@ class NeuralMonitor(FloatingWidget):
         try:
             self._raster(p, QRectF(16, 16, split - 24, h - 32))
             self._panel(p, QRectF(split + 8, 16, w - split - 24, h - 32))
+            self._impulsos(p, QRectF(16, h - 38, split - 24, 22), QRectF(split + 8, h - 38, w - split - 24, 22))
         except (
             AttributeError, IndexError, KeyError, TypeError, ValueError,
             ZeroDivisionError, FloatingPointError,
@@ -92,6 +96,34 @@ class NeuralMonitor(FloatingWidget):
             p.setFont(tema.fonte(10))
             p.drawText(self.rect(), Qt.AlignCenter, "Dados da rede indisponíveis")
         p.end()
+
+    def mousePressEvent(self, event):
+        """Clique num botão de impulso manda o sinal ao cérebro do pet; o resto arrasta o painel."""
+        for rect, canal in self._chips:
+            if rect.contains(event.position()):
+                self.app.forcar_impulso(canal)
+                self.update()
+                return
+        super().mousePressEvent(event)
+
+    def _impulsos(self, p, area, registro):
+        """Botões que forçam impulsos (cutucada, carinho...) e, ao lado, o que foi enviado por último."""
+        self._chips = []
+        p.setFont(tema.fonte(8, mono=True))
+        x = area.left()
+        for canal in IMPULSOS:
+            texto = nome_canal(canal)
+            largura = 18 + 7 * len(texto)
+            r = QRectF(x, area.top(), largura, area.height())
+            tema.cartao(p, r, raio=8)
+            p.setPen(TEXT)
+            p.drawText(r, Qt.AlignCenter, texto)
+            self._chips.append((r, canal))
+            x += largura + 6
+        recentes = getattr(self.app, "registro_impulsos", [])[-3:]
+        texto = "últimos: " + ("  ·  ".join(f"{hora} {nome_canal(c)}" for hora, c in recentes) or "nenhum ainda")
+        p.setPen(MUTED)
+        p.drawText(registro, Qt.AlignLeft | Qt.AlignVCenter, texto)
 
     def _title(self, p, x, y, text):
         """Escreve um título de seção no monitor (estilo do tema)."""
@@ -102,7 +134,7 @@ class NeuralMonitor(FloatingWidget):
         brain = self.app.brain
         self._title(p, area.left(), area.top() + 10, "Disparos · últimos 3 s · 1 coluna = 10 ms")
         label_w = 92
-        box = QRectF(area.left() + label_w, area.top() + 20, area.width() - label_w, area.height() - 40)
+        box = QRectF(area.left() + label_w, area.top() + 20, area.width() - label_w, area.height() - 66)
         tema.cartao(p, box, raio=8)
 
         try:
@@ -127,15 +159,18 @@ class NeuralMonitor(FloatingWidget):
                 fired = np.stack(bins, axis=1)
                 if fired.ndim == 2 and fired.shape[0] == n and fired.shape[1] <= 1000:
                     T = fired.shape[1]
-                    rgb = np.zeros((n, T, 3), dtype=np.uint8)
-                    rgb[:] = (20, 27, 22)
+                    base = np.asarray((20, 27, 22), dtype=float)
+                    luz = fired.astype(float)                  # disparo agora = brilho máximo
+                    luz[:, 1:] = np.maximum(luz[:, 1:], 0.45 * fired[:, :-1])   # cauda: o sinal apaga aos poucos
+                    if T > 2:
+                        luz[:, 2:] = np.maximum(luz[:, 2:], 0.2 * fired[:, :-2])
+                    rgb = np.zeros((n, T, 3), dtype=float)
+                    rgb[:] = base
                     for kind, color in KIND_RGB.items():
                         rows = kinds == kind
-                        rgb[rows] = np.where(
-                            fired[rows][..., None],
-                            np.asarray(color, dtype=np.uint8),
-                            rgb[rows],
-                        )
+                        cor = np.asarray(color, dtype=float)
+                        rgb[rows] = base + (cor - base) * luz[rows][..., None]
+                    rgb = np.clip(rgb, 0, 255).astype(np.uint8)
                     data = np.ascontiguousarray(rgb)
                     img = QImage(data.data, T, n, 3 * T, QImage.Format_RGB888)
                     width = box.width() * T / max(1, capacity)

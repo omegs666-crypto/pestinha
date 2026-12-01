@@ -61,6 +61,7 @@ from .controle.sessao import SessaoMixin
 from .core.conditioning import Conditioning
 from .core.emotion import PRIORITY, EmotionState
 from .core.episodic import EpisodicMemory
+from .core import impulsos
 from .core.homeostasis import Drives
 from .core.nervous_system import LIFBrain
 from .core.protesto import STAGE_NAMES, Protesto
@@ -133,6 +134,8 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
         self.brain.load(str(self.state_file))
         self.mente = self._carregar_mente()       # a outra persona: quem fala pela LLM (Jorge)
         self.intensities = {}       # última entrada da rede (para o monitor)
+        self.impulsos = {}          # impulsos forçados pelo monitor: canal -> (intensidade, até quando)
+        self.registro_impulsos = []  # últimos impulsos enviados, para o painel de reações
         self.pulso_recusa = 0.0     # 1 quando ele recusou um pedido (vira RECUSA na rede)
         self.drives = Drives()
         self.drives.load(self.pet_paths.drives, self.prof)
@@ -458,6 +461,7 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
         intensities.update(self.castigo.sinais(body))  # preso, memória de fuga, placa, visita, receio, rancor
         intensities["RECUSA"] = self.pulso_recusa
         self.pulso_recusa = 0.0
+        intensities, self.impulsos = impulsos.aplicar(intensities, self.impulsos, now)
         total_ms = max(1, round(dt * 1000))
         while total_ms > 0:
             chunk = min(100, total_ms)
@@ -787,6 +791,17 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
         self.persona.reagiu(tipo or "atencao")                  # esperas por reação seguem o ramo 'sim'
         if tipo:
             self.persona.disparar(tipo)
+
+    def forcar_impulso(self, canal):
+        """Você força um impulso num canal do cérebro. Cutucada e carinho também disparam a reação do Persona."""
+        if canal not in self.brain.sensory_names:
+            return False
+        agora = time.monotonic()
+        self.impulsos[canal] = (impulsos.INTENSIDADE, agora + impulsos.IMPULSO_S)
+        self.registro_impulsos = (self.registro_impulsos + [(time.strftime("%H:%M:%S"), canal)])[-30:]
+        if canal in ("POKE", "CARESS"):
+            self._reagiu(agora, "cutucada" if canal == "POKE" else "carinho")
+        return True
 
     def _adiar(self, ms, fn):
         QTimer.singleShot(ms, fn)
