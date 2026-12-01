@@ -16,7 +16,7 @@ import time
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QImage, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
 from ..core.nervous_system import CONNECTIONS
 from ..world.arrastavel import FloatingWidget
 
@@ -164,43 +164,54 @@ class NeuralMonitor(FloatingWidget):
     LIMIAR_ABSORCAO = 0.02               # fração da rede disparando no intervalo que mostra a absorção
 
     def _fundo_rede(self, p, area, st):
-        """Fundo do diagrama copiado para a rede: preto-azulado com grade de pontos; por cima, faixas de luz em movimento."""
+        """Fundo fixo do painel: profundidade com brilho suave e vinheta, grade discreta, poeira lenta
+        e um único feixe de sinal que atravessa o quadro de forma contínua."""
+        fase = st["fase"]
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(11, 16, 22))
+        base = QLinearGradient(area.left(), area.top(), area.right(), area.bottom())
+        base.setColorAt(0.0, QColor(7, 12, 24))
+        base.setColorAt(1.0, QColor(4, 7, 16))
+        p.setBrush(base)
         p.drawRoundedRect(area, 12, 12)
-        p.setBrush(QColor(154, 180, 194, 40))
+        cx = area.left() + area.width() * (0.45 + 0.05 * math.sin(fase * 0.13))
+        cy = area.top() + area.height() * (0.5 + 0.04 * math.cos(fase * 0.11))
+        brilho = QRadialGradient(QPointF(cx, cy), max(area.width(), area.height()) * 0.6)
+        brilho.setColorAt(0.0, QColor(40, 90, 140, 75))
+        brilho.setColorAt(1.0, QColor(0, 0, 0, 0))
+        p.setBrush(brilho)
+        p.drawRoundedRect(area, 12, 12)
+        p.setBrush(QColor(154, 180, 194, 26))
         x = area.left() + 4
         while x < area.right():
             y = area.top() + 4
             while y < area.bottom():
-                p.drawEllipse(QPointF(x, y), 0.9, 0.9)
+                p.drawEllipse(QPointF(x, y), 0.8, 0.8)
                 y += 22
             x += 22
-        fase, h = st["fase"], area.height()
         p.setBrush(Qt.NoBrush)
-        faixas = ((QColor("#22d3ee"), 0.28, 0.07), (QColor("#e040fb"), 0.52, 0.10), (QColor("#f5d54a"), 0.76, 0.06))
-        for i, (cor, y0, amp) in enumerate(faixas):
-            caminho = QPainterPath()
-            for x in range(0, int(area.width()) + 8, 8):
-                y = area.top() + h * y0 + math.sin(x * 0.012 + fase * 0.7 + i) * h * amp                     + math.sin(x * 0.027 - fase * 0.45) * h * amp * 0.4
-                (caminho.moveTo if x == 0 else caminho.lineTo)(area.left() + x, y)
-            glow = QColor(cor)
-            glow.setAlpha(22)
-            p.setPen(QPen(glow, 14))
-            p.drawPath(caminho)
-            nucleo = QColor(cor)
-            nucleo.setAlpha(70)
-            p.setPen(QPen(nucleo, 1.2))
-            p.drawPath(caminho)
+        caminho = QPainterPath()
+        for xx in range(0, int(area.width()) + 6, 6):
+            u = xx / max(1.0, area.width())
+            ondas = math.sin(u * 3.0 - fase * 0.45) * (0.6 + 0.4 * math.sin(u * 1.3 + fase * 0.2))
+            y = area.top() + area.height() * (0.5 + 0.10 * ondas)
+            (caminho.moveTo if xx == 0 else caminho.lineTo)(area.left() + xx, y)
+        feixe = QColor(90, 200, 255, 16)
+        p.setPen(QPen(feixe, 12))
+        p.drawPath(caminho)
+        p.setPen(QPen(QColor(150, 230, 255, 70), 1.1))
+        p.drawPath(caminho)
         p.setPen(Qt.NoPen)
-        largura = area.width()
-        for k in range(110):
-            x = area.left() + ((k * 71.3 + fase * (6 + k % 7) * 9) % largura)
-            y = area.top() + (k * 53.1) % h
-            brilho = 0.5 + 0.5 * math.sin(fase * 1.7 + k)
-            cor = QColor(160, 210, 255, int(25 + 70 * brilho))
-            p.setBrush(cor)
-            p.drawEllipse(QPointF(x, y), 0.9 + 0.6 * brilho, 0.9 + 0.6 * brilho)
+        for k in range(70):
+            px = area.left() + ((k * 71.3 + fase * (4 + k % 5) * 6) % area.width())
+            py = area.top() + (k * 53.1) % area.height()
+            tom = 0.5 + 0.5 * math.sin(fase * 1.1 + k)
+            p.setBrush(QColor(170, 210, 255, int(18 + 45 * tom)))
+            p.drawEllipse(QPointF(px, py), 0.7 + 0.5 * tom, 0.7 + 0.5 * tom)
+        vinheta = QRadialGradient(area.center(), max(area.width(), area.height()) * 0.72)
+        vinheta.setColorAt(0.0, QColor(0, 0, 0, 0))
+        vinheta.setColorAt(1.0, QColor(0, 0, 0, 170))
+        p.setBrush(vinheta)
+        p.drawRoundedRect(area, 12, 12)
 
     def _rede_viva(self, p, area):
         """Rede do cérebro real em fluxo. Cada disparo real gera sinais proporcionais à intensidade;
@@ -251,6 +262,12 @@ class NeuralMonitor(FloatingWidget):
                 for origem, w in entradas.get(k, []):
                     self._lancar(st, k, origem, w, 1, retorno=True)
 
+        sensoriais = [(a, b, w) for a, b, w in arestas if pools[a]["group"] == "sensory"]
+        if sensoriais and len(st["sinais"]) < self.MAX_SINAIS_REDE and st["rng"].random() < 0.06:
+            a, b, w = st["rng"].choice(sensoriais)
+            self._lancar(st, a, b, w, 1, retorno=False)
+            st["sinais"][-1]["basal"] = True
+            st["sinais"][-1]["vel"] *= 0.45
         carga = disparos_totais / max(1, brain.N)
         if carga > self.LIMIAR_ABSORCAO:                     # muito estímulo: a rede mostra que está absorvendo
             for k, pl in enumerate(pools):
@@ -282,12 +299,13 @@ class NeuralMonitor(FloatingWidget):
             for r, k in enumerate(ks):
                 pos[k] = (xs[c], topo + (base - topo) * (r + 0.5) / max(1, len(ks)))
 
-        p.save()
+        self._fundo_rede(p, area, st)
         centro = area.center()
+        p.save()
+        p.setClipRect(area)
         p.translate(centro)
         p.scale(self._zoom, self._zoom)
         p.translate(-centro)
-        self._fundo_rede(p, area, st)
         p.setBrush(Qt.NoBrush)
         caminhos = {}
         for a, b, w in arestas:
@@ -340,7 +358,7 @@ class NeuralMonitor(FloatingWidget):
             for kk in range(5):
                 px, py = _bezier(a_, c1, c2, d, max(0.0, s - 0.03 * kk))
                 halo = QColor(cor)
-                halo.setAlpha(int((130 if kk == 0 else 80) * (1 - kk / 5)))
+                halo.setAlpha(int((130 if kk == 0 else 80) * (1 - kk / 5) * (0.45 if sg.get("basal") else 1.0)))
                 p.setBrush(halo)
                 raio = 6.5 - 1.0 * kk
                 p.drawEllipse(QPointF(px, py), raio, raio)
@@ -362,6 +380,8 @@ class NeuralMonitor(FloatingWidget):
         for k, (x, y) in pos.items():
             pl = pools[k]
             b = st["brilho"].get(k, 0.0)
+            if pl["group"] == "sensory":                      # respiração lenta dos sensores em repouso
+                b = max(b, 0.07 + 0.05 * math.sin(st["fase"] * 0.9 + k))
             cor = self.COR_GRUPO[pl["group"]]
             halo = QColor(cor)
             halo.setAlpha(int(30 + 170 * b))
