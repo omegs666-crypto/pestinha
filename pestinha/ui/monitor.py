@@ -168,7 +168,8 @@ class NeuralMonitor(FloatingWidget):
             if k is not None:
                 self._arrasto_no = (k, event.position())
             return
-        super().mousePressEvent(event)
+        if event.position().y() <= 40:                 # só a faixa do título arrasta a janela
+            super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event):
         if self._arrasto_no is not None:
