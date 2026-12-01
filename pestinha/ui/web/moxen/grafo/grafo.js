@@ -397,61 +397,6 @@
     if ((e.key === 'Delete' || e.key === 'Backspace') && state.selecionado && !e.target.closest('input, textarea, select')) removerSelecionado();
   });
 
-
-  /* fundo orgânico: pontos e correntes de luz que derivam devagar; pausa quando o editor não está visível */
-  const fundo = $('#fundo'), fctx = fundo.getContext('2d');
-  let pontosFundo = [], correntes = [], fundoAtivo = false, fundoUltimo = 0, fundoVisivel = true;
-  function semearFundo() {
-    const r = viewport.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
-    fundo.width = Math.max(1, r.width * dpr); fundo.height = Math.max(1, r.height * dpr);
-    fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    pontosFundo = [];
-    for (let y = 18; y < r.height; y += 28) for (let x = 18; x < r.width; x += 28)
-      pontosFundo.push({ x, y, f: Math.random() * Math.PI * 2 });
-    correntes = [];
-    for (let i = 0; i < 5; i++) correntes.push({ y: Math.random() * r.height, a: 30 + Math.random() * 90, p: Math.random() * 6, h: ['#50dbdc', '#e040fb', '#f5d54a'][i % 3] });
-  }
-  function desenharFundo(t) {
-    const w = viewport.clientWidth, h = viewport.clientHeight;
-    fctx.clearRect(0, 0, w, h);
-    for (const q of pontosFundo) {
-      const k = 0.5 + 0.5 * Math.sin(t * 0.0009 + q.f);
-      fctx.fillStyle = `rgba(120,170,190,${(0.08 + 0.16 * k).toFixed(3)})`;
-      fctx.fillRect(q.x + Math.sin(t * 0.0004 + q.f) * 1.2, q.y, 1.6, 1.6);
-    }
-    for (const c of correntes) {
-      const caminho = new Path2D();
-      for (let x = 0; x <= w + 16; x += 16) {
-        const y = c.y + Math.sin(x * 0.009 + t * 0.0006 + c.p) * c.a * 0.5 + Math.sin(x * 0.003 - t * 0.0003) * c.a * 0.6;
-        x ? caminho.lineTo(x, y) : caminho.moveTo(x, y);
-      }
-      fctx.strokeStyle = c.h;
-      fctx.globalAlpha = 0.10; fctx.lineWidth = 16; fctx.stroke(caminho);
-      fctx.globalAlpha = 0.28; fctx.lineWidth = 1.4; fctx.stroke(caminho);
-    }
-    fctx.globalAlpha = 1;
-    for (let k = 0; k < 90; k++) {
-      const x = ((k * 71.3 + t * 0.02 * (6 + k % 7)) % (w + 40)) - 20;
-      const y = (k * 53.1) % h;
-      fctx.fillStyle = `rgba(170,215,255,${(0.2 + 0.2 * Math.sin(t * 0.0017 + k)).toFixed(3)})`;
-      fctx.fillRect(x, y, 1.6, 1.6);
-    }
-  }
-  function laçoFundo(t) {
-    if (!fundoAtivo) return;
-    if (t - fundoUltimo >= 33) { fundoUltimo = t; desenharFundo(t); }
-    requestAnimationFrame(laçoFundo);
-  }
-  function atualizarFundo() {
-    const ativo = fundoVisivel && document.visibilityState === 'visible';
-    if (ativo && !fundoAtivo) { fundoAtivo = true; requestAnimationFrame(laçoFundo); }
-    else if (!ativo) fundoAtivo = false;
-  }
-  new IntersectionObserver(e => { fundoVisivel = e[0].isIntersecting; atualizarFundo(); }).observe(viewport);
-  document.addEventListener('visibilitychange', atualizarFundo);
-  window.addEventListener('resize', semearFundo);
-  semearFundo(); atualizarFundo();
-
   configurarTela();
   if (DIRETO) new QWebChannel(qt.webChannelTransport, canal => {
     ponte = canal.objects.ponte;
