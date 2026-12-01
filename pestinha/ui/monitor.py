@@ -74,7 +74,7 @@ class NeuralMonitor(FloatingWidget):
         self.timer.timeout.connect(self.update)
         self._chips = []
         self._btn_exp = QRectF()
-        self._tamanho_normal = None
+        self._geo_normal = None
         self._vista = Vista()
         self._arrasto_no = None
 
@@ -107,13 +107,16 @@ class NeuralMonitor(FloatingWidget):
         split = int(w * 0.6)
         try:
             self._rede_viva(p, QRectF(16, 16, split - 24, h - 80))
+            p.save()
+            p.setClipRect(QRectF(split + 8, 16, w - split - 24, h - 32))
             self._panel(p, QRectF(split + 8, 16, w - split - 24, h - 32))
+            p.restore()
             self._impulsos(p, QRectF(16, h - 52, split - 24, 22), QRectF(16, h - 26, split - 24, 16))
             self._btn_exp = QRectF(split - 44, 18, 30, 18)
             tema.cartao(p, self._btn_exp, raio=8)
             p.setFont(tema.fonte(9))
             p.setPen(TEXT)
-            p.drawText(self._btn_exp, Qt.AlignCenter, "⤡" if self._tamanho_normal is not None else "⤢")
+            p.drawText(self._btn_exp, Qt.AlignCenter, "⤡" if self._geo_normal is not None else "⤢")
         except (
             AttributeError, IndexError, KeyError, TypeError, ValueError,
             ZeroDivisionError, FloatingPointError,
@@ -176,18 +179,15 @@ class NeuralMonitor(FloatingWidget):
     def _alternar_tamanho(self):
         """Expande o monitor (dentro da tela) e volta ao tamanho normal; os nós são recalculados no novo tamanho."""
         tela = (QGuiApplication.screenAt(self.geometry().center()) or QGuiApplication.primaryScreen()).availableGeometry()
-        if not self._vista.expandida:
-            self._tamanho_normal = self.size()
-        tamanho = self._vista.alternar_expansao((self._tamanho_normal.width(), self._tamanho_normal.height()),
-                                                (tela.width(), tela.height()))
-        self._vista.nos.clear()
-        self.resize(*tamanho)
-        if self._vista.expandida:
-            x = min(max(self.x(), tela.left() + 8), tela.right() - tamanho[0] - 8)
-            y = min(max(self.y(), tela.top() + 8), tela.bottom() - tamanho[1] - 8)
-            self.move(x, y)
+        if self._geo_normal is None:
+            self._geo_normal = self.geometry()
+            self.setGeometry(tela)
+            self._vista.expandida = True
         else:
-            self._tamanho_normal = None
+            self.setGeometry(self._geo_normal)
+            self._geo_normal = None
+            self._vista.expandida = False
+        self._vista.nos.clear()
         self.update()
 
     def _impulsos(self, p, area, registro):
