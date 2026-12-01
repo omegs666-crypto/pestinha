@@ -16,7 +16,7 @@ import time
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
 from ..core.nervous_system import CONNECTIONS
 from ..world.arrastavel import FloatingWidget
 
@@ -73,6 +73,8 @@ class NeuralMonitor(FloatingWidget):
         self.timer.timeout.connect(self.update)
         self._chips = []
         self._zoom = 1.0
+        self._btn_exp = QRectF()
+        self._tamanho_normal = None
 
     def showEvent(self, event):
         """Ao abrir, a rede passa a gravar os disparos para o desenho."""
@@ -105,6 +107,11 @@ class NeuralMonitor(FloatingWidget):
             self._rede_viva(p, QRectF(16, 16, split - 24, h - 80))
             self._panel(p, QRectF(split + 8, 16, w - split - 24, h - 32))
             self._impulsos(p, QRectF(16, h - 52, split - 24, 22), QRectF(16, h - 26, split - 24, 16))
+            self._btn_exp = QRectF(split - 44, 18, 30, 18)
+            tema.cartao(p, self._btn_exp, raio=8)
+            p.setFont(tema.fonte(9))
+            p.setPen(TEXT)
+            p.drawText(self._btn_exp, Qt.AlignCenter, "⤡" if self._tamanho_normal is not None else "⤢")
         except (
             AttributeError, IndexError, KeyError, TypeError, ValueError,
             ZeroDivisionError, FloatingPointError,
@@ -126,12 +133,30 @@ class NeuralMonitor(FloatingWidget):
 
     def mousePressEvent(self, event):
         """Clique num botão de impulso manda o sinal ao cérebro do pet; o resto arrasta o painel."""
+        if event.button() == Qt.LeftButton and self._btn_exp.contains(event.position()):
+            self._alternar_tamanho()
+            return
         for rect, canal in self._chips:
             if rect.contains(event.position()):
                 self.app.forcar_impulso(canal)
                 self.update()
                 return
         super().mousePressEvent(event)
+
+    def _alternar_tamanho(self):
+        """Expande o monitor para uma área grande (dentro da tela) e volta ao tamanho normal."""
+        if self._tamanho_normal is None:
+            self._tamanho_normal = self.size()
+            tela = (QGuiApplication.screenAt(self.geometry().center()) or QGuiApplication.primaryScreen()).availableGeometry()
+            tamanho = (min(tela.width() - 40, 1500), min(tela.height() - 40, 900))
+            self.resize(*tamanho)
+            x = min(max(self.x(), tela.left() + 8), tela.right() - tamanho[0] - 8)
+            y = min(max(self.y(), tela.top() + 8), tela.bottom() - tamanho[1] - 8)
+            self.move(x, y)
+        else:
+            self.resize(self._tamanho_normal)
+            self._tamanho_normal = None
+        self.update()
 
     def _impulsos(self, p, area, registro):
         """Botões que forçam impulsos (cutucada, carinho...) e, ao lado, o que foi enviado por último."""
@@ -393,18 +418,28 @@ class NeuralMonitor(FloatingWidget):
         p.restore()
         p.setFont(tema.fonte(7, mono=True))
         z = self._zoom
+        p.setFont(tema.fonte(7, mono=True))
+        metrica = p.fontMetrics()
         for k, (x, y) in pos.items():
             pl = pools[k]
             if pl["group"] == "inter":
                 continue
             sx = centro.x() + (x - centro.x()) * z
             sy = centro.y() + (y - centro.y()) * z
-            p.setPen(self.COR_GRUPO[pl["group"]])
+            cor = self.COR_GRUPO[pl["group"]]
+            b = min(1.0, st["brilho"].get(k, 0.0))
+            nome = nome_canal(pl["name"])
+            largura = metrica.horizontalAdvance(nome) + 14 + 12 * b
+            altura = 16
             if pl["group"] == "sensory":
-                p.drawText(QRectF(area.left(), sy - 7, sx - area.left() - 9, 14), Qt.AlignRight | Qt.AlignVCenter,
-                           nome_canal(pl["name"]))
+                r = QRectF(sx - 12 - largura, sy - altura / 2, largura, altura)
             else:
-                p.drawText(QRectF(sx + 9, sy - 7, 90, 14), Qt.AlignLeft | Qt.AlignVCenter, nome_canal(pl["name"]))
+                r = QRectF(sx + 12, sy - altura / 2, largura, altura)
+            p.setPen(QPen(QColor(cor.red(), cor.green(), cor.blue(), int(60 + 120 * b)), 1))
+            p.setBrush(QColor(8, 12, 22, 215))
+            p.drawRoundedRect(r, altura / 2, altura / 2)
+            p.setPen(QColor(cor.red(), cor.green(), cor.blue(), int(190 + 65 * b)))
+            p.drawText(r, Qt.AlignCenter, nome)
 
     def _lancar(self, st, origem, destino, peso, quantos, retorno):
         """Cria `quantos` sinais de `origem` para `destino` (ou o caminho de retorno, quando `retorno`)."""
