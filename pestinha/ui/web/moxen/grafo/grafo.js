@@ -419,17 +419,23 @@
       fctx.fillStyle = `rgba(120,170,190,${(0.08 + 0.16 * k).toFixed(3)})`;
       fctx.fillRect(q.x + Math.sin(t * 0.0004 + q.f) * 1.2, q.y, 1.6, 1.6);
     }
-    fctx.lineWidth = 1.2;
     for (const c of correntes) {
-      fctx.strokeStyle = c.h; fctx.globalAlpha = 0.09;
-      fctx.beginPath();
-      for (let x = 0; x <= w; x += 16) {
-        const y = c.y + Math.sin(x * 0.012 + t * 0.0006 + c.p) * c.a * 0.4 + Math.sin(x * 0.004 - t * 0.0003) * c.a * 0.6;
-        x ? fctx.lineTo(x, y) : fctx.moveTo(x, y);
+      const caminho = new Path2D();
+      for (let x = 0; x <= w + 16; x += 16) {
+        const y = c.y + Math.sin(x * 0.009 + t * 0.0006 + c.p) * c.a * 0.5 + Math.sin(x * 0.003 - t * 0.0003) * c.a * 0.6;
+        x ? caminho.lineTo(x, y) : caminho.moveTo(x, y);
       }
-      fctx.stroke();
+      fctx.strokeStyle = c.h;
+      fctx.globalAlpha = 0.10; fctx.lineWidth = 16; fctx.stroke(caminho);
+      fctx.globalAlpha = 0.28; fctx.lineWidth = 1.4; fctx.stroke(caminho);
     }
     fctx.globalAlpha = 1;
+    for (let k = 0; k < 90; k++) {
+      const x = ((k * 71.3 + t * 0.02 * (6 + k % 7)) % (w + 40)) - 20;
+      const y = (k * 53.1) % h;
+      fctx.fillStyle = `rgba(170,215,255,${(0.2 + 0.2 * Math.sin(t * 0.0017 + k)).toFixed(3)})`;
+      fctx.fillRect(x, y, 1.6, 1.6);
+    }
   }
   function laçoFundo(t) {
     if (!fundoAtivo) return;

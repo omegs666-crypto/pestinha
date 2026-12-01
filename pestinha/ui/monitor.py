@@ -99,7 +99,7 @@ class NeuralMonitor(FloatingWidget):
         p.setRenderHint(QPainter.Antialiasing)
         w, h = self.width(), self.height()
         tema.fundo_arredondado(p, w, h, raio=16)
-        split = int(w * 0.52)
+        split = int(w * 0.6)
         try:
             self._rede_viva(p, QRectF(16, 16, split - 24, h - 80))
             self._panel(p, QRectF(split + 8, 16, w - split - 24, h - 32))
@@ -278,7 +278,7 @@ class NeuralMonitor(FloatingWidget):
             caminhos[(a, b)] = curva
             cor = self.COR_INIBIDORA if w < 0 else self.COR_GRUPO[pools[a]["group"]]
             forca = min(1.0, abs(w) / 0.2)
-            for largura, alfa in ((5.0, 14), (2.2, 34), (0.9, 90)):
+            for largura, alfa in ((4.0, 7), (1.6, 18), (0.8, 46)):
                 c = QColor(cor)
                 c.setAlpha(int(alfa * (0.6 + 0.8 * forca)))
                 p.setPen(QPen(c, largura))
@@ -297,7 +297,7 @@ class NeuralMonitor(FloatingWidget):
         for (a, b), (curva, _) in caminhos.items():
             ativo = min(1.0, st["brilho"].get(a, 0.0))
             cor = QColor(self.COR_GRUPO[pools[a]["group"]])
-            n = 1 + int(4 * ativo)
+            n = (1 if ativo > 0.05 else 0) + int(4 * ativo)
             velocidade = 0.22 + 0.5 * ativo
             semente = (a * 7 + b * 13) % 17 / 17.0
             for i in range(n):
