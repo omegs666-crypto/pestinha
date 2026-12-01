@@ -41,8 +41,12 @@
   function remoto(nome, origem, texto) {
     if (origem === ORIGEM || !texto || !state.grafo) return;
     const dados = JSON.parse(texto);
-    if (nome === 'automacao_apps') { state.apps = dados.apps || []; renderInspector(); return; }
+    if (nome === 'automacao_apps') {
+      if (JSON.stringify(dados.apps || []) === JSON.stringify(state.apps)) return;
+      state.apps = dados.apps || []; renderInspector(); return;
+    }
     if (nome !== TIPO) return;
+    if (JSON.stringify(dados) === JSON.stringify(state.grafo)) return;
     clearTimeout(state.timerSalvar);
     $('#salvo').textContent = 'Salvo neste computador'; $('#salvo').classList.remove('pendente');
     state.grafo = dados;
