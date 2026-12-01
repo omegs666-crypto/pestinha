@@ -153,13 +153,18 @@ class NeuralMonitor(FloatingWidget):
     LIMIAR_ABSORCAO = 0.02               # fração da rede disparando no intervalo que mostra a absorção
 
     def _fundo_rede(self, p, area, st):
-        """Fundo em movimento: gradiente escuro, faixas de luz que ondulam e poeira derivando."""
-        grad = QLinearGradient(area.left(), area.top(), area.right(), area.bottom())
-        grad.setColorAt(0.0, QColor(4, 8, 20))
-        grad.setColorAt(1.0, QColor(10, 22, 48))
+        """Fundo do diagrama copiado para a rede: preto-azulado com grade de pontos; por cima, faixas de luz em movimento."""
         p.setPen(Qt.NoPen)
-        p.setBrush(grad)
+        p.setBrush(QColor(11, 16, 22))
         p.drawRoundedRect(area, 12, 12)
+        p.setBrush(QColor(154, 180, 194, 40))
+        x = area.left() + 4
+        while x < area.right():
+            y = area.top() + 4
+            while y < area.bottom():
+                p.drawEllipse(QPointF(x, y), 0.9, 0.9)
+                y += 22
+            x += 22
         fase, h = st["fase"], area.height()
         p.setBrush(Qt.NoBrush)
         faixas = ((QColor("#22d3ee"), 0.28, 0.07), (QColor("#e040fb"), 0.52, 0.10), (QColor("#f5d54a"), 0.76, 0.06))
