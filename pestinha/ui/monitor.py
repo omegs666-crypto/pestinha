@@ -147,26 +147,31 @@ class NeuralMonitor(FloatingWidget):
 
     COR_GRUPO = {"sensory": QColor("#22d3ee"), "inter": QColor("#e040fb"), "motor": QColor("#f5d54a")}
     COR_INIBIDORA = QColor("#ff5a6e")
-    MAX_SINAIS_REDE = 240
+    COR_RETORNO = QColor("#e8f7ff")
+    MAX_SINAIS_REDE = 320
+    PULSOS_MAX_POR_NO = 6                # mais estímulos = mais sinais, até este teto
+    LIMIAR_ABSORCAO = 0.02               # fração da rede disparando no intervalo que mostra a absorção
 
     def _rede_viva(self, p, area):
-        """Rede do cérebro real: colunas de sensores, interneurônios e motores, fibras pelas conexões reais
-        e pulsos que só nascem quando a população de origem dispara de verdade (10 ms por intervalo)."""
+        """Rede do cérebro real em fluxo. Cada disparo real gera sinais proporcionais à intensidade;
+        as conexões ativas ganham fluxo de luz; motores disparam sinais de retorno (só visual)."""
         brain = self.app.brain
-        self._title(p, area.left(), area.top() + 10, "Rede viva · sinais = disparos reais do cérebro")
+        self._title(p, area.left(), area.top() + 10, "Rede viva · fluxo = disparos reais do cérebro")
         p.setFont(tema.fonte(7, mono=True))
         p.setPen(MUTED)
         p.drawText(QRectF(area.left(), area.top() + 22, area.width(), 14), Qt.AlignLeft,
-                   "cyan = sensores · magenta = interneurônios · amarelo = motores · vermelho = inibição")
+                   "cyan = sensores · magenta = interneurônios · amarelo = motores · branco = retorno dos motores")
         pools = list(brain.pools)
         if not pools:
             return
         st = getattr(self, "_rv", None)
         if st is None:
-            st = self._rv = {"pulsos": [], "brilho": {}, "visto": 0, "t": time.monotonic(), "rng": random.Random(3)}
+            st = self._rv = {"sinais": [], "brilho": {}, "aneis": [], "visto": 0, "fase": 0.0,
+                             "t": time.monotonic(), "rng": random.Random(3)}
         agora = time.monotonic()
         dt = min(0.2, agora - st["t"])
         st["t"] = agora
+        st["fase"] += dt
         raster = getattr(brain, "raster", ())
         total = len(raster)
         novos = total - st["visto"] if total >= st["visto"] else total
@@ -174,31 +179,49 @@ class NeuralMonitor(FloatingWidget):
         bins = list(raster)[-novos:] if novos > 0 else []
         index = {pl["name"]: k for k, pl in enumerate(pools)}
         arestas = [(index[a], index[b], float(w)) for a, b, w, *_ in CONNECTIONS if a in index and b in index]
-        saidas = {}
+        saidas, entradas = {}, {}
         for a, b, w in arestas:
             saidas.setdefault(a, []).append((b, w))
+            entradas.setdefault(b, []).append((a, w))
+        motores = {k for k, pl in enumerate(pools) if pl["group"] == "motor"}
 
+        disparos_totais = 0
         for k, pl in enumerate(pools):
             s, n = pl["start"], pl["n"]
             c = sum(int(np.count_nonzero(b[s:s + n])) for b in bins) if bins and n else 0
             if not c:
                 continue
-            st["brilho"][k] = min(1.0, st["brilho"].get(k, 0.0) + c / (n * 0.5))
+            disparos_totais += c
+            intensidade = c / n                              # fração do grupo que disparou
+            st["brilho"][k] = min(1.0, st["brilho"].get(k, 0.0) + intensidade * 2)
+            quantos = min(self.PULSOS_MAX_POR_NO, max(1, round(intensidade * 10)))
             for destino, w in saidas.get(k, []):
-                if len(st["pulsos"]) < self.MAX_SINAIS_REDE and st["rng"].random() < min(1.0, 0.3 + c / n):
-                    vel = 1.2 + 1.6 * min(1.0, abs(w) / 0.3)
-                    st["pulsos"].append({"a": k, "b": destino, "s": 0.0, "vel": vel, "w": w})
+                self._lancar(st, k, destino, w, quantos, retorno=False)
+            if k in motores:                                  # o motor dispara: o sinal volta pela rede
+                for origem, w in entradas.get(k, []):
+                    self._lancar(st, k, origem, w, 1, retorno=True)
 
-        for pu in st["pulsos"]:
-            pu["s"] += dt * pu["vel"]
-        chegaram = [pu for pu in st["pulsos"] if pu["s"] >= 1.0]
-        st["pulsos"] = [pu for pu in st["pulsos"] if pu["s"] < 1.0]
-        for pu in chegaram:
-            st["brilho"][pu["b"]] = 1.0
+        carga = disparos_totais / max(1, brain.N)
+        if carga > self.LIMIAR_ABSORCAO:                     # muito estímulo: a rede mostra que está absorvendo
+            for k, pl in enumerate(pools):
+                if pl["group"] == "inter" and st["brilho"].get(k, 0.0) > 0.5 and len(st["aneis"]) < 40:
+                    st["aneis"].append({"k": k, "idade": 0.0, "absorcao": True})
+
+        for sinal in st["sinais"]:
+            sinal["s"] += dt * sinal["vel"]
+        chegaram = [sg for sg in st["sinais"] if sg["s"] >= 1.0]
+        st["sinais"] = [sg for sg in st["sinais"] if sg["s"] < 1.0]
+        for sg in chegaram:
+            st["brilho"][sg["b"]] = 1.0
+            if len(st["aneis"]) < 40:
+                st["aneis"].append({"k": sg["b"], "idade": 0.0, "absorcao": False})
         for k in list(st["brilho"]):
-            st["brilho"][k] *= math.exp(-dt * 3.0)
+            st["brilho"][k] *= math.exp(-dt * 2.6)
             if st["brilho"][k] < 0.02:
                 del st["brilho"][k]
+        for anel in st["aneis"]:
+            anel["idade"] += dt
+        st["aneis"] = [an for an in st["aneis"] if an["idade"] < (0.9 if an["absorcao"] else 0.5)]
 
         grupos = [[k for k, pl in enumerate(pools) if pl["group"] == g] for g in ("sensory", "inter", "motor")]
         x0, x2 = area.left() + 100, area.right() - 100
@@ -210,29 +233,59 @@ class NeuralMonitor(FloatingWidget):
                 pos[k] = (xs[c], topo + (base - topo) * (r + 0.5) / max(1, len(ks)))
 
         p.setBrush(Qt.NoBrush)
+        caminhos = {}
         for a, b, w in arestas:
-            (x0_, y0_), (x1_, y1_) = pos[a], pos[b]
-            caminho = QPainterPath(QPointF(x0_, y0_))
-            _, c1, c2, d = _curva(x0_, y0_, x1_, y1_)
+            (xa, ya), (xb, yb) = pos[a], pos[b]
+            caminho = QPainterPath(QPointF(xa, ya))
+            _, c1, c2, d = _curva(xa, ya, xb, yb)
             caminho.cubicTo(QPointF(*c1), QPointF(*c2), QPointF(*d))
-            grupo = pools[a]["group"]
-            cor = QColor(self.COR_INIBIDORA if w < 0 else self.COR_GRUPO[grupo])
-            cor.setAlpha(int(20 + 90 * min(1.0, abs(w) / 0.2)))
+            caminhos[(a, b)] = caminho
+            cor = QColor(self.COR_INIBIDORA if w < 0 else self.COR_GRUPO[pools[a]["group"]])
+            cor.setAlpha(int(14 + 40 * min(1.0, abs(w) / 0.2)))
             p.setPen(QPen(cor, 0.8))
+            p.drawPath(caminho)
+        # fluxo: conexões com atividade recente ganham traços de luz andando pela linha
+        for (a, b), caminho in caminhos.items():
+            ativo = st["brilho"].get(a, 0.0)
+            if ativo < 0.03:
+                continue
+            cor = QColor(self.COR_GRUPO[pools[a]["group"]])
+            cor.setAlpha(int(60 + 170 * min(1.0, ativo)))
+            pen = QPen(cor, 1.3)
+            pen.setDashPattern([2.5, 6.0])
+            pen.setDashOffset(-st["fase"] * 22.0)
+            p.setPen(pen)
             p.drawPath(caminho)
 
         p.setPen(Qt.NoPen)
-        for pu in st["pulsos"]:
-            (xa, ya), (xb, yb) = pos[pu["a"]], pos[pu["b"]]
+        for sg in st["sinais"]:
+            (xa, ya), (xb, yb) = pos[sg["a"]], pos[sg["b"]]
             a_, c1, c2, d = _curva(xa, ya, xb, yb)
-            cor = self.COR_INIBIDORA if pu["w"] < 0 else self.COR_GRUPO[pools[pu["a"]]["group"]]
-            s = min(1.0, pu["s"])
-            halo = QColor(cor)
-            halo.setAlpha(90)
-            p.setBrush(halo)
-            p.drawEllipse(QPointF(*_bezier(a_, c1, c2, d, s)), 5.2, 5.2)
+            if sg["retorno"]:
+                cor = self.COR_RETORNO
+            else:
+                cor = self.COR_INIBIDORA if sg["w"] < 0 else self.COR_GRUPO[pools[sg["a"]]["group"]]
+            s = min(1.0, sg["s"])
+            for kk in range(4):
+                px, py = _bezier(a_, c1, c2, d, max(0.0, s - 0.03 * kk))
+                halo = QColor(cor)
+                halo.setAlpha(int((110 if kk == 0 else 70) * (1 - kk / 4)))
+                p.setBrush(halo)
+                raio = 5.2 - 1.0 * kk
+                p.drawEllipse(QPointF(px, py), raio, raio)
             p.setBrush(QColor(255, 255, 255, 240))
-            p.drawEllipse(QPointF(*_bezier(a_, c1, c2, d, s)), 2.2, 2.2)
+            px, py = _bezier(a_, c1, c2, d, s)
+            p.drawEllipse(QPointF(px, py), 2.1, 2.1)
+
+        p.setBrush(Qt.NoBrush)
+        for an in st["aneis"]:
+            x, y = pos[an["k"]]
+            f = min(1.0, an["idade"] / (0.9 if an["absorcao"] else 0.5))
+            cor = QColor(255, 255, 255) if an["absorcao"] else QColor(self.COR_GRUPO[pools[an["k"]]["group"]])
+            cor.setAlpha(int((150 if an["absorcao"] else 200) * (1 - f)))
+            p.setPen(QPen(cor, 1.6 if an["absorcao"] else 1.2))
+            r = (10 + 16 * f) if an["absorcao"] else (5 + 12 * f)
+            p.drawEllipse(QPointF(x, y), r, r)
 
         p.setFont(tema.fonte(7, mono=True))
         for k, (x, y) in pos.items():
@@ -240,10 +293,10 @@ class NeuralMonitor(FloatingWidget):
             b = st["brilho"].get(k, 0.0)
             cor = self.COR_GRUPO[pl["group"]]
             halo = QColor(cor)
-            halo.setAlpha(int(30 + 150 * b))
+            halo.setAlpha(int(30 + 170 * b))
             p.setPen(Qt.NoPen)
             p.setBrush(halo)
-            p.drawEllipse(QPointF(x, y), 3.5 + 5 * b, 3.5 + 5 * b)
+            p.drawEllipse(QPointF(x, y), 3.5 + 6 * b, 3.5 + 6 * b)
             p.setBrush(QColor(cor))
             p.drawEllipse(QPointF(x, y), 2.6, 2.6)
             if pl["group"] != "inter":
@@ -253,6 +306,15 @@ class NeuralMonitor(FloatingWidget):
                                nome_canal(pl["name"]))
                 else:
                     p.drawText(QRectF(x + 9, y - 7, 80, 14), Qt.AlignLeft | Qt.AlignVCenter, nome_canal(pl["name"]))
+
+    def _lancar(self, st, origem, destino, peso, quantos, retorno):
+        """Cria `quantos` sinais de `origem` para `destino` (ou o caminho de retorno, quando `retorno`)."""
+        for _ in range(quantos):
+            if len(st["sinais"]) >= self.MAX_SINAIS_REDE:
+                return
+            vel = 1.2 + 1.6 * min(1.0, abs(peso) / 0.3)
+            st["sinais"].append({"a": origem, "b": destino, "s": st["rng"].random() * 0.15,
+                                 "vel": vel, "w": peso, "retorno": retorno})
 
     def _bar(self, p, x, y, w, value, color, h=6):
         """Desenha uma barra de 0 a 1 (cheia = 1), no estilo do tema."""
