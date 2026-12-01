@@ -23,6 +23,7 @@ from ..world.arrastavel import FloatingWidget
 from ..config import EMOTION_NAMES
 from . import tema
 from .rotulos import nome_canal
+from .rede_vista import Vista
 from ..core.protesto import STAGE_NAMES
 
 BG = tema.BG
@@ -72,9 +73,10 @@ class NeuralMonitor(FloatingWidget):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.update)
         self._chips = []
-        self._zoom = 1.0
         self._btn_exp = QRectF()
         self._tamanho_normal = None
+        self._vista = Vista()
+        self._arrasto_no = None
 
     def showEvent(self, event):
         """Ao abrir, a rede passa a gravar os disparos para o desenho."""
@@ -122,17 +124,25 @@ class NeuralMonitor(FloatingWidget):
         p.end()
 
     def wheelEvent(self, event):
-        """Roda do mouse sobre a rede: zoom. Fora dela, o evento segue normalmente."""
-        if event.position().x() < self.width() * 0.6:
-            passo = 1.1 if event.angleDelta().y() > 0 else 1 / 1.1
-            self._zoom = min(3.0, max(0.5, self._zoom * passo))
+        """Roda do mouse sobre a rede: zoom no ponto do cursor. Fora da rede, o evento segue normalmente."""
+        pos = event.position()
+        if pos.x() < self.width() * 0.6:
+            self._vista.ampliar((pos.x(), pos.y()), para_cima=event.angleDelta().y() > 0)
             self.update()
             event.accept()
             return
         super().wheelEvent(event)
 
+    def _no_em(self, ponto):
+        """Nó (sensor, interneurônio ou motor) sob o cursor, ou None."""
+        for k, (x, y) in self._vista.nos.items():
+            sx, sy = self._vista.para_tela(x, y)
+            if (ponto.x() - sx) ** 2 + (ponto.y() - sy) ** 2 <= 100:
+                return k
+        return None
+
     def mousePressEvent(self, event):
-        """Clique num botão de impulso manda o sinal ao cérebro do pet; o resto arrasta o painel."""
+        """Botões: impulso, expandir. Nó sob o cursor: arrastar o nó. Resto: arrasta o painel."""
         if event.button() == Qt.LeftButton and self._btn_exp.contains(event.position()):
             self._alternar_tamanho()
             return
@@ -141,20 +151,42 @@ class NeuralMonitor(FloatingWidget):
                 self.app.forcar_impulso(canal)
                 self.update()
                 return
+        k = self._no_em(event.position()) if event.button() == Qt.LeftButton else None
+        if k is not None:
+            self._arrasto_no = (k, event.position())
+            return
         super().mousePressEvent(event)
 
+    def mouseMoveEvent(self, event):
+        if self._arrasto_no is not None:
+            k, ultimo = self._arrasto_no
+            delta = event.position() - ultimo
+            self._vista.mover(k, delta.x(), delta.y())
+            self._arrasto_no = (k, event.position())
+            self.update()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if self._arrasto_no is not None:
+            self._arrasto_no = None
+            return
+        super().mouseReleaseEvent(event)
+
     def _alternar_tamanho(self):
-        """Expande o monitor para uma área grande (dentro da tela) e volta ao tamanho normal."""
-        if self._tamanho_normal is None:
+        """Expande o monitor (dentro da tela) e volta ao tamanho normal; os nós são recalculados no novo tamanho."""
+        tela = (QGuiApplication.screenAt(self.geometry().center()) or QGuiApplication.primaryScreen()).availableGeometry()
+        if not self._vista.expandida:
             self._tamanho_normal = self.size()
-            tela = (QGuiApplication.screenAt(self.geometry().center()) or QGuiApplication.primaryScreen()).availableGeometry()
-            tamanho = (min(tela.width() - 40, 1500), min(tela.height() - 40, 900))
-            self.resize(*tamanho)
+        tamanho = self._vista.alternar_expansao((self._tamanho_normal.width(), self._tamanho_normal.height()),
+                                                (tela.width(), tela.height()))
+        self._vista.nos.clear()
+        self.resize(*tamanho)
+        if self._vista.expandida:
             x = min(max(self.x(), tela.left() + 8), tela.right() - tamanho[0] - 8)
             y = min(max(self.y(), tela.top() + 8), tela.bottom() - tamanho[1] - 8)
             self.move(x, y)
         else:
-            self.resize(self._tamanho_normal)
             self._tamanho_normal = None
         self.update()
 
@@ -323,14 +355,17 @@ class NeuralMonitor(FloatingWidget):
         for c, ks in enumerate(grupos):
             for r, k in enumerate(ks):
                 pos[k] = (xs[c], topo + (base - topo) * (r + 0.5) / max(1, len(ks)))
+        for k in list(pos):
+            if k not in self._vista.nos:
+                self._vista.nos[k] = pos[k]
+            pos[k] = self._vista.nos[k]
 
         self._fundo_rede(p, area, st)
-        centro = area.center()
         p.save()
         p.setClipRect(area)
-        p.translate(centro)
-        p.scale(self._zoom, self._zoom)
-        p.translate(-centro)
+        dx, dy = self._vista.deslocamento
+        p.translate(dx, dy)
+        p.scale(self._vista.zoom, self._vista.zoom)
         p.setBrush(Qt.NoBrush)
         caminhos = {}
         for a, b, w in arestas:
@@ -417,15 +452,13 @@ class NeuralMonitor(FloatingWidget):
             p.drawEllipse(QPointF(x, y), 2.6, 2.6)
         p.restore()
         p.setFont(tema.fonte(7, mono=True))
-        z = self._zoom
         p.setFont(tema.fonte(7, mono=True))
         metrica = p.fontMetrics()
         for k, (x, y) in pos.items():
             pl = pools[k]
             if pl["group"] == "inter":
                 continue
-            sx = centro.x() + (x - centro.x()) * z
-            sy = centro.y() + (y - centro.y()) * z
+            sx, sy = self._vista.para_tela(x, y)
             cor = self.COR_GRUPO[pl["group"]]
             b = min(1.0, st["brilho"].get(k, 0.0))
             nome = nome_canal(pl["name"])
