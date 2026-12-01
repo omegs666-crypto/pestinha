@@ -37,7 +37,7 @@ GOOD = tema.VERDE
 
 def _curva(x0, y0, x1, y1):
     """Fibra em S: sai na horizontal do neurônio de origem e chega na horizontal do de destino."""
-    dx = (x1 - x0) * 0.5
+    dx = (x1 - x0) * 0.6
     return (x0, y0), (x0 + dx, y0), (x1 - dx, y1), (x1, y1)
 
 
@@ -72,6 +72,7 @@ class NeuralMonitor(FloatingWidget):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.update)
         self._chips = []
+        self._zoom = 1.0
 
     def showEvent(self, event):
         """Ao abrir, a rede passa a gravar os disparos para o desenho."""
@@ -112,6 +113,16 @@ class NeuralMonitor(FloatingWidget):
             p.setFont(tema.fonte(10))
             p.drawText(self.rect(), Qt.AlignCenter, "Dados da rede indisponíveis")
         p.end()
+
+    def wheelEvent(self, event):
+        """Roda do mouse sobre a rede: zoom. Fora dela, o evento segue normalmente."""
+        if event.position().x() < self.width() * 0.6:
+            passo = 1.1 if event.angleDelta().y() > 0 else 1 / 1.1
+            self._zoom = min(3.0, max(0.5, self._zoom * passo))
+            self.update()
+            event.accept()
+            return
+        super().wheelEvent(event)
 
     def mousePressEvent(self, event):
         """Clique num botão de impulso manda o sinal ao cérebro do pet; o resto arrasta o painel."""
@@ -271,6 +282,11 @@ class NeuralMonitor(FloatingWidget):
             for r, k in enumerate(ks):
                 pos[k] = (xs[c], topo + (base - topo) * (r + 0.5) / max(1, len(ks)))
 
+        p.save()
+        centro = area.center()
+        p.translate(centro)
+        p.scale(self._zoom, self._zoom)
+        p.translate(-centro)
         self._fundo_rede(p, area, st)
         p.setBrush(Qt.NoBrush)
         caminhos = {}
@@ -354,13 +370,21 @@ class NeuralMonitor(FloatingWidget):
             p.drawEllipse(QPointF(x, y), 3.5 + 6 * b, 3.5 + 6 * b)
             p.setBrush(QColor(cor))
             p.drawEllipse(QPointF(x, y), 2.6, 2.6)
-            if pl["group"] != "inter":
-                p.setPen(cor)
-                if pl["group"] == "sensory":
-                    p.drawText(QRectF(area.left(), y - 7, x - area.left() - 9, 14), Qt.AlignRight | Qt.AlignVCenter,
-                               nome_canal(pl["name"]))
-                else:
-                    p.drawText(QRectF(x + 9, y - 7, 80, 14), Qt.AlignLeft | Qt.AlignVCenter, nome_canal(pl["name"]))
+        p.restore()
+        p.setFont(tema.fonte(7, mono=True))
+        z = self._zoom
+        for k, (x, y) in pos.items():
+            pl = pools[k]
+            if pl["group"] == "inter":
+                continue
+            sx = centro.x() + (x - centro.x()) * z
+            sy = centro.y() + (y - centro.y()) * z
+            p.setPen(self.COR_GRUPO[pl["group"]])
+            if pl["group"] == "sensory":
+                p.drawText(QRectF(area.left(), sy - 7, sx - area.left() - 9, 14), Qt.AlignRight | Qt.AlignVCenter,
+                           nome_canal(pl["name"]))
+            else:
+                p.drawText(QRectF(sx + 9, sy - 7, 90, 14), Qt.AlignLeft | Qt.AlignVCenter, nome_canal(pl["name"]))
 
     def _lancar(self, st, origem, destino, peso, quantos, retorno):
         """Cria `quantos` sinais de `origem` para `destino` (ou o caminho de retorno, quando `retorno`)."""
