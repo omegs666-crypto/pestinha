@@ -33,7 +33,7 @@ LOGS_A_CADA = 4               # os logs vão junto a cada 2 s: o resto do estado
 INSIGHT_MS = 120_000          # o Ollama comenta as métricas a cada 2 min com a ilha visível
 FALA_IA_MS = 75_000           # verifica se vale pedir uma fala do pet ao Ollama
 INTERVALO_FALA_IA_S = 240.0   # no mínimo 4 min entre falas de IA do pet
-PAINEIS = {"neural", "greve", "mlp"}
+PAINEIS = {"neural", "greve"}
 LIMITE_REGIAO = 4_000
 
 
@@ -523,15 +523,9 @@ class Ponte(QObject):
             "travessuras": bool(self.app.perms.get("travessuras")),
             "ia_arquivos": bool(self.app.perms.get("ia_arquivos", True)),
             "offline": self.offline,
-            "processando": atividade >= 60 or self._treinando(),
+            "processando": atividade >= 60,
             "logs": [str(linha)[:300] for linha in log_module.recent(40)] if logs else None,
         }
-
-    def _treinando(self):
-        """Laboratório MLP com treino em andamento (thread secundária)."""
-        janelas = getattr(getattr(self.app, "floats", None), "windows", None)
-        lab = janelas.get("mlp") if isinstance(janelas, dict) else None
-        return getattr(lab, "_treino_task", None) is not None
 
     def _emitir_estado(self):
         try:

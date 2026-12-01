@@ -53,43 +53,15 @@ def test_esconder_o_bryan_esconde_o_painel(pet_app):
 def test_timers_de_paineis_param_quando_ocultos(pet_app):
     monitor = pet_app.floats.window("neural")
     protest = pet_app.floats.window("greve")
-    mlp = pet_app.floats.window("mlp")
     monitor.show()
     protest.show()
-    mlp.show()
     assert monitor.timer.isActive()
     assert protest.timer.isActive()
     monitor.hide()
     protest.hide()
-    mlp.hide()
     assert not monitor.timer.isActive()
     assert not protest.timer.isActive()
     pet_app.floats.shutdown()
-
-
-def test_treino_mlp_nao_roda_na_thread_da_interface(pet_app):
-    mlp = pet_app.floats.window("mlp")
-    mlp.show()
-    mlp.treinar()
-    task = mlp._treino_task
-    assert mlp.btn_treinar.text() == "Pausar"
-    assert not mlp.btn_reiniciar.isEnabled()
-    QTest.qWait(400)
-    assert mlp._treino_task is None and mlp.btn_treinar.text() != "Pausar"
-    assert mlp.btn_treinar.isEnabled()
-    assert mlp.perdas
-    assert task.thread_ident != threading.get_ident()
-    mlp.hide()
-    mlp.shutdown()
-
-
-def test_renderizacao_trata_matriz_mlp_corrompida(pet_app):
-    mlp = pet_app.floats.window("mlp")
-    mlp.resize(380, 420)
-    mlp.rede.W1 = [[0.0]]
-    surface = QImage(380, 420, QImage.Format_ARGB32)
-    mlp.render(surface)
-    assert not surface.isNull()
 
 
 def test_monitor_nao_crasha_com_dimensao_de_rede_invalida(pet_app):

@@ -9,11 +9,10 @@ A bandeja pode esconder ou mostrar; o tamanho e a posição ficam salvos (paths.
 from PySide6.QtGui import QGuiApplication
 
 from ..log import log
-from .lab_mlp import LabMLP
 from .monitor import NeuralMonitor
 from .panel import StrikePanel
 
-KEYS = ("neural", "greve", "mlp")
+KEYS = ("neural", "greve")
 
 
 class FloatManager:
@@ -31,8 +30,6 @@ class FloatManager:
             screen = QGuiApplication.primaryScreen().availableGeometry()
             if key == "neural":
                 self.windows[key] = NeuralMonitor(self.app, (screen.x() + 20, screen.y() + 20))
-            elif key == "mlp":
-                self.windows[key] = LabMLP(self.app, (screen.x() + 20, screen.bottom() - 460))
             else:
                 self.windows[key] = StrikePanel(self.app, (screen.right() - 600, screen.y() + 40))
         return self.windows[key]

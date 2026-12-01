@@ -163,7 +163,6 @@ class InteracaoMixin:
         item("Cantinho do castigo", lambda: self.castigo.toggle(self.bounds()))
         item("Ilha no topo", lambda: self.apply_perms({"ilha": not perms["ilha"]}))
         item("Painel de protesto", lambda: self.floats.toggle("greve"))
-        item("Laboratório MLP", lambda: self.floats.toggle("mlp"))
         item("Monitor neural", lambda: self.floats.toggle("neural"))
         item("Configurações...", self.open_settings)
         menu.addSeparator()
