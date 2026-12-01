@@ -77,6 +77,9 @@ class NeuralMonitor(FloatingWidget):
         self._geo_normal = None
         self._vista = Vista()
         self._arrasto_no = None
+        self._rede_rect = QRectF()
+        self._rot_rects = {}
+        self._movel = set()
 
     def showEvent(self, event):
         """Ao abrir, a rede passa a gravar os disparos para o desenho."""
@@ -106,7 +109,8 @@ class NeuralMonitor(FloatingWidget):
         tema.fundo_arredondado(p, w, h, raio=16)
         split = int(w * 0.6)
         try:
-            self._rede_viva(p, QRectF(16, 16, split - 24, h - 80))
+            self._rede_rect = QRectF(16, 16, split - 24, h - 80)
+            self._rede_viva(p, self._rede_rect)
             p.save()
             p.setClipRect(QRectF(split + 8, 16, w - split - 24, h - 32))
             self._panel(p, QRectF(split + 8, 16, w - split - 24, h - 32))
@@ -137,10 +141,15 @@ class NeuralMonitor(FloatingWidget):
         super().wheelEvent(event)
 
     def _no_em(self, ponto):
-        """Nó (sensor, interneurônio ou motor) sob o cursor, ou None."""
+        """Nó movível sob o cursor: o rótulo (pill) ou o círculo do nó. Só sensores e motores são movíveis."""
+        for k, rect in self._rot_rects.items():
+            if rect.contains(ponto):
+                return k
         for k, (x, y) in self._vista.nos.items():
+            if k not in self._movel:
+                continue
             sx, sy = self._vista.para_tela(x, y)
-            if (ponto.x() - sx) ** 2 + (ponto.y() - sy) ** 2 <= 100:
+            if (ponto.x() - sx) ** 2 + (ponto.y() - sy) ** 2 <= 196:
                 return k
         return None
 
@@ -154,9 +163,10 @@ class NeuralMonitor(FloatingWidget):
                 self.app.forcar_impulso(canal)
                 self.update()
                 return
-        k = self._no_em(event.position()) if event.button() == Qt.LeftButton else None
-        if k is not None:
-            self._arrasto_no = (k, event.position())
+        if event.button() == Qt.LeftButton and self._rede_rect.contains(event.position()):
+            k = self._no_em(event.position())
+            if k is not None:
+                self._arrasto_no = (k, event.position())
             return
         super().mousePressEvent(event)
 
@@ -454,6 +464,7 @@ class NeuralMonitor(FloatingWidget):
         p.setFont(tema.fonte(7, mono=True))
         p.setFont(tema.fonte(7, mono=True))
         metrica = p.fontMetrics()
+        self._rot_rects = {}
         for k, (x, y) in pos.items():
             pl = pools[k]
             if pl["group"] == "inter":
@@ -468,6 +479,8 @@ class NeuralMonitor(FloatingWidget):
                 r = QRectF(sx - 12 - largura, sy - altura / 2, largura, altura)
             else:
                 r = QRectF(sx + 12, sy - altura / 2, largura, altura)
+            self._rot_rects[k] = r
+            self._movel.add(k)
             p.setPen(QPen(QColor(cor.red(), cor.green(), cor.blue(), int(60 + 120 * b)), 1))
             p.setBrush(QColor(8, 12, 22, 215))
             p.drawRoundedRect(r, altura / 2, altura / 2)
