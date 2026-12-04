@@ -370,6 +370,12 @@ select { background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 
 .menu-item input { accent-color: #4dffb0; }
 .menu-item.perigo { color: var(--perigo); }
 .menu-chat-itens hr { border: 0; height: 1px; background: var(--fio); margin: 4px 2px; }
+.menu-voz { justify-content: space-between; cursor: default; }
+.menu-voz select { background: rgba(255, 255, 255, .06); color: var(--texto); border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 8px; padding: 4px 8px; font-size: 12px; outline: none; }
+.menu-voz select:disabled { opacity: .4; }
+.menu-aviso { padding: 8px 10px; font-size: 11px; color: var(--suave); line-height: 1.4; display: flex; flex-direction: column; gap: 6px; }
+.menu-aviso[hidden] { display: none; }
 
 /* ilha estreita: a ficha vira segunda tela interna? não — colapsa e vira trilho fino */
 @media (max-width: 900px) {

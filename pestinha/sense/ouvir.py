@@ -135,11 +135,14 @@ def transcrever(amostras):
 
 # ---------------- threads (Qt) ----------------
 
-def _blocos(fluxo):
-    """Blocos de 0,1 s do microfone, um por vez, sempre na memória."""
+def _blocos(fluxo, ao_nivel=None):
+    """Blocos de 0,1 s do microfone, um por vez, sempre na memória. ao_nivel recebe o volume de cada bloco."""
     while True:
         dados, _ = fluxo.read(BLOCO)
-        yield dados[:, 0]
+        bloco = dados[:, 0]
+        if ao_nivel is not None:
+            ao_nivel(rms(bloco))
+        yield bloco
 
 
 def gravar(blocos, interrompido, recorte):
@@ -164,6 +167,7 @@ class Ouvinte(QThread):
     estado = Signal(str)            # "ouvindo", "transcrevendo", "pronto"
     transcrito = Signal(str)
     erro = Signal(str)
+    nivel = Signal(float)           # volume do microfone, bloco a bloco (move a onda e o Jorge)
 
     def run(self):
         try:
@@ -171,7 +175,7 @@ class Ouvinte(QThread):
             recorte = Recorte()
             with sd.InputStream(samplerate=TAXA, channels=1, dtype="float32", blocksize=BLOCO) as fluxo:
                 self.estado.emit("ouvindo")
-                gravar(_blocos(fluxo), self.isInterruptionRequested, recorte)
+                gravar(_blocos(fluxo, self.nivel.emit), self.isInterruptionRequested, recorte)
             # Parar no meio da fala ainda transcreve o que foi capturado;
             # parar antes de falar nada cancela em silêncio.
             if not recorte.falando:

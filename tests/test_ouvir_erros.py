@@ -22,6 +22,26 @@ def test_erro_sem_texto_usa_o_nome_da_classe():
     assert mensagem_de_erro(OSError()) == "Não consegui ouvir: OSError"
 
 
+def test_blocos_informam_o_volume_sem_guardar_nada():
+    import numpy as np
+    from pestinha.sense import ouvir
+
+    class FluxoFalso:
+        def __init__(self):
+            self.n = 0
+
+        def read(self, _n):
+            self.n += 1
+            return np.full((ouvir.BLOCO, 1), 0.2 if self.n == 1 else 0.0, dtype=np.float32), False
+
+    niveis = []
+    gerador = ouvir._blocos(FluxoFalso(), niveis.append)
+    next(gerador)
+    next(gerador)
+    assert len(niveis) == 2
+    assert abs(niveis[0] - 0.2) < 1e-6 and niveis[1] == 0.0
+
+
 def test_gravar_fica_so_na_memoria_e_para_no_fim_da_fala(monkeypatch):
     """O áudio do microfone nunca abre arquivo para escrita; a captura para quando a fala termina."""
     import builtins

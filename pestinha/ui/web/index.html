@@ -245,7 +245,14 @@
                     <button type="button" class="pilula escolha-botao" id="modelo-atual" aria-haspopup="listbox" aria-expanded="false">Escolher modelo</button>
                     <ul class="escolha-lista" id="modelo-lista" role="listbox" hidden></ul>
                   </div>
-                  <button type="button" class="menu-item" id="atualizar">Atualizar modelos</button>
+                  <label class="menu-item menu-voz"><span>Voz do Jorge</span>
+                    <select id="ficha-tts" aria-label="Voz fixa" disabled>
+                      <option value="masculina">Masculina</option>
+                      <option value="feminina">Feminina</option>
+                    </select>
+                  </label>
+                  <div class="menu-aviso" id="tts-baixar" hidden>Para a voz fixa (Kokoro, ~330 MB, uma vez só, roda offline).
+                    <button type="button" class="pilula" id="tts-baixar-bt">Baixar</button> <span id="tts-progresso"></span></div>                  <button type="button" class="menu-item" id="atualizar">Atualizar modelos</button>
                   <label class="menu-item"><input type="checkbox" id="ler"> Ler respostas</label>
                   <label class="menu-item"><input type="checkbox" id="sons-chat" checked> Sons do Jorge</label>
                   <button type="button" class="menu-item" id="analisar">Analisar resultados</button>
@@ -293,14 +300,8 @@
             <dl class="ficha-campos">
               <div><dt>Modelo</dt><dd id="ficha-modelo">lfm3-omni</dd></div>
               <div><dt>Voz</dt><dd id="ficha-voz">—</dd></div>
-              <div><dt>Voz fixa</dt><dd><select id="ficha-tts" aria-label="Voz fixa" disabled>
-                <option value="masculina">Voz masculina</option>
-                <option value="feminina">Voz feminina</option>
-              </select></dd></div>
-              <div><dt>Mensagens</dt><dd id="ficha-msgs">0</dd></div>
+                            <div><dt>Mensagens</dt><dd id="ficha-msgs">0</dd></div>
             </dl>
-            <div class="aviso-chat" id="tts-baixar" hidden>Para eu falar com a voz fixa (Kokoro, ~330 MB, uma vez só, roda offline).
-              <button type="button" class="pilula" id="tts-baixar-bt">Baixar</button> <span id="tts-progresso"></span></div>
             <div class="ficha-sec">Atividade da sessão</div>
             <ul class="ficha-atividade" id="ficha-atividade" data-vazia="Nada ainda — manda a primeira pergunta."></ul>
             <div class="ficha-acoes">

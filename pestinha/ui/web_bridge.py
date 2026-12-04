@@ -63,6 +63,7 @@ class Ponte(QObject):
     chat_fim = Signal()
     erro = Signal(str)
     transcrito = Signal(str)
+    voz_nivel = Signal(float)       # volume do microfone enquanto você fala (0..1): move a onda e o Jorge
     voz_estado = Signal(str)
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
     voz_download = Signal(int)
@@ -853,6 +854,7 @@ class Ponte(QObject):
         self._ouvinte.estado.connect(self.voz_estado)
         self._ouvinte.transcrito.connect(self.transcrito)
         self._ouvinte.erro.connect(self.erro)
+        self._ouvinte.nivel.connect(self.voz_nivel)
         self._ouvinte.start()
 
     @Slot(result=str)

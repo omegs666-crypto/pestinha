@@ -2078,6 +2078,12 @@
   // Do outro lado do orbe (Bryan à esquerda, ele à direita). Dorme apagado soltando
   // "Zzz"; acorda quando a LLM pensa/responde, quando o balão fala em nome dele,
   // e quando você clica nele — o clique abre o chat, que é onde ele mora.
+  // movimento do Jorge só com som: a voz dele tocando (envelope) ou o seu microfone captando
+  let nivelVoz = 0, nivelT = 0, nivelFalaAte = 0;
+  function falandoAgora() {
+    const agora = performance.now();
+    return agora < nivelFalaAte || (agora - nivelT < 250 && nivelVoz > .02);
+  }
   const jorgeIlha = (() => {
     const cv = $('#jorge-ilha');
     if (!cv) return { desenhar() {}, acordar() {}, visivel() {} };
@@ -2098,7 +2104,7 @@
 
     function desenhar(t) {
       const dt = ultimoT ? (t - ultimoT) / 1000 : 0; ultimoT = t;
-      const alvo = (respondendo || estado.processando || pensandoNarrador || t < acordadoAte || noChat()) ? 1 : 0;
+      const alvo = (falandoAgora() || noChat()) ? 1 : 0;
       abertura += (alvo - abertura) * Math.min(1, dt * 5);   // pálpebra: abre rápido, fecha devagar
       cv.classList.toggle('acordado', abertura > .6);
 
@@ -2203,7 +2209,20 @@
         if (respondendo) pendenteVoz = true;   // LLM ocupada: o texto fica na caixa e vai ao terminar
         else enviarPelaCaixa();
       });
-      ponte.envelope.connect(s => { vibra.falar(JSON.parse(s), 'modelo'); fichaFalando(); });
+      ponte.envelope.connect(s => {
+        const d = JSON.parse(s);
+        vibra.falar(d, 'modelo'); fichaFalando();
+        nivelFalaAte = performance.now() + (Number(d.duracao) || 1500);   // o Jorge se mexe enquanto a voz toca
+      });
+      // onda do campo de texto: segue o volume do seu microfone, como o visualizador de áudio
+      const barrasOnda = [...document.querySelectorAll('.onda i')];
+      ponte.voz_nivel.connect(v => {
+        nivelVoz = v; nivelT = performance.now();
+        barrasOnda.forEach(b => {
+          b.style.animation = 'none';
+          b.style.height = Math.max(4, Math.min(24, 4 + v * 90 * (.4 + Math.random() * .8))).toFixed(1) + 'px';
+        });
+      });
       ponte.voz_estado.connect(s => {
         const bt = $('#ouvir');
         bt.title = s === 'ouvindo' ? 'Parar de ouvir' : s === 'transcrevendo' ? 'Entendendo…' : 'Falar';
