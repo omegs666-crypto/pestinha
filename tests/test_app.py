@@ -167,6 +167,24 @@ def test_dormir_e_acordar_pela_energia(buddy):
     assert not buddy.sleep.asleep
 
 
+def test_sono_na_ilha_e_mantido_ate_o_pet_sair(buddy, monkeypatch):
+    monkeypatch.setattr(buddy, "_ilha_solo_ativa", lambda: True)
+    monkeypatch.setattr(buddy, "update_visibility", lambda: None)
+    monkeypatch.setattr(buddy, "_emitir_solo", lambda: None)
+    buddy._solo_livre = False
+    buddy.drives.energy = 1.0
+
+    body = buddy.pet.body
+    buddy.sleep.tick(0.0, body, False, 0, None, stay_asleep=True)
+    buddy.sleep.tick(1.0, body, False, 0, None, stay_asleep=True)
+    assert buddy.asleep
+    assert buddy.emotion.override == "dormindo"
+
+    buddy.liberar_da_ilha()
+    assert buddy._solo_livre
+    assert not buddy.asleep
+
+
 def test_dormindo_nao_apronta(buddy):
     assert buddy.mischief_ctl.engine.available("dormindo", buddy.perms) == []
     assert buddy.mischief_ctl.engine.available("triste", buddy.perms) == []

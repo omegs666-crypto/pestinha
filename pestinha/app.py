@@ -516,7 +516,8 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
             self.emotion.force("contente", 0.5, now, PRIORITY["carinho"])     # fecha os olhinhos na hora
             self.timeline.note_interaction(dt)
 
-        self.sleep.tick(now, body, self.in_flight, self.protest.stage, self.behavior.mission)
+        self.sleep.tick(now, body, self.in_flight, self.protest.stage, self.behavior.mission,
+                        stay_asleep=descansando)
 
         emotion = self.emotion.update(motor, dt, self.prof)
         if self.protest.stage >= 2 and not self.asleep:
@@ -720,7 +721,7 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
             return
         log(f"[solo] liberado da ilha (energia {self.drives.energy:.2f})")
         if self.asleep:
-            self.sleep.wake()                       # tiraram ele da cama: acorda para sair
+            self.sleep.wake(startled=False)          # tiraram ele da ilha: acorda para sair
         self._solo_livre = True
         self._segurando_solo = True                 # ele sai preso no cursor até você soltar
         body = self.pet.body

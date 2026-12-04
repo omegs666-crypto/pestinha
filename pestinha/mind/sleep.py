@@ -1,9 +1,9 @@
 """
 SLEEP - quando ele dorme, quando acorda, e o que acontece ao adormecer.
 
-Dormir é decisão da energia (homeostase), não de um horário. Ele só adormece
-apoiado, sem ser segurado, sem voar, sem missão e fora de protesto ativo
-(indignado não dorme). Ao adormecer, consolida a memória episódica.
+Fora da ilha, dormir depende da energia (homeostase) e das condições do corpo.
+No modo ilha solo, o sono pode ser mantido até o usuário tirar o mascote de lá.
+Ao adormecer, consolida a memória episódica.
 """
 
 from ..log import log
@@ -26,8 +26,13 @@ class SleepController:
                 and protest_stage < 2 and not mission
                 and self.emotion.current not in ("assustado", "dramatico"))
 
-    def tick(self, now, body, in_flight, protest_stage, mission):
-        """Um passo: dorme quando pode e acorda quando está descansado."""
+    def tick(self, now, body, in_flight, protest_stage, mission, stay_asleep=False):
+        """Um passo: dorme quando pode, ou mantém o sono enquanto stay_asleep estiver ativo."""
+        if stay_asleep:
+            if not self.asleep:
+                self.fall_asleep()
+            self.emotion.force("dormindo", 0.3, now, PRIORITY["dormindo"])
+            return
         if self.asleep:
             if self.drives.rested():
                 self.wake(startled=False)
@@ -45,7 +50,7 @@ class SleepController:
             for ctx, action, mean, n in prefs:
                 log(f"[sono]   {ctx} -> {action}: {mean:+.2f} ({n:.0f} episódios)")
 
-    def wake(self, startled):
+    def wake(self, startled=False):
         """Acorda: se foi um susto, ele fica assustado; senão, acorda calmo."""
         self.asleep = False
         if startled:

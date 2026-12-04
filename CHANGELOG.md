@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## Em desenvolvimento — 2026-12-04
+
+- No modo ilha solo, o persona permanece em “Dormindo” mesmo após recuperar a energia e acorda quando é puxado para fora.
+
 ## Em desenvolvimento — 2026-12-03
 
 - Removidos do catálogo de Automações os gatilhos simulados de e-mail e mensagem; o exemplo agora usa teste manual.

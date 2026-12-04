@@ -62,7 +62,7 @@ DEFAULT_PERMISSIONS = {
     "ollama_chat_modelo": "lfm3-omni",  # modelo fixo do chat (texto + voz); a ilha oferece o pull se faltar
     "ilha": False,             # ilha interativa no topo da tela (estilo Coucou): espreita e expande em pills
     "ilha_web": True,          # usa a ilha em WebEngine (ui/web); False ou sem WebEngine = ilha nativa Qt
-    "ilha_solo": False,        # um persona só: ele mora na ilha; arraste para fora e ele sai, cansado ele volta
+    "ilha_solo": False,        # um persona só: dorme na ilha até ser puxado para fora; cansado, ele volta
 }
 
 # (chave, rótulo, descrição) na ordem da tela inicial
@@ -109,8 +109,8 @@ PERMISSION_GROUPS = [
          "Uma ilha no estilo Coucou no topo-centro: o rostinho dele espreita quando o mouse "
          "passa e abre uma visão geral com atalhos (monitor, painéis, castigo, voz)."),
         ("ilha_solo", "Um persona só (ele mora na ilha)",
-         "Só existe um dele: por padrão ele fica na ilha. Arraste o rostinho para fora e ele "
-         "sai para a tela; quando cansar, ele avisa e volta voando para descansar na ilha."),
+         "Enquanto fica na ilha, ele dorme e recupera energia. Com energia suficiente, arraste o "
+         "rostinho para acordá-lo e levá-lo à tela; quando cansar, ele volta para dormir."),
     ]),
     ("Teste", [
         ("modo_teste", "Modo teste", "Tempos curtos: travessuras e emoções acontecem em segundos."),
