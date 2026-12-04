@@ -19,11 +19,13 @@ from ..core.emotion import EYE_SHAPES
 from ..mind.chat_voice import ChatVoice
 from ..mind.convivencia import ler_persona, prompt_fala
 from ..mind.narrador import Narrador, escolher_modelo, limpar_frase, prompt_insight
+from ..automacao import midia
 from ..mind.ollama_local import OllamaLocal
 from ..sense import falar as falar_mod
 from ..sense import ouvir as ouvir_mod
 from ..sense.envelope import envelope_wav
 from ..sense.audio import CapturaLoopback
+from ..sense.midia_sessao import MIDIA_MS, LeitorMidia
 
 PERSISTIVEIS = {"layout", "voz"}
 LIMITE_PERSISTENCIA = 200_000
@@ -74,6 +76,7 @@ class Ponte(QObject):
     gesto = Signal(str)             # interação no pet Qt ("cutucada"|"carinho"|"arremesso") p/ o mascote reagir
     emocao = Signal(str)            # a emoção mudou AGORA (o snapshot de 500 ms chegaria atrasado)
     solo_livre = Signal(bool)       # modo um-persona-só: True = ele saiu da ilha (o mascote some)
+    midia = Signal(str)             # música do Windows (JSON), ou "" quando não há sessão de mídia
 
     def __init__(self, app, parent=None):
         super().__init__(parent)
@@ -130,22 +133,33 @@ class Ponte(QObject):
         self._timer_falas = QTimer(self)
         self._timer_falas.setInterval(FALA_IA_MS)
         self._timer_falas.timeout.connect(self.pedir_fala_ia)
+        # música do Windows: leitura da sessão de mídia em QThread, só emite quando muda
+        self._leitor_midia = LeitorMidia(self)
+        self._leitor_midia.lido.connect(self._midia_lida)
+        self._midia_ultima = ""
+        self._timer_midia = QTimer(self)
+        self._timer_midia.setInterval(MIDIA_MS)
+        self._timer_midia.timeout.connect(self._pedir_midia)
 
     # ----- ciclo de vida -----
     def iniciar(self):
         self._timer.start()
         self._timer_insight.start()
         self._timer_falas.start()
+        self._timer_midia.start()
+        self._pedir_midia()
         self._emitir_estado()
 
     def parar(self):
         self._timer.stop()
         self._timer_insight.stop()
         self._timer_falas.stop()
+        self._timer_midia.stop()
 
     def shutdown(self):
         """Encerra workers de rede, voz e áudio ao fechar a ilha."""
         self.parar()
+        self._leitor_midia.wait(3000)
         self.audio(False)
         self._ollama.shutdown()
         self._ollama_narrador.shutdown()
@@ -490,6 +504,23 @@ class Ponte(QObject):
             self.aviso.emit(json.dumps({"texto": "Não consegui falar com o Ollama agora.", "tom": "alerta",
                                         "origem": "sistema"}, ensure_ascii=False))
             log_module.log(f"[narrador] {mensagem}")
+
+    # ----- música do Windows (cartão da ilha) -----
+    def _pedir_midia(self):
+        if not self._leitor_midia.isRunning():
+            self._leitor_midia.start()
+
+    def _midia_lida(self, dados):
+        texto = json.dumps(dados, ensure_ascii=False) if dados else ""
+        if texto != self._midia_ultima:
+            self._midia_ultima = texto
+            self.midia.emit(texto)
+
+    @Slot(str)
+    def midia_comando(self, comando):
+        """Tocar/pausar, faixa anterior ou próxima, volume e mudo, pelas teclas de mídia. Nomes fora da lista são ignorados."""
+        if comando in midia.TECLAS:
+            midia.executar(comando)
 
     # ----- estado do backend (somente leitura) -----
     def snapshot(self, logs=True):

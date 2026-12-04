@@ -41,6 +41,22 @@
             </div>
           </article>
 
+          <article class="card c-midia" id="midia" hidden>
+            <div class="topo-midia">
+              <img class="capa" id="midia-capa" alt="" hidden>
+              <div class="texto-midia">
+                <span class="rotulo" id="midia-app">Música</span>
+                <div class="titulo" id="midia-titulo">—</div>
+                <div class="sub" id="midia-artista"></div>
+              </div>
+            </div>
+            <div class="controles-midia">
+              <button type="button" data-midia="anterior" aria-label="Faixa anterior"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3v10M13 4v8l-6-4z" fill="currentColor"/></svg></button>
+              <button type="button" class="principal" data-midia="tocar_pausar" id="midia-play" aria-label="Tocar ou pausar"><svg class="icone-tocar" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z" fill="currentColor"/></svg><svg class="icone-pausar" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M11 3v10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+              <button type="button" data-midia="proxima" aria-label="Próxima faixa"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12 3v10M3 4v8l6-4z" fill="currentColor"/></svg></button>
+            </div>
+          </article>
+
           <article class="card c-som">
             <canvas id="som-mini" aria-hidden="true"></canvas>
             <div class="sobre">

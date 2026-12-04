@@ -480,6 +480,35 @@ def test_acao_solo_alterna_a_permissao(tmp_path):
     ponte.shutdown()
 
 
+def test_midia_comando_so_aceita_teclas_da_lista(tmp_path, monkeypatch):
+    """O cartão de música só manda teclas de mídia conhecidas; qualquer outro nome é ignorado."""
+    _qt()
+    from pestinha.automacao import midia
+    enviados = []
+    monkeypatch.setattr(midia, "executar", enviados.append)
+    ponte = Ponte(FakeApp(tmp_path))
+    ponte.midia_comando("tocar_pausar")
+    ponte.midia_comando("apagar_tudo")
+    ponte.midia_comando("mudo")
+    assert enviados == ["tocar_pausar", "mudo"]
+    ponte.shutdown()
+
+
+def test_midia_so_avisa_a_pagina_quando_a_musica_muda(tmp_path):
+    _qt()
+    ponte = Ponte(FakeApp(tmp_path))
+    recebidos = []
+    ponte.midia.connect(recebidos.append)
+    faixa = {"titulo": "Faixa", "artista": "A", "album": "", "tocando": True, "app": "Spotify.exe", "capa": ""}
+    ponte._midia_lida(faixa)
+    ponte._midia_lida(dict(faixa))      # mesma faixa: a página não recebe nada novo
+    ponte._midia_lida(None)             # sem sessão: a página esconde o cartão
+    ponte._midia_lida(None)
+    assert len(recebidos) == 2
+    assert json.loads(recebidos[0])["titulo"] == "Faixa" and recebidos[1] == ""
+    ponte.shutdown()
+
+
 def _js(ilha, codigo):
     """Roda JS na página da ilha e devolve o resultado (espera o carregamento antes)."""
     laco = QEventLoop()

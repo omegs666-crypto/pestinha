@@ -6,6 +6,8 @@
 - A ponte da ilha agora exibe “Dormindo” enquanto o persona reside nela, sem depender do nível de energia.
 - A compilação do executável agora inclui os arquivos da ilha WebEngine usados pela interface.
 - Ilha em grafite neutro (paleta do Coucou): fundo preto sólido, cartões `#141518`, borda de luz cinza no lugar do gradiente colorido, cards com menos preenchimento e número principal menor.
+- Novo cartão de música na ilha (Windows): capa, título, artista e controles de tocar/pausar, anterior e próxima, lidos da sessão de mídia do sistema (Spotify, navegador etc.). Aparece só quando há música tocando.
+- Dependências Windows: `winrt-Windows.Media.Control` e `winrt-Windows.Storage.Streams` 3.2.1 (publicadas em 2025-06-06).
 
 ## Em desenvolvimento — 2026-12-03
 

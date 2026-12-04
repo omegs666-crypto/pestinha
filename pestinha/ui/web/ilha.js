@@ -2139,6 +2139,7 @@
       ponte.gesto.connect(a => mascote.aoGesto(a));
       ponte.emocao.connect(a => mascote.definirEmocao(a));   // emoção instantânea, sem o atraso do snapshot
       ponte.solo_livre.connect(v => mascote.definirFora(estado.solo && v));  // saiu/voltou na hora
+      ponte.midia.connect(aoMidia);
       ponte.voz_download.connect(p => { $('#voz-progresso').textContent = p + '%'; });
       ponte.obter_estado(s => aplicarEstado(JSON.parse(s)));
       ponte.mente_dados(s => jorgito.configurar(JSON.parse(s)));
@@ -2147,6 +2148,25 @@
       setTimeout(() => falar(`Núcleo online. Estou de olho no ${estado.pet || 'Pestinha'}.`, 'sistema', 'calmo'), 900);
     });
   }
+
+  /* ======================= música do Windows (cartão do trilho) ======================= */
+  // o cartão só aparece com uma sessão de mídia ativa; os botões mandam teclas de mídia pela ponte
+  function aoMidia(texto) {
+    const cartao = $('#midia');
+    const m = texto ? JSON.parse(texto) : null;
+    cartao.hidden = !m;
+    if (!m) return;
+    $('#midia-titulo').textContent = m.titulo || 'Sem título';
+    $('#midia-artista').textContent = m.artista || m.album || '';
+    $('#midia-app').textContent = m.app || 'Música';
+    const capa = $('#midia-capa');
+    capa.hidden = !m.capa;
+    if (m.capa && capa.getAttribute('src') !== m.capa) capa.src = m.capa;
+    $('#midia-play').classList.toggle('tocando', !!m.tocando);
+  }
+  $('#midia').querySelectorAll('[data-midia]').forEach(botao => botao.addEventListener('click', () => {
+    if (ponte) ponte.midia_comando(botao.dataset.midia);
+  }));
 
   mostrarFluxo('persona');
   window.nucleoDebug = { abrir, mostrarVista, falar, niveis: aoReceberNiveis, audio: aoEstadoAudio, modelos: aoModelos, agendar: agendarRecolher, controles: atualizarControles, marcar: () => $("#estudio").dispatchEvent(new MouseEvent("click")), cerebro, jorgeIlha };   // testes e capturas

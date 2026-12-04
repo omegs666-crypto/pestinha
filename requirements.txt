@@ -18,6 +18,9 @@ sherpa-onnx==1.13.8
 pynput>=1.7.7; sys_platform == "linux"
 # Windows: leitura das janelas e do teclado
 pywin32>=305; sys_platform == "win32"
+# Windows: música tocando (sessão de mídia do sistema, cartão da ilha); versão publicada em 2025-06-06
+winrt-Windows.Media.Control[all]==3.2.1; sys_platform == "win32"
+winrt-Windows.Storage.Streams[all]==3.2.1; sys_platform == "win32"
 # macOS: janelas (Quartz), programa em primeiro plano (AppKit) e atalho teclado
 pyobjc-framework-Quartz>=11; sys_platform == "darwin"
 pyobjc-framework-Cocoa>=11; sys_platform == "darwin"

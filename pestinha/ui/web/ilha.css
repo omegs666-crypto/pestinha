@@ -122,6 +122,27 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .c-neural { width: 260px; }
 .c-narrador { width: 280px; }
 
+/* cartão de música (sessão de mídia do Windows): capa e texto em cima, controles embaixo */
+.c-midia { width: 230px; }
+.c-midia[hidden] { display: none !important; }
+.c-midia .topo-midia { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.c-midia .capa { width: 56px; height: 56px; flex: none; border-radius: 12px; object-fit: cover;
+  box-shadow: 0 0 0 1px var(--fio); background: #0a0b12; }
+.c-midia .texto-midia { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.c-midia .titulo { font: 600 14px/1.2 var(--fonte-num); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-midia .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.controles-midia { margin-top: auto; display: flex; justify-content: center; align-items: center; gap: 16px; }
+.controles-midia button { width: 34px; height: 34px; border: 0; border-radius: 50%; cursor: pointer; display: grid;
+  place-items: center; background: transparent; color: var(--texto); transition: background .2s, transform .2s; }
+.controles-midia button:hover { background: rgba(255, 255, 255, .08); transform: scale(1.06); }
+.controles-midia button:active { transform: scale(.94); }
+.controles-midia button svg { width: 16px; height: 16px; }
+.controles-midia .principal { width: 42px; height: 42px; background: var(--texto); color: #0a0b12; }
+.controles-midia .principal:hover { background: #fff; }
+.controles-midia .principal .icone-pausar { display: none; }
+.controles-midia .principal.tocando .icone-pausar { display: block; }
+.controles-midia .principal.tocando .icone-tocar { display: none; }
+
 .anel { width: 64px; height: 64px; position: absolute; right: 14px; top: 14px; }
 .anel circle { fill: none; stroke-width: 6; }
 .anel .trilha { stroke: rgba(255, 255, 255, .10); }
