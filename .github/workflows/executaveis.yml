@@ -15,7 +15,10 @@ jobs:
           python-version: "3.11"
       - run: pip install -r requirements.txt pyinstaller==6.22.3
       - name: Gerar o executável
-        run: python -m PyInstaller --noconfirm --onefile --windowed --hidden-import win32timezone --name Pestinha --distpath dist --workpath build/work --specpath build main.py
+        shell: pwsh
+        run: |
+          $webPath = (Resolve-Path "pestinha/ui/web").Path
+          python -m PyInstaller --noconfirm --onefile --windowed --hidden-import win32timezone --add-data "$webPath;pestinha/ui/web" --name Pestinha --distpath dist --workpath build/work --specpath build main.py
       - name: Montar a pasta de entrega (executável + assets + pets)
         run: |
           New-Item -ItemType Directory -Force -Path "executáveis/windows" | Out-Null

@@ -452,15 +452,22 @@ def test_mascote_liberar_chama_a_saida_do_pet(tmp_path):
 
 
 def test_snapshot_traz_o_modo_um_persona_so(tmp_path):
-    """O mascote precisa saber se o modo solo está ligado e se o pet está fora."""
+    """O mascote fica visivelmente dormindo dentro da ilha, mesmo com energia cheia."""
     _qt()
     app = FakeApp(tmp_path)
-    app.perms["ilha_solo"] = True
+    app.perms.update({"ilha": True, "ilha_solo": True})
     app._solo_livre = False
+    app.drives = SimpleNamespace(energy=1.0)
+    app.pet_state = SimpleNamespace(emotion="feliz", tone=SimpleNamespace(r={}))
     estado = Ponte(app).snapshot()
     assert estado["solo"] is True and estado["solo_livre"] is False
+    assert estado["emocao"] == "DORMINDO"
+    assert estado["emocao_chave"] == "dormindo"
+
     app._solo_livre = True
-    assert Ponte(app).snapshot()["solo_livre"] is True
+    fora = Ponte(app).snapshot()
+    assert fora["solo_livre"] is True
+    assert fora["emocao_chave"] == "feliz"
 
 
 def test_acao_solo_alterna_a_permissao(tmp_path):

@@ -16,7 +16,6 @@ from .. import log as log_module
 from ..body.desenho_rosto import CAMPOS_DE_COR, PADRAO
 from ..config import EMOTION_NAMES
 from ..core.emotion import EYE_SHAPES
-from ..core.homeostasis import WAKE_ABOVE
 from ..mind.chat_voice import ChatVoice
 from ..mind.convivencia import ler_persona, prompt_fala
 from ..mind.narrador import Narrador, escolher_modelo, limpar_frase, prompt_insight
@@ -500,21 +499,23 @@ class Ponte(QObject):
         taxas = getattr(getattr(estado, "tone", None), "r", {})
         valores = taxas.values() if isinstance(taxas, dict) else (taxas if isinstance(taxas, (list, tuple)) else [])
         atividade = max((_percentual(v) for v in valores if isinstance(v, (int, float))), default=0)
-        # modo um-persona-só: descansando na ilha, o mascote mostra o soninho até recarregar
+        # No modo solo, a residência na ilha mantém a aparência de sono mesmo com energia cheia.
         emocao_chave = str(emocao or "observando")[:40]
-        descansando = (self.app.perms.get("ilha_solo") and not getattr(self.app, "_solo_livre", True)
-                       and getattr(drives, "energy", 1.0) < WAKE_ABOVE)
+        solo = bool(self.app.perms.get("ilha") and self.app.perms.get("ilha_solo"))
+        solo_livre = bool(getattr(self.app, "_solo_livre", False))
+        descansando = solo and not solo_livre
+        emocao_visivel = "dormindo" if descansando else emocao_chave
         return {
             "pet": str(getattr(self.app, "nome", "Pestinha"))[:60],
-            "emocao": str(EMOTION_NAMES.get(emocao, emocao))[:40],
-            "emocao_chave": "dormindo" if descansando else emocao_chave,
+            "emocao": str(EMOTION_NAMES.get(emocao_visivel, emocao_visivel))[:40],
+            "emocao_chave": emocao_visivel,
             "energia": _percentual(getattr(drives, "energy", 0.0)),
             "estimulacao": _percentual(getattr(drives, "stimulation", 0.0)),
             "insatisfacao": _percentual(getattr(getattr(self.app, "protest", None), "grievance", 0.0)),
             "atividade": atividade,
             "carinho": bool(getattr(estado, "feliz_fechado", lambda *a: False)()) if estado else False,
-            "solo": bool(self.app.perms.get("ilha_solo")),
-            "solo_livre": bool(getattr(self.app, "_solo_livre", False)),
+            "solo": solo,
+            "solo_livre": solo_livre,
             "mente": str((getattr(self.app, "mente", None) or {}).get("nome") or "")[:40]
                      if self.app.perms.get("mente_llm", True) else "",
             "mente_llm": bool(self.app.perms.get("mente_llm", True)),

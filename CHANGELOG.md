@@ -3,6 +3,8 @@
 ## Em desenvolvimento — 2026-12-04
 
 - No modo ilha solo, o persona permanece em “Dormindo” mesmo após recuperar a energia e acorda quando é puxado para fora.
+- A ponte da ilha agora exibe “Dormindo” enquanto o persona reside nela, sem depender do nível de energia.
+- A compilação do executável agora inclui os arquivos da ilha WebEngine usados pela interface.
 
 ## Em desenvolvimento — 2026-12-03
 
