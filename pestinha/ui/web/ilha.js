@@ -161,6 +161,21 @@
     if (!valor) cancelarContagem();
     moverPara(tamanhoAtual());
     if (valor) setTimeout(redimensionarCanvases, 60);
+    levarJorge(valor && vista === 'chat');
+  }
+
+  // Um único Jorge: o da barra. Com o chat aberto ele se transfere para o cabeçalho (sem crescer),
+  // acorda e conversa; ao sair do chat, volta para a ilha e dorme de novo.
+  function levarJorge(aoChat) {
+    const cv = $('#jorge-ilha'), destino = $(aoChat ? '#chat-jorge-slot' : '#jorge-slot-ilha');
+    if (!cv || !destino || cv.parentElement === destino) return;
+    const antes = cv.getBoundingClientRect();
+    destino.appendChild(cv);
+    const depois = cv.getBoundingClientRect();
+    if (antes.width && depois.width) {
+      cv.animate([{ transform: `translate(${antes.left - depois.left}px, ${antes.top - depois.top}px)` },
+        { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    }
   }
 
   // Recolher após sair: a barra fina encolhe mostrando o tempo que falta (guia: primeiro commit).
@@ -869,6 +884,7 @@
   const NO_SEGUNDAIO = new Set(['segundaio', 'monitor', 'som', 'grade', 'fluxos', 'cerebro', 'painel']);
   function mostrarVista(nome) {
     vista = nome;
+    levarJorge(aberta && nome === 'chat');
     const aba = NO_SEGUNDAIO.has(nome) ? 'segundaio' : nome;
     $$('.dock [data-vista]').forEach(b => b.classList.toggle('ativo', b.dataset.vista === aba));
     $$('.vista').forEach(s => s.classList.toggle('ativa', s.dataset.vista === nome));
@@ -1732,6 +1748,7 @@
     $('#ficha-ctx-i').style.transform = `scaleX(${(pct / 100).toFixed(3)})`;
     $('#ficha-msgs').textContent = historico.filter(m => m.role !== 'system').length;
     $('#ficha-modelo').textContent = $('#modelo').value || 'sem modelo';
+    $('#chat-modelo').textContent = $('#modelo').value || 'sem modelo';
     $('#ficha-voz').textContent = estado.voz ? 'ligada' : 'desligada';
     $('#ficha-nome').textContent = estado.mente || 'Jorge';
   }
@@ -1758,7 +1775,7 @@
 
   function setOcupado(v) {
     respondendo = v;
-    $('#enviar').disabled = v; $('#analisar').disabled = v; $('#parar').hidden = !v;
+    $('#analisar').disabled = v; $('#parar').hidden = !v;
     fichaStatus(v ? 'pensando' : 'pronto');
   }
 
@@ -1781,14 +1798,16 @@
     setOcupado(true);
     atividade('pergunta enviada');
     atualizarFicha();
+    bipe(520, 70, .025);
     jorgeIlha.acordar(9000);   // você chamou: ele acorda para responder
     ponte.enviar_chat(modelo, JSON.stringify(historico));
   }
 
   function enviarPelaCaixa() { const t = entrada.value.trim(); if (!t) return; entrada.value = ''; enviarChat(t); }
-  $('#enviar').addEventListener('click', enviarPelaCaixa);
   entrada.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviarPelaCaixa(); } });
   $('#parar').addEventListener('click', () => { if (ponte) ponte.cancelar_chat(); });
+  // itens do menu ⋮ que só repetem um botão da ficha (exportar, limpar)
+  $$('[data-clicar]').forEach(b => b.addEventListener('click', () => { $(b.dataset.clicar).click(); $('#menu-chat').open = false; }));
   $('#atualizar').addEventListener('click', () => { if (ponte) ponte.listar_modelos(); });
   $('#ouvir').addEventListener('click', () => { if (ponte) ponte.ouvir(); });
   $('#analisar').addEventListener('click', () => {
@@ -1990,10 +2009,37 @@
   /* ======================= a mente (Jorge): mini-mascote do chat ======================= */
   // Casca dourada + tela escura + olhos dourados + gravata — a aparência do pets/jorge.json
   // desenhada em 34 px. Pisca devagar parado; pulsa dourado quando a LLM está pensando.
+  // sons do Jorge: bipes curtos e baixos (WebAudio), ligados pelo menu ⋮ ("Sons do Jorge")
+  let bipCtx = null;
+  function bipe(freq, ms, vol = .03) {
+    if (!$('#sons-chat') || !$('#sons-chat').checked) return;
+    try {
+      bipCtx = bipCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (bipCtx.state === 'suspended') bipCtx.resume();
+      const t = bipCtx.currentTime, osc = bipCtx.createOscillator(), g = bipCtx.createGain();
+      osc.type = 'sine'; osc.frequency.value = freq;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01);
+      g.gain.exponentialRampToValueAtTime(.0001, t + ms / 1000);
+      osc.connect(g); g.connect(bipCtx.destination); osc.start(t); osc.stop(t + ms / 1000 + .02);
+    } catch (erro) { /* sem áudio disponível: segue sem som */ }
+  }
+  // o olhar do Jorge: os olhos andam em direção ao cursor, de leve (máximo de 1,2 px)
+  let cursorChat = null;
+  document.addEventListener('pointermove', e => { cursorChat = { x: e.clientX, y: e.clientY }; }, { passive: true });
+  function olharPara(cv) {
+    if (!cursorChat) return [0, 0];
+    const r = cv.getBoundingClientRect();
+    const dx = (cursorChat.x - (r.left + r.width / 2)) / (r.width * 2), dy = (cursorChat.y - (r.top + r.height / 2)) / (r.height * 2);
+    return [lim(dx, -1, 1) * 1.2, lim(dy, -1, 1) * 1.2];
+  }
+  let piscadaAte = 0, proximaPiscada = 0;
+
+  // o nome do Jorge aparece no cabeçalho do chat; o indicador do Jorge é o da barra (um só)
   const jorgito = (() => {
     const cv = $('#jorgito'), wrap = $('#jorgito-wrap');
-    if (!cv) return { desenhar() {}, configurar() {} };
+    if (!cv) return { desenhar() {}, configurar(dados) { const n = $('#chat-nome'); if (n && dados) n.textContent = dados.nome || 'Jorge'; }, pensando() {}, visivel() {} };
     const ctx = cv.getContext('2d');
+    cv.addEventListener('click', () => { bipe(780, 70, .03); entrada.focus(); });
     let nome = 'Jorge';
     function configurar(dados) {
       nome = dados.nome || 'Jorge';
@@ -2009,12 +2055,14 @@
       // tela escura
       ctx.fillStyle = '#1c1a12';
       ctx.beginPath(); ctx.roundRect(4.5, 5.5, 25, 20, 6); ctx.fill();
-      // olhos dourados com piscada
-      const pisca = (t % 3400) < 160 ? .15 : 1;
+      // olhos dourados: seguem o cursor e piscam (regular e ao acaso)
+      if (t > proximaPiscada) { piscadaAte = t + 130; proximaPiscada = t + 2200 + Math.random() * 3200; }
+      const pisca = (t % 3400) < 160 || t < piscadaAte ? .15 : 1;
+      const [ox, oy] = olharPara(cv);
       ctx.fillStyle = '#ffd166';
       for (const ex of [11.5, 22.5]) {
-        ctx.beginPath(); ctx.ellipse(ex, 14, 3, 3.4 * pisca, 0, 0, 7); ctx.fill();
-        ctx.fillStyle = '#fff3c4'; ctx.fillRect(ex - .8, 12.6, 1.4, 1.4 * pisca);
+        ctx.beginPath(); ctx.ellipse(ex + ox, 14 + oy, 3, 3.4 * pisca, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#fff3c4'; ctx.fillRect(ex + ox - .8, 12.6 + oy, 1.4, 1.4 * pisca);
         ctx.fillStyle = '#ffd166';
       }
       // gravata
@@ -2045,11 +2093,12 @@
       falar('acordei… manda, chefe.', 'jorge', 'calmo');
     });
     function acordar(ms) { acordadoAte = performance.now() + (ms || 5000); }
-    function visivel(v) { cv.hidden = !v; }
+    function visivel(v) { cv.style.visibility = v ? '' : 'hidden'; }
+    const noChat = () => cv.parentElement && cv.parentElement.id === 'chat-jorge-slot';
 
     function desenhar(t) {
       const dt = ultimoT ? (t - ultimoT) / 1000 : 0; ultimoT = t;
-      const alvo = (respondendo || estado.processando || pensandoNarrador || t < acordadoAte) ? 1 : 0;
+      const alvo = (respondendo || estado.processando || pensandoNarrador || t < acordadoAte || noChat()) ? 1 : 0;
       abertura += (alvo - abertura) * Math.min(1, dt * 5);   // pálpebra: abre rápido, fecha devagar
       cv.classList.toggle('acordado', abertura > .6);
 
@@ -2157,7 +2206,9 @@
       ponte.envelope.connect(s => { vibra.falar(JSON.parse(s), 'modelo'); fichaFalando(); });
       ponte.voz_estado.connect(s => {
         const bt = $('#ouvir');
-        bt.textContent = s === 'ouvindo' ? 'Ouvindo… (clique p/ parar)' : s === 'transcrevendo' ? 'Entendendo…' : 'Falar';
+        bt.title = s === 'ouvindo' ? 'Parar de ouvir' : s === 'transcrevendo' ? 'Entendendo…' : 'Falar';
+        $('.composer').classList.toggle('ouvindo', s === 'ouvindo' || s === 'transcrevendo');
+        if (s === 'ouvindo') bipe(640, 90, .03);
         bt.classList.toggle('ouvindo', s === 'ouvindo' || s === 'transcrevendo');
         if (s === 'ouvindo' || s === 'transcrevendo') fichaStatus('ouvindo');
         else fichaStatus(respondendo ? 'pensando' : 'pronto');

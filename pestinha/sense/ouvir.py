@@ -10,7 +10,6 @@ import hashlib
 import os
 import sys
 import threading
-import warnings
 from pathlib import Path
 
 import numpy as np
@@ -136,6 +135,29 @@ def transcrever(amostras):
 
 # ---------------- threads (Qt) ----------------
 
+def _blocos(fluxo):
+    """Blocos de 0,1 s do microfone, um por vez, sempre na memória."""
+    while True:
+        dados, _ = fluxo.read(BLOCO)
+        yield dados[:, 0]
+
+
+def gravar(blocos, interrompido, recorte):
+    """Alimenta o recorte com blocos até a fala acabar ou o usuário parar. Não grava nada em disco."""
+    for bloco in blocos:
+        if interrompido() or recorte.passo(bloco) != "continua":
+            break
+    return recorte
+
+
+def mensagem_de_erro(error):
+    """Texto para a ilha quando a captura falha. Um AssertionError sem texto não diz nada ao usuário."""
+    if isinstance(error, AssertionError):
+        return ("O Windows entregou um formato de áudio que a biblioteca de captura não aceita. "
+                "Não dá para gravar por aqui ainda.")
+    return f"Não consegui ouvir: {str(error)[:160] or type(error).__name__}"
+
+
 class Ouvinte(QThread):
     """Grava do microfone até você parar de falar e transcreve; o áudio nunca vai para o disco."""
 
@@ -145,17 +167,11 @@ class Ouvinte(QThread):
 
     def run(self):
         try:
-            import soundcard as sc
+            import sounddevice as sd
             recorte = Recorte()
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore")
-                mic = sc.default_microphone()
-                with mic.recorder(samplerate=TAXA, channels=1, blocksize=BLOCO) as gravador:
-                    self.estado.emit("ouvindo")
-                    while not self.isInterruptionRequested():
-                        resultado = recorte.passo(gravador.record(numframes=BLOCO)[:, 0])
-                        if resultado != "continua":
-                            break
+            with sd.InputStream(samplerate=TAXA, channels=1, dtype="float32", blocksize=BLOCO) as fluxo:
+                self.estado.emit("ouvindo")
+                gravar(_blocos(fluxo), self.isInterruptionRequested, recorte)
             # Parar no meio da fala ainda transcreve o que foi capturado;
             # parar antes de falar nada cancela em silêncio.
             if not recorte.falando:
@@ -169,7 +185,7 @@ class Ouvinte(QThread):
             else:
                 self.erro.emit("Não entendi o que foi dito. Tente de novo.")
         except Exception as error:      # microfone ausente, driver, modelo corrompido
-            self.erro.emit(f"Não consegui ouvir: {str(error)[:160] or type(error).__name__}")
+            self.erro.emit(mensagem_de_erro(error))
         finally:
             self.estado.emit("pronto")
 

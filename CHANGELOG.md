@@ -12,6 +12,14 @@
 - Nova navegação da ilha, no estilo do Coucou: três abas rápidas (Início, Chat e "+"). O "+" abre o menu **Segundaio**, que reúne Monitor, Gravador, Widgets, Fluxos, Cérebro, Controles e Monitor neural.
 - O Início ficou só com os cartões leves e interativos: pet, música e foco. Espectro, gráfico e narrador foram para o Monitor.
 - Ilha minimalista: sem uso por 5 min, ela recolhe para uma faixa discreta no rodapé da tela (como a barra de atalhos do Coucou). O botão "Limpar tela" agora fecha o painel aberto antes de recolher. Na faixa do rodapé, o rosto do pet e o Jorge ficaram no centro, e não mais nas pontas. Nova opção "Ocultar a ilha sozinha" (ligada por padrão; desligue para deixar a ilha como está) e botão "Limpar tela" nos controles.
+- Chat do Jorge: a entrada não tem mais botão Enviar (Enter envia, Shift+Enter quebra linha). O microfone fica dentro do campo e, ao ouvir, aparece uma faixa de onda no lugar do texto.
+- Cabeçalho do chat limpo: modelo, atualizar, ler respostas, analisar, exportar e limpar foram para o menu ⋮. Novo interruptor "Sons do Jorge".
+- Jorge: os olhos seguem o cursor de leve, piscam ao acaso e tocam bipes curtos ao ser clicado ou ao enviar uma mensagem.
+- Chat reorganizado no estilo da referência: cabeçalho com Jorge, nome e modelo; mensagens em coluna única; sem painel lateral e sem faixa de vibração.
+- Um único indicador do Jorge. O mini-Jorge do cabeçalho foi removido. Ao abrir o chat, o Jorge da barra se transfere para o cabeçalho, no mesmo tamanho, e acorda; ao sair do chat, volta para a ilha e dorme.
+- Voz: o microfone do chat passou a ser aberto pelo `sounddevice` 0.5.6 (o `soundcard` falhava com o formato atual do Windows). O áudio fica só na memória e nada é gravado em disco. A transcrição continua sendo feita pelo Parakeet, que precisa ser baixado uma vez pela ilha.
+- Voz: quando a captura falha, a ilha explica o problema em português, em vez de mostrar só "AssertionError".
+- O "Som do sistema" (loopback) continua usando o `soundcard` e segue com o mesmo problema; fica para a próxima etapa.
 - Desempenho: o rosto do pet não desenha quando está fora da ilha e cai de 60 para 30 fps quando a ilha está recolhida; a borda animada para com a ilha fechada. Antes, esses quadros eram desenhados sem ninguém ver.
 
 ## Em desenvolvimento — 2026-12-03

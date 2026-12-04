@@ -19,7 +19,7 @@
         <canvas id="mascote" aria-label="Pet: rosto" title="Clique: cutucar · Esfregue: carinho · 2 cliques: carinho"></canvas>
         <canvas id="orbe" aria-label="Núcleo: estado do sistema"></canvas>
         <p class="balao" id="balao" aria-live="polite" title="Clique para abrir"><span class="origem" id="balao-origem"></span><span id="balao-txt"></span></p>
-        <canvas id="jorge-ilha" aria-label="Jorge: a mente" title="Jorge dorme aqui — clique para chamar" hidden></canvas>
+        <span class="slot-jorge" id="jorge-slot-ilha"><canvas id="jorge-ilha" aria-label="Jorge: a mente" title="Jorge dorme aqui — clique para chamar"></canvas></span>
       </div>
       <span class="hora" id="hora">--:--</span>
     </header>
@@ -236,18 +236,25 @@
           <div class="chat-conversa">
             <div class="topo">
               <select id="modelo" aria-label="Modelo local" hidden></select>
-              <div class="escolha" id="escolha">
-                <button type="button" class="pilula escolha-botao" id="modelo-atual" aria-haspopup="listbox" aria-expanded="false">Escolher modelo</button>
-                <ul class="escolha-lista" id="modelo-lista" role="listbox" hidden></ul>
-              </div>
-              <button type="button" class="pilula" id="atualizar">Atualizar</button>
-              <label class="marca"><input type="checkbox" id="ler"> Ler respostas</label>
-              <button type="button" class="pilula" id="analisar">Analisar resultados</button>
+              <span class="slot-jorge slot-chat" id="chat-jorge-slot" aria-hidden="true"></span>
+              <span class="chat-nome" id="chat-nome">Jorge</span>
+              <span class="chat-modelo" id="chat-modelo">—</span>              <details class="menu-chat" id="menu-chat">
+                <summary class="menu-chat-botao" aria-label="Opções da conversa" title="Opções">⋮</summary>
+                <div class="menu-chat-itens">
+                  <div class="escolha" id="escolha">
+                    <button type="button" class="pilula escolha-botao" id="modelo-atual" aria-haspopup="listbox" aria-expanded="false">Escolher modelo</button>
+                    <ul class="escolha-lista" id="modelo-lista" role="listbox" hidden></ul>
+                  </div>
+                  <button type="button" class="menu-item" id="atualizar">Atualizar modelos</button>
+                  <label class="menu-item"><input type="checkbox" id="ler"> Ler respostas</label>
+                  <label class="menu-item"><input type="checkbox" id="sons-chat" checked> Sons do Jorge</label>
+                  <button type="button" class="menu-item" id="analisar">Analisar resultados</button>
+                  <button type="button" class="menu-item" data-clicar="#ficha-exportar">Exportar conversa</button>
+                  <button type="button" class="menu-item perigo" data-clicar="#ficha-limpar">Limpar conversa</button>
+                </div>
+              </details>
               <span class="modelo-pull" id="modelo-pull" hidden>
                 <button type="button" class="pilula" id="modelo-pull-bt">Baixar lfm3-omni</button><span id="modelo-pull-p"></span>
-              </span>
-              <span class="jorgito-wrap" id="jorgito-wrap" title="A mente do Pestinha" hidden>
-                <canvas id="jorgito" width="34" height="34"></canvas><b id="jorgito-nome">Jorge</b>
               </span>
             </div>
             <div class="aviso-chat" id="aviso-nuvem" hidden>Este modelo roda na nuvem do Ollama: suas mensagens saem do PC.</div>
@@ -264,12 +271,11 @@
             </div>
             <div class="mensagens" id="mensagens"></div>
             <div class="composer">
-              <textarea id="entrada" rows="1" placeholder="Fale com o Jorge… (Enter envia · Shift+Enter quebra linha)"></textarea>
-              <button type="button" class="pilula" id="ouvir">Falar</button>
-              <button type="button" class="pilula ligada" id="enviar">Enviar</button>
-              <button type="button" class="pilula" id="parar" hidden>Parar</button>
-            </div>
-          </div>
+              <textarea id="entrada" rows="1" placeholder="Fale com o Jorge…" title="Enter envia · Shift+Enter quebra a linha" aria-label="Mensagem para o Jorge"></textarea>
+              <span class="onda" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              <button type="button" class="icone-entrada" id="ouvir" aria-label="Falar com o Jorge" title="Falar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
+              <button type="button" class="icone-entrada parar" id="parar" aria-label="Parar a resposta" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg></button>
+            </div>          </div>
           <!-- ficha da sessão: o cartão lateral, estilo a referência -->
           <aside class="chat-ficha" id="chat-ficha" aria-label="Ficha da sessão">
             <div class="ficha-cab">

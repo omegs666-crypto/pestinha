@@ -613,6 +613,53 @@ def test_botao_limpar_tela_fecha_o_painel_e_recolhe_de_verdade(tmp_path):
     ilha.close()
 
 
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_entrada_do_chat_sem_botao_enviar_e_cabecalho_em_menu(tmp_path):
+    """Sem botão Enviar (Enter envia), o microfone fica dentro do campo, e as opções ficam no menu ⋮."""
+    _qt()
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    ilha.show()
+    codigo = """(() => {
+        const comp = document.querySelector('.composer');
+        return JSON.stringify({
+            enviar: document.querySelector('#enviar') !== null,
+            microfone: comp.querySelector('#ouvir svg') !== null,
+            onda: comp.querySelectorAll('.onda i').length,
+            menu: document.querySelector('details.menu-chat') !== null,
+            atualizar_no_menu: document.querySelector('details.menu-chat #atualizar') !== null,
+            sons_marcados: document.querySelector('#sons-chat').checked,
+            acoes_da_ficha: document.querySelectorAll('[data-clicar]').length,
+        });
+    })()"""
+    dados = json.loads(_js(ilha, codigo))
+    assert dados["enviar"] is False and dados["microfone"] is True and dados["onda"] == 11
+    assert dados["menu"] is True and dados["atualizar_no_menu"] is True
+    assert dados["sons_marcados"] is True and dados["acoes_da_ficha"] == 2
+    ilha.shutdown()
+    ilha.close()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_um_so_jorge_que_viaja_da_ilha_para_o_chat(tmp_path):
+    """Há um único indicador do Jorge; ele vai para o cabeçalho do chat ao abrir e volta para a ilha ao sair."""
+    _qt()
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    ilha.show()
+    codigo = """(() => {
+        const indicadores = document.querySelectorAll('#jorge-ilha, #jorgito').length;
+        nucleoDebug.abrir(true);
+        nucleoDebug.mostrarVista('chat');
+        const noChat = document.querySelector('#chat-jorge-slot > #jorge-ilha') !== null;
+        nucleoDebug.mostrarVista('home');
+        const naIlha = document.querySelector('#jorge-slot-ilha > #jorge-ilha') !== null;
+        return JSON.stringify({ indicadores, noChat, naIlha });
+    })()"""
+    dados = json.loads(_js(ilha, codigo))
+    assert dados == {"indicadores": 1, "noChat": True, "naIlha": True}
+    ilha.shutdown()
+    ilha.close()
+
+
 def _js(ilha, codigo):
     """Roda JS na página da ilha e devolve o resultado (espera o carregamento antes)."""
     laco = QEventLoop()

@@ -66,9 +66,9 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .nucleo:not(.aberto) .barra { height: 32px; padding: 0 10px; gap: 6px; }
 .nucleo:not(.aberto) .data, .nucleo:not(.aberto) .hora { display: none; }
 .nucleo:not(.aberto) .meio { grid-column: 1 / -1; width: 100%; gap: 6px; justify-content: center; }
-.nucleo:not(.aberto) #mascote { width: 34px; height: 24px; }
+.nucleo:not(.aberto) #mascote { width: 34px; height: 24px; margin-right: 16px; }
 .nucleo:not(.aberto) #orbe { width: 22px; height: 22px; }
-.nucleo:not(.aberto) #jorge-ilha { width: 22px; height: 25px; }
+.nucleo:not(.aberto) #jorge-ilha { width: 22px; height: 25px; margin-left: 16px; }
 .nucleo:not(.aberto) .balao { font-size: 10px; padding: 2px 8px; }
 #mascote { width: 64px; height: 44px; flex: none; cursor: pointer; }
 .data, .hora { font: 600 11px/1 var(--fonte-num); letter-spacing: .08em; color: var(--suave); white-space: nowrap; }
@@ -320,9 +320,56 @@ select { background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 
 .composer textarea { flex: 1; height: 40px; max-height: 110px; resize: none; background: rgba(255, 255, 255, .05);
   border: 1px solid rgba(255, 255, 255, .10); border-radius: 16px; padding: 10px 13px; outline: none; user-select: text; }
 .composer textarea:focus { border-color: color-mix(in srgb, var(--a1) 60%, transparent); }
-#ouvir.ouvindo { color: #04161d; background: linear-gradient(180deg, #ffd9a0, var(--ambar)); }
-@keyframes ouve-pulsa { 50% { box-shadow: 0 0 0 6px rgba(255, 181, 71, .12); } }
-#ouvir.ouvindo { animation: ouve-pulsa 1.2s ease-in-out infinite; }
+/* entrada: campo único com o microfone dentro (sem botão Enviar; Enter envia) */
+.composer { position: relative; align-items: center; background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(255, 255, 255, .10); border-radius: 18px; padding: 4px 6px 4px 14px; transition: border-color .2s; }
+.composer:focus-within { border-color: rgba(255, 255, 255, .22); }
+.composer textarea { background: transparent; border: 0; border-radius: 0; padding: 9px 0; height: 36px; }
+.composer textarea:focus { border-color: transparent; }
+.icone-entrada { width: 34px; height: 34px; flex: none; border: 0; border-radius: 50%; cursor: pointer; display: grid;
+  place-items: center; background: transparent; color: var(--suave); transition: color .2s, background .2s; }
+.icone-entrada:hover { color: var(--texto); background: rgba(255, 255, 255, .07); }
+.icone-entrada svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.icone-entrada.parar svg { fill: currentColor; stroke: none; }
+/* ouvindo: o microfone acende e a faixa de onda aparece no lugar do texto */
+.onda { display: none; align-items: center; gap: 3px; height: 26px; margin-right: 4px; }
+.composer.ouvindo .onda { display: flex; }
+.composer.ouvindo textarea { opacity: .25; }
+.composer.ouvindo #ouvir { color: #0a0b12; background: var(--texto); }
+.onda i { width: 3px; height: 6px; border-radius: 2px; background: #4dffb0; opacity: .75; animation: onda 1s ease-in-out infinite; }
+.onda i:nth-child(2n) { animation-delay: -.3s; } .onda i:nth-child(3n) { animation-delay: -.6s; }
+@keyframes onda { 0%, 100% { height: 5px; } 50% { height: 22px; } }
+
+/* menu ⋮ do cabeçalho: modelo, atualizar, ler respostas, sons, analisar, exportar e limpar */
+.menu-chat { position: relative; margin-left: auto; }
+/* cabeçalho do chat (como a referência): Jorge + nome + modelo à esquerda, menu à direita */
+.chat .topo { justify-content: flex-start; flex-wrap: nowrap; gap: 10px; padding: 6px 4px 10px; margin-bottom: 4px;
+  border-bottom: 1px solid var(--fio); }
+.slot-jorge { display: inline-grid; place-items: center; flex: none; width: 40px; height: 44px; }
+.slot-chat { width: 40px; height: 44px; }
+.chat-nome { font: 600 14px/1 var(--fonte-num); color: var(--texto); }
+.chat-modelo { font-size: 11px; color: var(--suave); background: rgba(255, 255, 255, .06); border-radius: 999px;
+  padding: 4px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+/* o Jorge que viaja: mesmo tamanho na barra e no chat, sem crescer */
+#jorge-ilha { display: block; width: 40px; height: 44px; }
+.vibra, .chat-ficha { display: none !important; }
+.chat { grid-template-columns: minmax(0, 1fr); }
+.menu-chat-botao { list-style: none; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; display: grid;
+  place-items: center; color: var(--suave); font-size: 18px; line-height: 1; user-select: none; }
+.menu-chat-botao::-webkit-details-marker { display: none; }
+.menu-chat-botao:hover, .menu-chat[open] > .menu-chat-botao { background: rgba(255, 255, 255, .08); color: var(--texto); }
+.menu-chat-itens { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; min-width: 230px; padding: 8px;
+  display: flex; flex-direction: column; gap: 2px; background: #141518; border-radius: 14px;
+  box-shadow: 0 0 0 1px var(--fio) inset, 0 16px 36px rgba(0, 0, 0, .5); }
+.menu-chat-itens .escolha { margin-bottom: 4px; }
+.menu-chat-itens .escolha-botao { width: 100%; justify-content: center; }
+.menu-chat-itens .escolha-lista { left: 0; right: 0; min-width: 0; }
+.menu-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0; border-radius: 9px;
+  background: transparent; color: var(--texto); font-size: 12px; text-align: left; cursor: pointer; }
+.menu-item:hover { background: rgba(255, 255, 255, .07); }
+.menu-item input { accent-color: #4dffb0; }
+.menu-item.perigo { color: var(--perigo); }
+.menu-chat-itens hr { border: 0; height: 1px; background: var(--fio); margin: 4px 2px; }
 
 /* ilha estreita: a ficha vira segunda tela interna? não — colapsa e vira trilho fino */
 @media (max-width: 900px) {
