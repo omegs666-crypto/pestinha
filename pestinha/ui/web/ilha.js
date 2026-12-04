@@ -197,8 +197,17 @@
   // cancela a contagem de recolher; sair dela recomeça a contagem.
   // durante o arraste a janela anda sob o cursor: esses eventos de entrada/saída não contam
   let arrastando = false, fimArrasteT = 0;
+  // faixa do rodapé (ilha recolhida pelo "limpar tela" ou por ficar sem uso): passar o mouse a espia com um pulinho
+  let espiadaT = 0;
   nucleo.addEventListener('mouseenter', () => {
     if (arrastando) return;
+    if (modoRodape) {
+      if (performance.now() - espiadaT < 900) return;
+      espiadaT = performance.now();
+      nucleo.classList.remove('espiando'); void nucleo.offsetWidth; nucleo.classList.add('espiando');
+      mascote.aoGesto('voltou');
+      return;
+    }
     cancelarContagem();
   });
   nucleo.addEventListener('mouseleave', () => {
@@ -911,7 +920,7 @@
     const marcado = { pausa: !!estado.pausado, voz: !!estado.voz, travessuras: !!estado.travessuras,
       avion: !!estado.offline, narrador: narradorLigado, solo: !!estado.solo,
       ilha_mascote: estado.ilha_mascote !== false, ilha_relogio: estado.ilha_relogio !== false,
-      ilha_midia: estado.ilha_midia !== false,
+      ilha_midia: estado.ilha_midia !== false, ilha_ocultar_sozinha: estado.ilha_ocultar_sozinha !== false,
       mente: !!estado.mente_llm, arquivos: estado.ia_arquivos !== false };
     jorgito.visivel(!!estado.mente);
     jorgeIlha.visivel(!!estado.mente);
@@ -973,6 +982,19 @@
   /* ======================= card do pet ======================= */
   $('#bt-pausa').addEventListener('click', () => { if (ponte) ponte.acao('pausa', true); });
   $('#bt-voz').addEventListener('click', () => { if (ponte) ponte.acao('voz', true); });
+
+  // ocultar sozinha: sem uso da ilha por 5 min, ela vira a faixa do rodapé (passar o mouse nela espia)
+  const OCULTAR_MS = 5 * 60 * 1000;
+  let ultimoToque = Date.now();
+  ['pointerdown', 'pointermove', 'keydown', 'wheel'].forEach(ev =>
+    document.addEventListener(ev, () => { ultimoToque = Date.now(); }, { capture: true, passive: true }));
+  setInterval(() => {
+    if (estado.ilha_ocultar_sozinha === false || modoRodape || aberta || fixada || respondendo || balaoOcupado || pensandoNarrador) return;
+    if (Date.now() - ultimoToque < OCULTAR_MS) return;
+    ultimoToque = Date.now();
+    if (ponte) ponte.acao('limpar_tela', true);
+  }, 15000);
+  $('#limpar-tela').addEventListener('click', () => { if (ponte) ponte.acao('limpar_tela', true); });
 
   // interruptores de aparência (Python é quem guarda): rosto do pet, data/hora e cartão de música
   function aplicarAparencia() {

@@ -81,6 +81,7 @@ class WebIlha(QWidget):
         self.ponte.movimento.connect(self.mover_por)
         self.ponte.soltou.connect(self.ao_soltar)
         self.ponte.desgrudou.connect(self.desgrudar)
+        self.ponte.ocultar.connect(self.recolher_para_rodape)
         self.ponte.janela_pedida.connect(self.abrir_janela)
         self._janelas = {}
         self.view = QWebEngineView(self)
@@ -139,6 +140,11 @@ class WebIlha(QWidget):
         self.move(x_topo, y_topo)
 
     # ----- modo: encostada no topo, livre ou rodapé -----
+    def recolher_para_rodape(self):
+        """Limpar tela (ou ocultar sozinha depois de um tempo): a ilha vira a faixa discreta do rodapé."""
+        tela = (self.screen() or QGuiApplication.primaryScreen()).availableGeometry()
+        self._encaixar_rodape(tela)
+
     def desgrudar(self):
         """Puxada para fora da borda: a cápsula solta e passa a acompanhar o mouse."""
         if self.modo == "livre":

@@ -561,6 +561,41 @@ def test_navegacao_tem_tres_abas_e_inicio_leve(tmp_path):
     ilha.close()
 
 
+def test_limpar_tela_pede_o_recolhimento_e_a_opcao_ocultar_alterna(tmp_path):
+    _qt()
+    app = FakeApp(tmp_path)
+    ponte = Ponte(app)
+    pedidos = []
+    ponte.ocultar.connect(lambda: pedidos.append(True))
+    ponte.acao("limpar_tela", True)
+    assert pedidos == [True]
+    assert ponte.snapshot()["ilha_ocultar_sozinha"] is True          # padrão: ocultar sozinha ligado
+    ponte.acao("ilha_ocultar_sozinha", False)
+    assert app.perms["ilha_ocultar_sozinha"] is False and ponte.snapshot()["ilha_ocultar_sozinha"] is False
+    ponte.shutdown()
+
+
+def test_config_tem_a_opcao_ocultar_sozinha_nas_configuracoes():
+    from pestinha import config
+    assert config.DEFAULT_PERMISSIONS["ilha_ocultar_sozinha"] is True
+    listados = {chave for _, itens in config.PERMISSION_GROUPS for chave, *_ in itens}
+    assert "ilha_ocultar_sozinha" in listados
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_limpar_tela_recolhe_a_ilha_para_o_rodape(tmp_path):
+    """A janela vira a faixa do rodapé (modo 'rodape') e a página tem o botão Limpar tela."""
+    _qt()
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    ilha.show()
+    tem_botao = _js(ilha, "document.querySelector('#limpar-tela') !== null")
+    assert tem_botao is True
+    ilha.recolher_para_rodape()
+    assert ilha.modo == "rodape" and ilha.ponte.modo == "rodape"
+    ilha.shutdown()
+    ilha.close()
+
+
 def _js(ilha, codigo):
     """Roda JS na página da ilha e devolve o resultado (espera o carregamento antes)."""
     laco = QEventLoop()

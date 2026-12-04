@@ -66,6 +66,7 @@ DEFAULT_PERMISSIONS = {
     "ilha_mascote": True,      # aparência da ilha: rosto do pet na barra
     "ilha_relogio": True,      # aparência da ilha: data e hora
     "ilha_midia": True,        # aparência da ilha: cartão de música (sessão de mídia do Windows)
+    "ilha_ocultar_sozinha": True,  # sem uso por 5 min, a ilha vira a faixa do rodapé (passar o mouse espia)
 }
 
 # (chave, rótulo, descrição) na ordem da tela inicial
@@ -117,6 +118,8 @@ PERMISSION_GROUPS = [
         ("ilha_mascote", "Mostrar o rosto do pet na ilha", "Desligado, a barra da ilha fica sem o rostinho dele."),
         ("ilha_relogio", "Mostrar data e hora na ilha", "Desligado, a barra da ilha mostra só o balão e o orbe."),
         ("ilha_midia", "Mostrar o cartão de música", "Desligado, o cartão de música não aparece no trilho da ilha."),
+        ("ilha_ocultar_sozinha", "Ocultar a ilha sozinha",
+         "Depois de 5 minutos sem usar a ilha, ela vira uma faixa discreta no rodapé da tela. Passar o mouse nela a espia. Desligado, a ilha fica como está."),
     ]),
     ("Teste", [
         ("modo_teste", "Modo teste", "Tempos curtos: travessuras e emoções acontecem em segundos."),
