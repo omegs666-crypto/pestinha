@@ -197,17 +197,8 @@
   // cancela a contagem de recolher; sair dela recomeça a contagem.
   // durante o arraste a janela anda sob o cursor: esses eventos de entrada/saída não contam
   let arrastando = false, fimArrasteT = 0;
-  // faixa do rodapé (ilha recolhida pelo "limpar tela" ou por ficar sem uso): passar o mouse a espia com um pulinho
-  let espiadaT = 0;
   nucleo.addEventListener('mouseenter', () => {
     if (arrastando) return;
-    if (modoRodape) {
-      if (performance.now() - espiadaT < 900) return;
-      espiadaT = performance.now();
-      nucleo.classList.remove('espiando'); void nucleo.offsetWidth; nucleo.classList.add('espiando');
-      mascote.aoGesto('voltou');
-      return;
-    }
     cancelarContagem();
   });
   nucleo.addEventListener('mouseleave', () => {
