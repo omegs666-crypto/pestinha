@@ -143,6 +143,20 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .controles-midia .principal.tocando .icone-pausar { display: block; }
 .controles-midia .principal.tocando .icone-tocar { display: none; }
 
+/* menu Segundaio (aba "+"): tudo que não é rápido, em cartões de um toque */
+.menu-mais { height: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-content: start;
+  padding: 4px; overflow-y: auto; scrollbar-width: none; }
+.menu-mais button { text-align: left; border: 0; border-radius: 16px; padding: 14px 16px; cursor: pointer;
+  background: var(--vidro-2); color: var(--texto); display: flex; flex-direction: column; gap: 5px;
+  box-shadow: 0 0 0 1px var(--fio) inset; transition: background .2s, transform .2s; }
+.menu-mais button:hover { background: #1c1d21; transform: translateY(-1px); }
+.menu-mais button:active { transform: scale(.98); }
+.menu-mais b { font: 600 13px/1.2 var(--fonte-num); }
+.menu-mais small { color: var(--suave); font-size: 11px; line-height: 1.3; }
+
+/* ilha recolhida: a borda animada para (era repintada a cada quadro sem ninguém ver) */
+.nucleo:not(.aberto) .aura { animation: none; opacity: .5; }
+
 .anel { width: 64px; height: 64px; position: absolute; right: 14px; top: 14px; }
 .anel circle { fill: none; stroke-width: 6; }
 .anel .trilha { stroke: rgba(255, 255, 255, .10); }

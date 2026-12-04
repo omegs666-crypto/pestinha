@@ -534,6 +534,33 @@ def test_aparencia_da_ilha_esta_nas_configuracoes():
     assert chaves <= listados
 
 
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_navegacao_tem_tres_abas_e_inicio_leve(tmp_path):
+    """Só três abas rápidas; o início mantém só cartões leves; o resto fica no menu Segundaio."""
+    _qt()
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    ilha.show()
+    codigo = """(() => {
+        const abas = [...document.querySelectorAll('.dock button[data-vista]')].map(b => b.dataset.vista);
+        const inicio = [...document.querySelectorAll('.vista[data-vista="home"] .card')].map(c => c.className.split(' ').pop());
+        const monitor = [...document.querySelectorAll('.vista[data-vista="monitor"] .card')].map(c => c.className.split(' ').pop());
+        document.querySelector('.dock button[data-vista="segundaio"]').click();
+        const aba1 = document.querySelector('.dock button.ativo').dataset.vista;
+        document.querySelector('.vista[data-vista="segundaio"] button[data-vista="monitor"]').click();
+        const aba2 = document.querySelector('.dock button.ativo').dataset.vista;
+        const monitorAtiva = document.querySelector('.vista[data-vista="monitor"]').classList.contains('ativa');
+        return JSON.stringify({ abas, inicio, monitor, aba1, aba2, monitorAtiva });
+    })()"""
+    dados = json.loads(_js(ilha, codigo))
+    assert dados["abas"] == ["home", "chat", "segundaio"]
+    assert dados["inicio"] == ["c-pet", "c-midia", "c-foco"]
+    assert set(dados["monitor"]) == {"c-som", "c-neural", "c-narrador"}
+    assert dados["aba1"] == "segundaio"                       # o menu acende a aba "+"
+    assert dados["aba2"] == "segundaio" and dados["monitorAtiva"] is True   # e a subtela continua nela
+    ilha.shutdown()
+    ilha.close()
+
+
 def _js(ilha, codigo):
     """Roda JS na página da ilha e devolve o resultado (espera o carregamento antes)."""
     laco = QEventLoop()

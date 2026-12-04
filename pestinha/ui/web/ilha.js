@@ -566,11 +566,15 @@
       }
     }
 
-    let ultimo = 0;
+    let ultimo = 0, ultimoDesenho = 0;
+    // fora da ilha ele não desenha; recolhida e sem balão ou resposta, desenha a 30 fps (não a 60)
     function quadro(agora) {
-      desenhar(Math.min(.05, (agora - (ultimo || agora)) / 1000));
-      ultimo = agora;
       requestAnimationFrame(quadro);
+      if (fora) { ultimo = agora; return; }
+      const ocioso = !aberta && !balaoOcupado && !respondendo;
+      if (ocioso && agora - ultimoDesenho < 1000 / 30) return;
+      desenhar(Math.min(.05, (agora - (ultimo || agora)) / 1000));
+      ultimo = ultimoDesenho = agora;
     }
     requestAnimationFrame(quadro);
     // o mascote é o próprio pet: clique cutuca, esfregar faz carinho, duplo clique carinho instantâneo
@@ -861,9 +865,12 @@
     quadro.src = quadro.dataset.src;
   }
 
+  // as abas de baixo são só três; o que mora dentro do menu Segundaio acende a aba "+"
+  const NO_SEGUNDAIO = new Set(['segundaio', 'monitor', 'som', 'grade', 'fluxos', 'cerebro', 'painel']);
   function mostrarVista(nome) {
     vista = nome;
-    $$('.dock [data-vista]').forEach(b => b.classList.toggle('ativo', b.dataset.vista === nome));
+    const aba = NO_SEGUNDAIO.has(nome) ? 'segundaio' : nome;
+    $$('.dock [data-vista]').forEach(b => b.classList.toggle('ativo', b.dataset.vista === aba));
     $$('.vista').forEach(s => s.classList.toggle('ativa', s.dataset.vista === nome));
     const quadro = $(`.vista[data-vista="${nome}"] iframe`);
     if (quadro && !quadro.hidden) carregarQuadro(quadro);
@@ -875,7 +882,7 @@
 
   const dock = $('#dock');
   // avatar do topo da tira era uma cópia viva do mascote — virou a casinha fixa do dock
-  $$('.dock [data-vista]').forEach(b => b.addEventListener('click', () => mostrarVista(b.dataset.vista)));
+  $$('button[data-vista]').forEach(b => b.addEventListener('click', () => mostrarVista(b.dataset.vista)));
   $$('[data-painel]').forEach(b => b.addEventListener('click', () => { if (ponte) ponte.painel(b.dataset.painel); }));
 
   /* ======================= controles (aba Controles) ======================= */
@@ -1952,7 +1959,7 @@
       jorgeIlha.desenhar(t);
       ultimoOrbe = t;
     }
-    if (aberta && vista === 'home' && t - ultimoHome >= 33) { ultimoHome = t; grafico.desenhar(); desenharSomMini(); }
+    if (aberta && vista === 'monitor' && t - ultimoHome >= 33) { ultimoHome = t; grafico.desenhar(); desenharSomMini(); }
     if (aberta && vista === 'som') estudio.desenhar(dt);
     if (aberta && vista === 'chat') vibra.desenhar(dt);
     if (aberta && vista === 'cerebro') cerebro.desenhar(dt);

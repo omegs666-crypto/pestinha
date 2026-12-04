@@ -9,6 +9,9 @@
 - Novo cartão de música na ilha (Windows): capa, título, artista e controles de tocar/pausar, anterior e próxima, lidos da sessão de mídia do sistema (Spotify, navegador etc.). Aparece só quando há música tocando.
 - Dependências Windows: `winrt-Windows.Media.Control` e `winrt-Windows.Storage.Streams` 3.2.1 (publicadas em 2025-06-06).
 - Aparência da ilha: três interruptores (rosto do pet, data e hora, cartão de música), tanto na própria ilha quanto em Configurações → Ilha. Todos começam ligados.
+- Nova navegação da ilha, no estilo do Coucou: três abas rápidas (Início, Chat e "+"). O "+" abre o menu **Segundaio**, que reúne Monitor, Gravador, Widgets, Fluxos, Cérebro, Controles e Monitor neural.
+- O Início ficou só com os cartões leves e interativos: pet, música e foco. Espectro, gráfico e narrador foram para o Monitor.
+- Desempenho: o rosto do pet não desenha quando está fora da ilha e cai de 60 para 30 fps quando a ilha está recolhida; a borda animada para com a ilha fechada. Antes, esses quadros eram desenhados sem ninguém ver.
 
 ## Em desenvolvimento — 2026-12-03
 
