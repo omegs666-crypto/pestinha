@@ -11,7 +11,7 @@
 - Aparência da ilha: três interruptores (rosto do pet, data e hora, cartão de música), tanto na própria ilha quanto em Configurações → Ilha. Todos começam ligados.
 - Nova navegação da ilha, no estilo do Coucou: três abas rápidas (Início, Chat e "+"). O "+" abre o menu **Segundaio**, que reúne Monitor, Gravador, Widgets, Fluxos, Cérebro, Controles e Monitor neural.
 - O Início ficou só com os cartões leves e interativos: pet, música e foco. Espectro, gráfico e narrador foram para o Monitor.
-- Ilha minimalista: sem uso por 5 min, ela recolhe para uma faixa discreta no rodapé da tela (como a barra de atalhos do Coucou). Passar o mouse nessa faixa a espia com um pulinho. Nova opção "Ocultar a ilha sozinha" (ligada por padrão; desligue para deixar a ilha como está) e botão "Limpar tela" nos controles.
+- Ilha minimalista: sem uso por 5 min, ela recolhe para uma faixa discreta no rodapé da tela (como a barra de atalhos do Coucou). Passar o mouse nessa faixa a espia: ela sobe uns pixels e um brilho cruza por dentro, uma vez. O botão "Limpar tela" agora fecha o painel aberto antes de recolher. Nova opção "Ocultar a ilha sozinha" (ligada por padrão; desligue para deixar a ilha como está) e botão "Limpar tela" nos controles.
 - Desempenho: o rosto do pet não desenha quando está fora da ilha e cai de 60 para 30 fps quando a ilha está recolhida; a borda animada para com a ilha fechada. Antes, esses quadros eram desenhados sem ninguém ver.
 
 ## Em desenvolvimento — 2026-12-03

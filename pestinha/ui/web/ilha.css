@@ -154,9 +154,13 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .menu-mais b { font: 600 13px/1.2 var(--fonte-num); }
 .menu-mais small { color: var(--suave); font-size: 11px; line-height: 1.3; }
 
-/* faixa do rodapé espiada pelo mouse: a cápsula cresce e volta (o "gatilho" de animação do Coucou) */
-.nucleo.espiando { animation: espiar .7s cubic-bezier(.2, .9, .2, 1.3); }
-@keyframes espiar { 0% { scale: 1; } 35% { scale: 1.08; } 100% { scale: 1; } }
+/* faixa do rodapé espiada pelo mouse: ela sobe uns pixels, como quem espia, e um brilho cruza por dentro uma vez */
+.nucleo.espiando { animation: espreitar .55s cubic-bezier(.2, .8, .2, 1); }
+.nucleo.espiando::after { animation: brilho .8s ease-out; }
+.nucleo::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 4;
+  background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, .16) 50%, transparent 65%); }
+@keyframes espreitar { 0% { translate: 0 0; } 40% { translate: 0 -4px; } 100% { translate: 0 0; } }
+@keyframes brilho { 0% { opacity: 1; transform: translateX(-100%); } 100% { opacity: 0; transform: translateX(100%); } }
 
 /* ilha recolhida: a borda animada para (era repintada a cada quadro sem ninguém ver) */
 .nucleo:not(.aberto) .aura { animation: none; opacity: .5; }

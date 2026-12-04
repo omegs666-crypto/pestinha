@@ -994,7 +994,12 @@
     ultimoToque = Date.now();
     if (ponte) ponte.acao('limpar_tela', true);
   }, 15000);
-  $('#limpar-tela').addEventListener('click', () => { if (ponte) ponte.acao('limpar_tela', true); });
+  // limpar tela: fecha o painel (e tira a fixação) na página, depois pede à janela que vá para o rodapé
+  $('#limpar-tela').addEventListener('click', () => {
+    if (fixada) fixarAberta(false);
+    abrir(false);
+    if (ponte) ponte.acao('limpar_tela', true);
+  });
 
   // interruptores de aparência (Python é quem guarda): rosto do pet, data/hora e cartão de música
   function aplicarAparencia() {

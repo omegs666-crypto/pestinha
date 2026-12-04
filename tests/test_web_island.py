@@ -596,6 +596,23 @@ def test_limpar_tela_recolhe_a_ilha_para_o_rodape(tmp_path):
     ilha.close()
 
 
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_botao_limpar_tela_fecha_o_painel_e_recolhe_de_verdade(tmp_path):
+    """Clicar em Limpar tela com a ilha aberta fecha o painel na página e leva a janela para o rodapé."""
+    _qt()
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    ilha.show()
+    _js(ilha, "nucleoDebug.abrir(true); document.querySelector('#limpar-tela').click(); 1")
+    espera = QEventLoop()
+    QTimer.singleShot(800, espera.quit)
+    espera.exec()
+    classes = _js_pagina(ilha, "document.querySelector('#nucleo').className")
+    assert "rodape" in classes and "aberto" not in classes
+    assert ilha.modo == "rodape"
+    ilha.shutdown()
+    ilha.close()
+
+
 def _js(ilha, codigo):
     """Roda JS na página da ilha e devolve o resultado (espera o carregamento antes)."""
     laco = QEventLoop()
