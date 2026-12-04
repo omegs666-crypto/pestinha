@@ -1,9 +1,7 @@
 """
-Plataforma: cada sistema expõe as mesmas funções, e as leituras de texto (wmctrl, xdotool, ioreg,
-janelas do Quartz) são testadas com saídas de exemplo, em qualquer sistema.
-
-Não há Mac nem Linux nos testes automatizados: o caminho real desses sistemas ainda precisa ser
-testado numa máquina de verdade (ver README).
+Plataforma: cada backend expõe as mesmas funções. A CI roda no Windows; parsers de texto
+(wmctrl, xdotool, ioreg e Quartz) têm testes unitários, mas os caminhos reais de macOS/Linux
+não são validados automaticamente nem em máquinas reais pelo projeto.
 """
 import sys
 from pathlib import Path

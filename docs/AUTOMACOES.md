@@ -3,8 +3,8 @@
 Diagrama separado da **Persona do pet**. Serve para o Pestinha reagir a coisas que acontecem
 no seu computador e agir por você, com ações locais e explícitas.
 
-Status: **MVP local**. As fontes reais (e-mail, WhatsApp, agenda) ainda não estão conectadas;
-os gatilhos correspondentes são simulados pelo botão **Testar** e pelo campo de texto.
+Status: **MVP local**. Os gatilhos disponíveis são teste manual, horário, intervalo, arquivo local e voz.
+E-mail, mensagens e agenda não são integrações disponíveis e não aparecem como gatilhos.
 
 ## Como funciona
 
@@ -27,8 +27,6 @@ mesmo com o diagrama desligado, usando o texto do campo de teste.
 | A cada 5 minutos | relógio do app | pronto |
 | Arquivo novo na pasta | pasta `memory/automacao/entrada`; `texto` = nome do arquivo | pronto |
 | Você falou (voz) | transcrição de voz local; `texto` = o que você disse | pronto |
-| E-mail chegou (simulado) | a fonte real virá depois | simulado |
-| Mensagem chegou (simulado) | a fonte real virá depois | simulado |
 
 Gatilhos com texto podem ter um **filtro** opcional: o fluxo só começa se o texto recebido
 contiver o filtro (sem diferenciar maiúsculas de minúsculas).
@@ -71,13 +69,13 @@ Abrir usa o executável direto, sem shell. Fechar usa `taskkill` sem `/F` (encer
 O botão **⤢ Tela cheia** abre o mesmo editor numa janela própria, ligada à mesma ponte. As alterações
 são salvas da mesma forma.
 
-## Próximos passos (fora deste MVP)
+## Fora do escopo atual
 
-1. Conectar e-mail real (provavelmente pela API do provedor, com autorização sua).
-2. Conectar agenda real.
-3. Conectar mensagens. Veja as opções e os riscos em `docs/POSSIVEIS_ATUALIZACOES.md`, seção G.
-4. Nó de IA local (pedir ao Jorge um resumo ou uma resposta e usar o resultado no fluxo).
-5. Mais ações (abrir pasta ou site, enviar notificação para o celular).
+Integrações de e-mail, agenda e mensagens não estão implementadas. O projeto não oferece gatilhos
+simulados para esses serviços; integrações reais só devem ser anunciadas quando existirem fontes e
+autorizações funcionais.
+
+O nó de IA local e ações adicionais também permanecem como ideias, não como recursos atuais.
 
 Para adicionar um gatilho ou uma ação, edite `pestinha/automacao/catalogo.py`. Ações novas precisam
 também de um ramo em `Pestinha._executar_acao_automacao` (em `pestinha/app.py`).

@@ -5,7 +5,8 @@ que conferir antes de abrir um pull request.
 
 ## Ambiente
 
-- Windows 10 ou 11, macOS ou Linux com X11. Toda a leitura do sistema fica em `pestinha/plataforma/` (um módulo por sistema).
+- Windows 10 ou 11 é o alvo oficial de desenvolvimento, CI e distribuição.
+- Os módulos de macOS e Linux/X11 permanecem em `pestinha/plataforma/`, mas não são validados pela rotina atual.
 - Python 3.11.
 
 ```bash
@@ -33,8 +34,9 @@ python -m pyflakes pestinha tests main.py ferramentas conftest.py
 - Testes que montam o app inteiro usam relógio virtual (veja `tests/test_castigo_real.py`).
 - Para procurar bugs de sequência, rode o fuzzer: `python -B ferramentas/fuzz_pestinha.py 150 80`.
 
-O GitHub Actions roda pyflakes e pytest em Windows, macOS e Linux a cada push e pull request
-(`.github/workflows/testes.yml`).
+O GitHub Actions roda pyflakes e pytest em Windows a cada push e pull request
+(`.github/workflows/testes.yml`). Os backends de macOS/Linux continuam disponíveis para contribuições,
+mas qualquer mudança neles exige validação manual nesses sistemas.
 
 ## Organização
 
@@ -62,7 +64,8 @@ a seção "Como acrescentar um comportamento" tem o passo a passo.
 - Fechar, dispensar, pausar e o pânico (`Ctrl + Alt + Shift + B`) sempre funcionam.
 - Nada de ler conteúdo ou título de janela; só nome de programa, tempo ocioso e geometria.
 - Nada de culpar, pressionar ou bloquear a pessoa para ela usar mais o app.
-- Nada vai para a internet.
+- Dados do app não são enviados automaticamente a serviços externos. Downloads de modelos são iniciados
+  pelo usuário; uma URL TTS configurada manualmente pode apontar para um servidor remoto.
 
 ## Antes do pull request
 

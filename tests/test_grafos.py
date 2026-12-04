@@ -212,6 +212,16 @@ def test_exemplo_de_automacoes_e_valido_e_comeca_desligado(tmp_path):
     m.definir(EXEMPLO, salvar=True)
     assert m.grafo["ativo"] is False
     assert len(m.grafo["nos"]) == len(EXEMPLO["nos"]) and len(m.grafo["arestas"]) == len(EXEMPLO["arestas"])
+    eventos = {n["config"]["evento"] for n in m.grafo["nos"] if n["tipo"] == "gatilho"}
+    assert eventos <= set(m.spec.gatilhos)
+    assert not {"email", "mensagem"} & set(m.spec.gatilhos)
+
+
+@pytest.mark.parametrize("evento_antigo", ["email", "mensagem"])
+def test_gatilho_de_integracao_removida_vira_teste_manual(evento_antigo, tmp_path):
+    m = criar_automacao(tmp_path / "a.json", lambda c, x: None, lambda ms, fn: None, lambda e, t="": {})
+    fluxo = normalizar({"nos": [no("g", "gatilho", {"evento": evento_antigo})]}, m.spec)
+    assert fluxo["nos"][0]["config"]["evento"] == "manual"
 
 
 def test_automacao_filtra_voz_pelo_texto_falado(tmp_path):
@@ -225,14 +235,14 @@ def test_automacao_filtra_voz_pelo_texto_falado(tmp_path):
     assert acoes == ["musica"]
 
 
-def test_automacao_email_urgente_fala_em_voz(tmp_path):
+def test_automacao_teste_manual_urgente_fala_em_voz(tmp_path):
     acoes = []
     m = criar_automacao(tmp_path / "a.json", lambda cfg, ctx: acoes.append(cfg["acao"]), lambda ms, fn: fn(),
                         lambda e, t="": {})
     m.definir(EXEMPLO, salvar=True)
     m.grafo["ativo"] = True
-    m.disparar("email", {"evento": "email", "texto": "Reunião URGENTE", "hora": "09:00"})
-    m.disparar("email", {"evento": "email", "texto": "newsletter", "hora": "09:00"})
+    m.disparar("manual", {"evento": "manual", "texto": "Teste URGENTE", "hora": "09:00"})
+    m.disparar("manual", {"evento": "manual", "texto": "teste comum", "hora": "09:00"})
     assert acoes == ["falar_voz"]
 
 

@@ -316,7 +316,7 @@ def test_modo_automacoes_abre_o_editor_local_e_testa(tmp_path):
     espera_teste = QEventLoop()
     QTimer.singleShot(400, espera_teste.quit)
     espera_teste.exec()
-    assert app.testes == [("automacao", "email", "")]
+    assert app.testes == [("automacao", "manual", "")]
     ilha.shutdown()
     ilha.close()
 

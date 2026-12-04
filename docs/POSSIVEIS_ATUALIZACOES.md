@@ -26,7 +26,7 @@ que precisa já existir. Riscar/mover para "Feito" conforme for saindo.
 | # | Ideia | Impacto | Esforço | Notas |
 |---|-------|---------|---------|-------|
 | B1 | **Perguntar ao cérebro**: campo na aba — "por que você fez isso?" → a LLM local responde usando o grafo como contexto (RAG caseiro) | Muito alto | Médio | Já existe cliente Ollama; o grafo vira prompt |
-| B2 | **Episódios de verdade**: o `episodes.jsonl` não existe ainda — ligar `mischief_ctl` às interações para a memória episódica começar a se encher | Alto | Médio | Sem isso, ações/contextos ficam ralos no grafo |
+| B2 | **Persistência de episódios [feito]**: `EpisodicMemory` registra resultados das travessuras em `episodes.jsonl` e atualiza preferências | Alto | Concluído | Implementado em `core/episodic.py` e integrado ao controlador de travessuras |
 | B3 | **Exportar para o Obsidian**: o grafo vira `[[wikilinks]]` no Segundo Cérebro — `memoria/2026-11-16-bilhete.md` com `[[feliz]]`, `[[work]]` | Alto | Médio | `segundo_cerebro.py` já escreve MD; falta a camada de links |
 | B4 | **Nota-índice** (`00-Bryan.md`) regenerada como hub do vault | Médio | Baixo | Depende de B3 |
 | B5 | **Importar do vault**: notas do usuário com `#bryan` que ele "lê" e vira memória (opt-in) | Médio | Médio | Cuidado com privacidade: ler só a pasta Pestinha |
@@ -83,12 +83,11 @@ que precisa já existir. Riscar/mover para "Feito" conforme for saindo.
 
 ## Ordem recomendada
 
-1. **B2** (episódios de verdade) — alimenta todo o resto.
-2. **C1** (envelope de áudio nos braços) — barato, muito visível.
-3. **D2/D3** (resistência + saudade) — aprofunda a narrativa do modo solo.
-4. **B1** (perguntar ao cérebro) — o "uau" técnico: grafo + LLM local.
-5. **A4** (mini-grafo na Home) — o cérebro visível o tempo todo.
-6. **B3** (exportar pro Obsidian) — conecta com o mundo real.
+1. **C1** (envelope de áudio nos braços) — barato, muito visível.
+2. **D2/D3** (resistência + saudade) — aprofunda a narrativa do modo solo.
+3. **B1** (perguntar ao cérebro) — o "uau" técnico: grafo + LLM local.
+4. **A4** (mini-grafo na Home) — o cérebro visível o tempo todo.
+5. **B3** (exportar pro Obsidian) — conecta com o mundo real.
 
 ## G. Automações — integrações futuras (só análise, nada implementado)
 

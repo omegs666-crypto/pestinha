@@ -4,6 +4,8 @@
 
 Tudo que depende do sistema operacional: programa em primeiro plano, tempo ocioso, janelas, tela cheia, foco e o atalho de pânico. Um módulo por sistema (Windows, macOS, Linux). Só nome de programa e geometria; nunca conteúdo nem título de janela.
 
+Windows é o alvo oficial de testes e distribuição. Os backends de macOS e Linux/X11 foram preservados, mas são experimentais e não fazem parte da CI ou dos pacotes oficiais.
+
 **Pode importar de:** nada (só o sistema) (e dos módulos compartilhados). A regra é verificada por `tests/test_arquitetura.py`.
 
 | Arquivo | O que faz |

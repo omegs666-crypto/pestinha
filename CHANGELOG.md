@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## Em desenvolvimento — 2026-12-03
+
+- Removidos do catálogo de Automações os gatilhos simulados de e-mail e mensagem; o exemplo agora usa teste manual.
+- CI e geração oficial de executáveis passam a rodar somente no Windows. Os backends macOS/Linux foram preservados como experimentais, sem garantia de validação.
+- Documentação esclarece downloads de modelos, URLs TTS configuráveis, suporte de plataforma e estado dos episódios.
+- O registro opcional da rotina e os recursos funcionais existentes foram preservados.
+
 ## 0.8.0 — melhorias para o Windows
 
 ### Correções

@@ -1,10 +1,10 @@
 # Privacidade do Pestinha
 
-O Pestinha roda só no seu computador. Ele não envia nada para a internet.
+O processamento normal do Pestinha roda no seu computador e não envia telemetria, dados de atividade
+ou conversas a serviços externos. Modelos opcionais são baixados do Hugging Face ou do GitHub quando você pede.
 
-O chat local e a conversa por voz também usam serviços locais: o chat conecta
-somente a `127.0.0.1:11434` e o reconhecimento/síntese usam o mecanismo de voz
-do sistema ou um comando local. Nenhum áudio é enviado a serviços externos.
+O chat padrão conecta somente ao Ollama local em `127.0.0.1:11434`; a voz é processada localmente.
+Se você configurar uma URL de TTS, confira o destino: uma URL remota receberá o texto enviado para fala.
 
 ## O que ele lê
 
@@ -17,8 +17,8 @@ do sistema ou um comando local. Nenhum áudio é enviado a serviços externos.
 - O áudio que sai do computador (loopback), **somente depois que você clica em "Iniciar áudio"** na aba
   Música da ilha. Ele só calcula níveis e espectro para o visualizador: nada é gravado, guardado ou enviado.
 - O microfone **somente enquanto você clica em "Falar"** na aba Chat local.
-  No Windows, a transcrição usa o mecanismo `System.Speech` em português
-  (`pt-BR`), dura até 12 segundos e não é gravada em arquivo.
+  Na ilha web, a transcrição usa o Parakeet local; no fallback nativo do Windows,
+  usa `System.Speech`. O áudio não é gravado em arquivo.
 
 Ele **não** lê o conteúdo nem o título de nenhuma janela, página, documento ou conversa.
 
@@ -41,7 +41,7 @@ Ele **não** lê o conteúdo nem o título de nenhuma janela, página, documento
 
 - O botão **Falar** do chat usa o microfone só enquanto você fala (para sozinho após 1,2 s de silêncio
   ou 12 s). O áudio fica na memória e **nunca é gravado em disco**.
-- A transcrição é feita no PC pelo Parakeet (NVIDIA) via sherpa-onnx. O modelo (~670 MB) só é baixado
+- Na ilha web, a transcrição é feita no PC pelo Parakeet (NVIDIA) via sherpa-onnx. O modelo (~670 MB) só é baixado
   quando você clica em **Baixar** na ilha, vem do Hugging Face numa revisão fixa, é conferido por SHA-256
   e fica em `%LOCALAPPDATA%\Pestinha\Models`. Depois disso funciona offline.
 - A resposta falada usa a voz do modelo do Ollama local (`/v1/audio/speech`, por exemplo lfm3-omni); se

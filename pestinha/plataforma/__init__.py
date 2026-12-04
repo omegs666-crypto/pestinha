@@ -4,6 +4,9 @@ PLATAFORMA - a única parte do código que conhece o sistema operacional.
 Cada sistema tem um módulo com as mesmas funções (windows.py, macos.py, linux.py). Este arquivo
 escolhe o certo na importação. Os retângulos são em pixels físicos (o app divide pelo dpr).
 
+Windows é o alvo oficial de testes e distribuição. Os backends de macOS e Linux são mantidos no
+código, mas experimentais e fora da matriz de CI e dos pacotes oficiais.
+
     ocioso_segundos()            segundos desde o último teclado ou mouse
     processo_ativo()             nome (minúsculo) do programa em primeiro plano
     retangulo_ativo(escala)      retângulo da janela em primeiro plano, ou None

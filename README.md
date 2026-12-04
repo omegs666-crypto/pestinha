@@ -51,10 +51,10 @@ fica salvo localmente e muda o jeito dele com o tempo.
 
 ## Requisitos
 
-- Windows 10 ou 11, macOS (Quartz/pyobjc) ou Linux com X11.
+- Windows 10 ou 11 (alvo oficial de testes e distribuição).
 - Python 3.11 ou mais novo.
-- No Linux, para as janelas e o tempo ocioso: `xdotool`, `wmctrl` e `xprintidle`. Sem eles, o pet continua
-  andando, mas não enxerga as janelas.
+- O código dos backends de macOS e Linux/X11 foi mantido, mas esses sistemas não são mais testados
+  nem empacotados pelo projeto. Não há garantia de funcionamento; Wayland tem limitações adicionais.
 - Cerca de 70 MB de RAM com ele rodando.
 
 ## Instalação e uso
@@ -100,11 +100,10 @@ terminal mostra as decisões.
 
 ## Privacidade
 
-Ele roda só no seu computador e não envia nada para a internet. Lê o **nome** do programa em primeiro
-plano, o tempo sem usar teclado e mouse, a posição do cursor e a geometria das janelas. **Nunca** lê
-conteúdo nem título de janela. Tudo o que ele grava fica na pasta de dados e pode ser apagado pela tela de
-configurações: `memory/`, rodando pelo código, ou `%LOCALAPPDATA%\Pestinha`, no executável do Windows.
-Detalhes em [PRIVACIDADE.md](PRIVACIDADE.md).
+O processamento normal é local e não envia telemetria, dados de atividade ou conversas a serviços externos.
+Downloads de modelos opcionais são feitos quando você pede; uma URL TTS configurada manualmente pode apontar
+para um servidor remoto. O app lê o **nome** do programa em primeiro plano, tempo sem teclado/mouse, cursor
+e geometria de janelas — **nunca** título ou conteúdo. Detalhes em [PRIVACIDADE.md](PRIVACIDADE.md).
 
 ## Personalizar
 
@@ -150,8 +149,8 @@ Os testes rodam sem abrir janelas (Qt em modo offscreen). Mais detalhes em [CONT
 
 ### Gerar o executável
 
-Há duas formas: gerar no seu computador (só o sistema em que você está) ou deixar o GitHub gerar os três.
-O PyInstaller só gera o executável do sistema onde roda, por isso um Windows não gera o de Mac.
+O fluxo oficial gera o executável de Windows. Os backends de macOS/Linux continuam no código, mas não
+fazem parte da rotina de distribuição atual.
 
 #### Opção 1: no seu computador
 
@@ -161,20 +160,17 @@ O PyInstaller só gera o executável do sistema onde roda, por isso um Windows n
    pip install -r requirements-dev.txt
    ```
 
-2. Gere o executável, no Windows:
+2. Gere o executável no Windows:
 
    ```bash
    python -m PyInstaller --noconfirm --onefile --windowed --name Pestinha --distpath build/onefile --workpath build/work --specpath build --hidden-import win32timezone main.py
    ```
 
-   No macOS e no Linux, use o mesmo comando sem `--windowed` e sem `--hidden-import win32timezone`.
-
-3. O resultado fica em `build/onefile/` (`Pestinha.exe` no Windows, `Pestinha` nos outros).
+3. O resultado oficial fica em `build/onefile/Pestinha.exe`.
 
 4. Monte a pasta de entrega: copie o executável e as pastas `assets/` e `pets/` para uma mesma pasta.
    O programa lê o conteúdo dessas pastas ao lado do executável. No Windows, a memória fica em
-   `%LOCALAPPDATA%\Pestinha`, a menos que já exista uma pasta `memory/` ao lado dele. Nos outros sistemas, a
-   `memory/` é criada sozinha na primeira execução, então não copie a sua.
+   `%LOCALAPPDATA%\Pestinha`, a menos que já exista uma pasta `memory/` ao lado dele.
 
 5. Opcional, no Windows: gere o instalador com o [Inno Setup 6](https://jrsoftware.org/isinfo.php). Ele usa o
    executável do passo 3, instala só para o usuário atual e não pede administrador:
@@ -185,9 +181,9 @@ O PyInstaller só gera o executável do sistema onde roda, por isso um Windows n
 
    O resultado fica em `instalador/saida/`.
 
-#### Opção 2: pelo GitHub (os três sistemas de uma vez)
+#### Opção 2: pelo GitHub (Windows)
 
-O workflow `.github/workflows/executaveis.yml` gera Windows, macOS e Linux em máquinas do próprio GitHub.
+O workflow `.github/workflows/executaveis.yml` gera o pacote oficial de Windows.
 
 1. Suba o repositório para o GitHub (`git push`).
 2. Para gerar sem criar versão: na aba **Actions**, escolha **executáveis**, clique em **Run workflow**.
@@ -198,18 +194,15 @@ O workflow `.github/workflows/executaveis.yml` gera Windows, macOS e Linux em m�
    git push origin v0.8.0
    ```
 
-4. Ao terminar (alguns minutos), a execução tem três artefatos, um por sistema, com a pasta pronta
-   (executável + `assets/` + `pets/`). Baixe pela própria página da execução, na seção **Artifacts**.
+4. Ao terminar, baixe o artefato `pestinha-windows` pela própria página da execução, na seção **Artifacts**.
 
-Para distribuir para quem não é do projeto, publique esses artefatos na aba **Releases** (use "Draft a new release"
-na tag criada), e não dentro do repositório: cada executável tem cerca de 60 MB.
+Para distribuir para quem não é do projeto, publique o artefato na aba **Releases** (use "Draft a new release"
+na tag criada), e não dentro do repositório: o pacote tem cerca de 60 MB.
 
 #### Depois de gerar
 
 - Para testar sem misturar com a sua memória, crie uma pasta `memory/` vazia ao lado do executável de teste.
-- O executável não é assinado: o Windows e o macOS avisam na primeira execução. No macOS, a permissão de
-  Acessibilidade é necessária para o atalho Ctrl+Alt+Shift+B; no Linux, o atalho e as janelas precisam de
-  `xdotool`, `wmctrl` e `xprintidle`.
+- O executável oficial de Windows não é assinado; o sistema pode avisar na primeira execução.
 
 ## Licença
 
@@ -221,8 +214,8 @@ As imagens e os textos de `assets/` não estão cobertos por esta licença
 
 ## Limitações conhecidas
 
-- macOS e Linux ainda não foram testados numa máquina real: a parte de leitura das janelas e do teclado foi
-  escrita e testada só nas partes de texto (ver `tests/test_plataforma.py`).
+- macOS e Linux/X11 têm backends no código, mas estão fora da matriz atual de CI e da distribuição oficial;
+  não foram validados em máquinas reais.
 - No macOS, o pet precisa da permissão de Acessibilidade para o atalho Ctrl+Alt+Shift+B funcionar.
 - No Linux com Wayland, o pet não enxerga janelas nem o tempo ocioso, e o atalho global não funciona.
 - Pouco testado com escala de tela acima de 100% e com vários monitores. A tela cheia num monitor esconde o
