@@ -16,7 +16,9 @@
 - Cabeçalho do chat limpo: modelo, atualizar, ler respostas, analisar, exportar e limpar foram para o menu ⋮. Novo interruptor "Sons do Jorge".
 - Jorge: os olhos seguem o cursor de leve, piscam ao acaso e tocam bipes curtos ao ser clicado ou ao enviar uma mensagem.
 - Chat reorganizado no estilo da referência: cabeçalho com Jorge, nome e modelo; mensagens em coluna única; sem painel lateral e sem faixa de vibração.
-- Voz do Jorge (masculina/feminina) voltou ao menu ⋮, com o aviso de download da voz fixa (Kokoro).
+- Voz do Jorge (masculina/feminina) voltou ao menu ⋮, com o aviso de download da voz fixa (Kokoro). Agora é um controle segmentado no estilo da ilha, sem o seletor nativo do sistema.
+- Modelo do chat: o padrão continua sendo o lfm3-omni, mas a sua escolha salva passa a valer, e o seletor está ativo para trocar entre os modelos já baixados no Ollama.
+- Botão ⋮ alinhado ao padrão de botão circular da ilha, com ícone SVG centralizado.
 - O Jorge só se mexe com som: enquanto a voz dele toca, ou enquanto o seu microfone capta. A onda do campo de texto segue o volume real do microfone.
 - Um único indicador do Jorge. O mini-Jorge do cabeçalho foi removido. Ao abrir o chat, o Jorge da barra se transfere para o cabeçalho, no mesmo tamanho, e acorda; ao sair do chat, volta para a ilha e dorme.
 - Voz: o microfone do chat passou a ser aberto pelo `sounddevice` 0.5.6 (o `soundcard` falhava com o formato atual do Windows). O áudio fica só na memória e nada é gravado em disco. A transcrição continua sendo feita pelo Parakeet, que precisa ser baixado uma vez pela ilha.

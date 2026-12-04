@@ -1027,6 +1027,7 @@
     mascote.definirCarinho(estado.carinho);
     mascote.definirFora(estado.solo && estado.solo_livre);   // um-persona-só: fora da ilha, o mascote some
     aplicarAparencia();
+    pintarVoz();
     $('#st-energia').textContent = (estado.energia ?? 0) + '%';
     $('#st-estimulo').textContent = (estado.estimulacao ?? 0) + '%';
     $('#st-insatisfacao').textContent = (estado.insatisfacao ?? 0) + '%';
@@ -1808,6 +1809,21 @@
   $('#parar').addEventListener('click', () => { if (ponte) ponte.cancelar_chat(); });
   // itens do menu ⋮ que só repetem um botão da ficha (exportar, limpar)
   $$('[data-clicar]').forEach(b => b.addEventListener('click', () => { $(b.dataset.clicar).click(); $('#menu-chat').open = false; }));
+  // voz do Jorge: controle segmentado que comanda o select oculto (continua sendo a fonte dos dados)
+  function pintarVoz() {
+    const sel = $('#ficha-tts');
+    $$('.seg-voz [data-genero]').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.dataset.genero === sel.value));
+      b.disabled = sel.disabled;
+    });
+  }
+  $$('.seg-voz [data-genero]').forEach(b => b.addEventListener('click', () => {
+    const sel = $('#ficha-tts');
+    if (sel.disabled || sel.value === b.dataset.genero) return;
+    sel.value = b.dataset.genero;
+    sel.dispatchEvent(new Event('change'));
+    pintarVoz();
+  }));
   $('#atualizar').addEventListener('click', () => { if (ponte) ponte.listar_modelos(); });
   $('#ouvir').addEventListener('click', () => { if (ponte) ponte.ouvir(); });
   $('#analisar').addEventListener('click', () => {
@@ -1840,8 +1856,8 @@
     }));
     escolhaBotao.textContent = sel.value ? (ehNuvem(sel.value) ? sel.value + ' (nuvem)' : sel.value) : 'Sem modelo';
     escolhaBotao.classList.toggle('nuvem', ehNuvem(sel.value));
-    escolhaBotao.disabled = true;               // modelo fixo (lfm3-omni): o botão só indica, não troca
-    escolhaBotao.title = 'Modelo fixo do chat — baixe a lfm3-omni pelo botão ao lado se faltar';
+    escolhaBotao.disabled = !sel.options.length;
+    escolhaBotao.title = 'Trocar de modelo (os já baixados no Ollama)';
     escolhaLista.hidden = true;
   }
   escolhaBotao.addEventListener('click', e => {
@@ -1872,9 +1888,10 @@
     modelos.forEach(m => { const o = document.createElement('option'); o.value = m; o.textContent = ehNuvem(m) ? m + ' (nuvem)' : m; sel.appendChild(o); });
     const fixo = modelos.find(m => m === MODELO_FIXO || m.startsWith(MODELO_FIXO + ':'));
     const local = modelos.find(m => !ehNuvem(m));
-    if (fixo) sel.value = fixo; else if (salvo && modelos.includes(salvo)) sel.value = salvo; else if (local) sel.value = local;
+    // padrão: lfm3-omni; a sua escolha salva vale se ainda estiver baixada; sem nenhuma, o primeiro local
+    if (salvo && modelos.includes(salvo)) sel.value = salvo; else if (fixo) sel.value = fixo; else if (local) sel.value = local;
     $('#modelo-pull').hidden = !!fixo;
-    sel.disabled = true;                        // chat preso à lfm3-omni; sem ela, cai no melhor local até o pull
+    sel.disabled = false;
     $('#aviso-nuvem').hidden = !ehNuvem(sel.value);
     if (ponte && sel.value) ponte.definir_modelo(sel.value);
     renderizarEscolha();

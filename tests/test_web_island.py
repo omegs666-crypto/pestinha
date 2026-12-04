@@ -640,6 +640,24 @@ def test_entrada_do_chat_sem_botao_enviar_e_cabecalho_em_menu(tmp_path):
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_voz_segmentada_e_escolha_de_modelo_no_menu(tmp_path):
+    """A voz do Jorge é um controle segmentado (Masculina/Feminina) e o modelo pode ser trocado no menu."""
+    _qt()
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    ilha.show()
+    codigo = """(() => {
+        const botoes = [...document.querySelectorAll('.seg-voz [data-genero]')].map(b => b.dataset.genero);
+        const sel = document.querySelector('#ficha-tts');
+        const modeloBotao = document.querySelector('#modelo-atual');
+        return JSON.stringify({ botoes, selOculto: sel.hidden, modeloHabilitado: !modeloBotao.disabled });
+    })()"""
+    dados = json.loads(_js(ilha, codigo))
+    assert dados == {"botoes": ["masculina", "feminina"], "selOculto": True, "modeloHabilitado": True}
+    ilha.shutdown()
+    ilha.close()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
 def test_um_so_jorge_que_viaja_da_ilha_para_o_chat(tmp_path):
     """Há um único indicador do Jorge; ele vai para o cabeçalho do chat ao abrir e volta para a ilha ao sair."""
     _qt()

@@ -239,20 +239,28 @@
               <span class="slot-jorge slot-chat" id="chat-jorge-slot" aria-hidden="true"></span>
               <span class="chat-nome" id="chat-nome">Jorge</span>
               <span class="chat-modelo" id="chat-modelo">—</span>              <details class="menu-chat" id="menu-chat">
-                <summary class="menu-chat-botao" aria-label="Opções da conversa" title="Opções">⋮</summary>
+                <summary class="menu-chat-botao" aria-label="Opções da conversa" title="Opções"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="3.5" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="8" cy="12.5" r="1.4"/></svg></summary>
                 <div class="menu-chat-itens">
                   <div class="escolha" id="escolha">
                     <button type="button" class="pilula escolha-botao" id="modelo-atual" aria-haspopup="listbox" aria-expanded="false">Escolher modelo</button>
                     <ul class="escolha-lista" id="modelo-lista" role="listbox" hidden></ul>
                   </div>
-                  <label class="menu-item menu-voz"><span>Voz do Jorge</span>
-                    <select id="ficha-tts" aria-label="Voz fixa" disabled>
+                  <button type="button" class="menu-item" id="atualizar">Atualizar modelos</button>
+                  <section class="menu-bloco" id="bloco-voz">
+                    <span class="menu-rotulo">Voz do Jorge</span>
+                    <div class="seg-voz" role="group" aria-label="Voz do Jorge">
+                      <button type="button" data-genero="masculina" aria-pressed="true">Masculina</button>
+                      <button type="button" data-genero="feminina" aria-pressed="false">Feminina</button>
+                    </div>
+                    <select id="ficha-tts" aria-label="Voz fixa" hidden disabled>
                       <option value="masculina">Masculina</option>
                       <option value="feminina">Feminina</option>
                     </select>
-                  </label>
-                  <div class="menu-aviso" id="tts-baixar" hidden>Para a voz fixa (Kokoro, ~330 MB, uma vez só, roda offline).
-                    <button type="button" class="pilula" id="tts-baixar-bt">Baixar</button> <span id="tts-progresso"></span></div>                  <button type="button" class="menu-item" id="atualizar">Atualizar modelos</button>
+                    <div class="aviso-linha" id="tts-baixar" hidden>
+                      <span>Voz fixa: baixa uma vez (~330 MB), roda offline.</span>
+                      <span class="aviso-acao"><button type="button" class="pilula" id="tts-baixar-bt">Baixar</button> <span id="tts-progresso"></span></span>
+                    </div>
+                  </section>
                   <label class="menu-item"><input type="checkbox" id="ler"> Ler respostas</label>
                   <label class="menu-item"><input type="checkbox" id="sons-chat" checked> Sons do Jorge</label>
                   <button type="button" class="menu-item" id="analisar">Analisar resultados</button>
