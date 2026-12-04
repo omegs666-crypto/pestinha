@@ -63,6 +63,9 @@ DEFAULT_PERMISSIONS = {
     "ilha": False,             # ilha interativa no topo da tela (estilo Coucou): espreita e expande em pills
     "ilha_web": True,          # usa a ilha em WebEngine (ui/web); False ou sem WebEngine = ilha nativa Qt
     "ilha_solo": False,        # um persona só: dorme na ilha até ser puxado para fora; cansado, ele volta
+    "ilha_mascote": True,      # aparência da ilha: rosto do pet na barra
+    "ilha_relogio": True,      # aparência da ilha: data e hora
+    "ilha_midia": True,        # aparência da ilha: cartão de música (sessão de mídia do Windows)
 }
 
 # (chave, rótulo, descrição) na ordem da tela inicial
@@ -111,6 +114,9 @@ PERMISSION_GROUPS = [
         ("ilha_solo", "Um persona só (ele mora na ilha)",
          "Enquanto fica na ilha, ele dorme e recupera energia. Com energia suficiente, arraste o "
          "rostinho para acordá-lo e levá-lo à tela; quando cansar, ele volta para dormir."),
+        ("ilha_mascote", "Mostrar o rosto do pet na ilha", "Desligado, a barra da ilha fica sem o rostinho dele."),
+        ("ilha_relogio", "Mostrar data e hora na ilha", "Desligado, a barra da ilha mostra só o balão e o orbe."),
+        ("ilha_midia", "Mostrar o cartão de música", "Desligado, o cartão de música não aparece no trilho da ilha."),
     ]),
     ("Teste", [
         ("modo_teste", "Modo teste", "Tempos curtos: travessuras e emoções acontecem em segundos."),

@@ -35,6 +35,7 @@ INSIGHT_MS = 120_000          # o Ollama comenta as métricas a cada 2 min com a
 FALA_IA_MS = 75_000           # verifica se vale pedir uma fala do pet ao Ollama
 INTERVALO_FALA_IA_S = 240.0   # no mínimo 4 min entre falas de IA do pet
 PAINEIS = {"neural", "greve"}
+APARENCIA_ILHA = {"ilha_mascote", "ilha_relogio", "ilha_midia"}     # interruptores de aparência (valor = novo estado)
 LIMITE_REGIAO = 4_000
 
 
@@ -547,6 +548,9 @@ class Ponte(QObject):
             "carinho": bool(getattr(estado, "feliz_fechado", lambda *a: False)()) if estado else False,
             "solo": solo,
             "solo_livre": solo_livre,
+            "ilha_mascote": bool(self.app.perms.get("ilha_mascote", True)),
+            "ilha_relogio": bool(self.app.perms.get("ilha_relogio", True)),
+            "ilha_midia": bool(self.app.perms.get("ilha_midia", True)),
             "mente": str((getattr(self.app, "mente", None) or {}).get("nome") or "")[:40]
                      if self.app.perms.get("mente_llm", True) else "",
             "mente_llm": bool(self.app.perms.get("mente_llm", True)),
@@ -596,6 +600,8 @@ class Ponte(QObject):
             self.app.apply_perms({"travessuras": not self.app.perms.get("travessuras")})
         elif nome == "solo":
             self.app.apply_perms({"ilha_solo": not self.app.perms.get("ilha_solo")})
+        elif nome in APARENCIA_ILHA:
+            self.app.apply_perms({nome: bool(valor)})
         elif nome == "mente":
             self.app.apply_perms({"mente_llm": not self.app.perms.get("mente_llm", True)})
         elif nome == "arquivos":

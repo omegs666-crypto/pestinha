@@ -903,6 +903,8 @@
     });
     const marcado = { pausa: !!estado.pausado, voz: !!estado.voz, travessuras: !!estado.travessuras,
       avion: !!estado.offline, narrador: narradorLigado, solo: !!estado.solo,
+      ilha_mascote: estado.ilha_mascote !== false, ilha_relogio: estado.ilha_relogio !== false,
+      ilha_midia: estado.ilha_midia !== false,
       mente: !!estado.mente_llm, arquivos: estado.ia_arquivos !== false };
     jorgito.visivel(!!estado.mente);
     jorgeIlha.visivel(!!estado.mente);
@@ -965,6 +967,14 @@
   $('#bt-pausa').addEventListener('click', () => { if (ponte) ponte.acao('pausa', true); });
   $('#bt-voz').addEventListener('click', () => { if (ponte) ponte.acao('voz', true); });
 
+  // interruptores de aparência (Python é quem guarda): rosto do pet, data/hora e cartão de música
+  function aplicarAparencia() {
+    $('#mascote').hidden = estado.ilha_mascote === false;
+    $('#data').hidden = estado.ilha_relogio === false;
+    $('#hora').hidden = estado.ilha_relogio === false;
+    pintarMidia();
+  }
+
   function aplicarEstado(e) {
     const antes = estado;
     estado = { ...antes, ...(e || {}) };
@@ -975,6 +985,7 @@
     atualizarFicha();   // voz/modelo/humor da ficha acompanham o estado
     mascote.definirCarinho(estado.carinho);
     mascote.definirFora(estado.solo && estado.solo_livre);   // um-persona-só: fora da ilha, o mascote some
+    aplicarAparencia();
     $('#st-energia').textContent = (estado.energia ?? 0) + '%';
     $('#st-estimulo').textContent = (estado.estimulacao ?? 0) + '%';
     $('#st-insatisfacao').textContent = (estado.insatisfacao ?? 0) + '%';
@@ -2151,10 +2162,15 @@
 
   /* ======================= música do Windows (cartão do trilho) ======================= */
   // o cartão só aparece com uma sessão de mídia ativa; os botões mandam teclas de mídia pela ponte
+  let midiaAtual = null;
   function aoMidia(texto) {
+    midiaAtual = texto ? JSON.parse(texto) : null;
+    pintarMidia();
+  }
+  function pintarMidia() {
     const cartao = $('#midia');
-    const m = texto ? JSON.parse(texto) : null;
-    cartao.hidden = !m;
+    const m = midiaAtual;
+    cartao.hidden = !m || estado.ilha_midia === false;
     if (!m) return;
     $('#midia-titulo').textContent = m.titulo || 'Sem título';
     $('#midia-artista').textContent = m.artista || m.album || '';

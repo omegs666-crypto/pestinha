@@ -509,6 +509,31 @@ def test_midia_so_avisa_a_pagina_quando_a_musica_muda(tmp_path):
     ponte.shutdown()
 
 
+def test_aparencia_da_ilha_grava_o_valor_pedido(tmp_path):
+    """Os interruptores de aparência gravam exatamente o estado que a página pediu."""
+    _qt()
+    app = FakeApp(tmp_path)
+    ponte = Ponte(app)
+    assert ponte.snapshot()["ilha_mascote"] is True            # padrão: tudo visível
+    ponte.acao("ilha_relogio", False)
+    assert app.perms["ilha_relogio"] is False
+    assert ponte.snapshot()["ilha_relogio"] is False
+    ponte.acao("ilha_relogio", True)
+    assert app.perms["ilha_relogio"] is True
+    ponte.acao("ilha_mascote", False)
+    assert app.perms["ilha_mascote"] is False and ponte.snapshot()["ilha_mascote"] is False
+    ponte.shutdown()
+
+
+def test_aparencia_da_ilha_esta_nas_configuracoes():
+    """Os três interruptores existem nos padrões e aparecem na tela de configurações do Qt."""
+    from pestinha import config
+    chaves = {"ilha_mascote", "ilha_relogio", "ilha_midia"}
+    assert all(config.DEFAULT_PERMISSIONS[c] is True for c in chaves)
+    listados = {chave for _, itens in config.PERMISSION_GROUPS for chave, *_ in itens}
+    assert chaves <= listados
+
+
 def _js(ilha, codigo):
     """Roda JS na página da ilha e devolve o resultado (espera o carregamento antes)."""
     laco = QEventLoop()
