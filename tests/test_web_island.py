@@ -234,7 +234,7 @@ def test_nucleo_nao_tem_sombra_preta_externa():
     css = (WEB_DIR / "ilha.css").read_text(encoding="utf-8")
     nucleo = re.search(r"\.nucleo\s*\{([^}]+)\}", css, re.S)
     sombra = re.search(r"box-shadow:\s*([^;]+);", nucleo.group(1), re.S).group(1)
-    assert sombra.count("inset") == 3
+    assert sombra.count("inset") == 2
     assert "rgba(0, 0, 0" not in sombra
 
 

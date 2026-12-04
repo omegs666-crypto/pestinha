@@ -1,11 +1,11 @@
 /* Núcleo — identidade visual do Pestinha.
-   Vidro grafite espacial, borda de luz que respira e acentos que mudam com o humor do sistema.
-   As cores de acento (--a1, --a2) são atualizadas pelo ilha.js a cada quadro, com transição suave. */
+   Grafite neutro (paleta do Coucou: ilha preta, cartões #141518), borda de luz discreta e
+   acentos que mudam com o humor do sistema (--a1, --a2, atualizados pelo ilha.js). */
 :root {
   --a1: #45e6ff;                 /* acento principal (ciano no estado calmo) */
   --a2: #7c6bff;                 /* acento secundário (violeta) */
-  --vidro: rgba(4, 5, 8, .96);     /* preto de vidro, como a cápsula do Coucou */
-  --vidro-2: rgba(20, 23, 36, .88);
+  --vidro: #000;                 /* ilha preta, como a do Coucou */
+  --vidro-2: #141518;            /* cartões */
   --fio: rgba(255, 255, 255, .07);
   --texto: #eef1f8;
   --suave: #a3a9ba;
@@ -29,12 +29,8 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .nucleo {
   position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
   width: 380px; height: 46px; border-radius: 23px;
-  background:
-    radial-gradient(120% 140% at 50% -40%, color-mix(in srgb, var(--a1) 22%, transparent), transparent 60%),
-    radial-gradient(90% 120% at 100% 120%, color-mix(in srgb, var(--a2) 18%, transparent), transparent 55%),
-    var(--vidro);
-  box-shadow: inset 0 0 0 1px var(--fio), inset 0 1px 0 rgba(255, 255, 255, .08),
-              inset 0 -10px 22px -16px color-mix(in srgb, var(--a1) 58%, transparent);
+  background: var(--vidro);
+  box-shadow: inset 0 0 0 1px var(--fio), inset 0 1px 0 rgba(255, 255, 255, .05);
   overflow: hidden; isolation: isolate;
 }
 /* encostada no topo: colada na borda da tela; livre: flutua com cantos completos */
@@ -56,7 +52,8 @@ button, select, textarea, input { font: inherit; color: inherit; }
 }
 .aura::before {
   content: ""; position: absolute; left: -50%; top: -50%; width: 200%; height: 200%;
-  background: conic-gradient(transparent 0deg, var(--a1) 60deg, transparent 140deg, var(--a2) 220deg, transparent 300deg);
+  background: conic-gradient(transparent 0deg, rgba(255, 255, 255, .30) 60deg, transparent 140deg,
+    rgba(255, 255, 255, .12) 220deg, transparent 300deg);
 }
 @keyframes respirar { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
 .nucleo[data-humor="alerta"] .aura { animation: respirar .6s ease-in-out infinite; }
@@ -85,7 +82,7 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .balao { max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin: 0;
   font-size: 12px; color: var(--texto); transition: max-width .5s cubic-bezier(.2, .9, .2, 1.15), opacity .3s ease; }
 .balao.ativo { max-width: 520px; opacity: 1; }
-.balao .origem { color: var(--a1); font-weight: 700; margin-right: 6px; font-size: 10px; letter-spacing: .06em; }
+.balao .origem { color: var(--suave); font-weight: 700; margin-right: 6px; font-size: 10px; letter-spacing: .06em; }
 
 /* ----- conteúdo expandido ----- */
 .corpo, .dock { position: relative; z-index: 2; opacity: 0; transform: translateY(-6px) scale(.985);
@@ -106,7 +103,7 @@ button, select, textarea, input { font: inherit; color: inherit; }
   scrollbar-width: none; padding: 2px 2px 4px; cursor: grab; }
 .trilho::-webkit-scrollbar { display: none; }
 .trilho.arrastando { cursor: grabbing; scroll-snap-type: none; }
-.card { position: relative; flex: none; scroll-snap-align: start; border-radius: 22px; padding: 16px; overflow: hidden;
+.card { position: relative; flex: none; scroll-snap-align: start; border-radius: 18px; padding: 14px; overflow: hidden;
   background: var(--vidro-2); box-shadow: 0 0 0 1px var(--fio) inset, 0 12px 28px rgba(0, 0, 0, .35);
   transform-style: preserve-3d; transition: transform .35s cubic-bezier(.2, .9, .2, 1.2), box-shadow .3s ease;
   display: flex; flex-direction: column; }
@@ -114,14 +111,14 @@ button, select, textarea, input { font: inherit; color: inherit; }
   content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s;
   background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .10), transparent 60%); }
 .card:hover::after { opacity: 1; }
-.card:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--a1) 35%, transparent) inset, 0 18px 36px rgba(0, 0, 0, .45); }
+.card:hover { box-shadow: 0 0 0 1px rgba(255, 255, 255, .10) inset, 0 14px 30px rgba(0, 0, 0, .45); }
 .card .rotulo { font: 700 10px/1 var(--fonte); letter-spacing: .14em; text-transform: uppercase; color: var(--suave); }
-.card .grande { font: 600 38px/1.05 var(--fonte-num); letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin: 8px 0 2px; }
+.card .grande { font: 600 32px/1.05 var(--fonte-num); letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin: 8px 0 2px; }
 .card .sub { color: var(--suave); font-size: 12px; }
 .card .rodape { margin-top: auto; display: flex; align-items: center; gap: 8px; }
-.c-pet { width: 190px; background: linear-gradient(160deg, color-mix(in srgb, var(--a2) 55%, #0b0d15), #12121e 75%); }
+.c-pet { width: 190px; }
 .c-som { width: 380px; padding: 0; background: #0a0b12; }
-.c-foco { width: 190px; background: linear-gradient(160deg, color-mix(in srgb, var(--a1) 40%, #0b0d15), #0f1422 75%); }
+.c-foco { width: 190px; }
 .c-neural { width: 260px; }
 .c-narrador { width: 280px; }
 
