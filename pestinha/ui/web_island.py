@@ -38,6 +38,9 @@ JANELA = (1040, 620)            # área máxima usada pela interface expandida
 REGIAO_INICIAL = (330, 0, 380, 52)
 ARQUIVO_POSICAO = "web_posicao.json"
 ENCAIXE_PX = 24                 # solta a até esta distância do topo: volta a encostar
+RODAPE_ALTURA = 40              # altura da faixa CSS no modo rodape
+RODAPE_RECUO = 6                # distancia da capsula ate a borda inferior
+TOPO_LIVRE = 6                  # solta, a capsula fica 6 px abaixo do topo da janela
 
 
 def posicao_topo(tela, largura):
@@ -149,19 +152,23 @@ class WebIlha(QWidget):
         """Puxada para fora da borda: a cápsula solta e passa a acompanhar o mouse."""
         if self.modo == "livre":
             return
+        self.clearMask()
         if self.modo == "rodape":
-            # o núcleo sai da âncora de baixo para o topo da janela: compensa para ficar sob o cursor
-            self.move(self.x(), self.y() + self._regiao.top() - 6)
+            # A pagina pode ja ter enviado a regiao livre. Use a geometria fixa da faixa inferior.
+            deslocamento = self.height() - RODAPE_ALTURA - RODAPE_RECUO - TOPO_LIVRE
+            self.move(self.x(), self.y() + deslocamento)
         self.modo = "livre"
         self.ponte.definir_modo("livre")
 
     def _encaixar(self, tela):
         self.modo = "topo"
+        self.clearMask()
         self.move(*posicao_topo(tela, self.width()))
         self.ponte.definir_modo("topo")
 
     def _encaixar_rodape(self, tela):
         self.modo = "rodape"
+        self.clearMask()
         self.move(*posicao_rodape(tela, self.width(), self.height()))
         self.ponte.definir_modo("rodape")
 

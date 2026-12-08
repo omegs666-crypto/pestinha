@@ -383,6 +383,22 @@ def test_pilula_comeca_no_topo_e_desgruda_e_encaixa(tmp_path):
     ilha.ao_soltar()
     assert ilha.modo == "livre"                    # longe do topo: fica onde foi solta
     ilha.close()
+@pytest.mark.skipif(not web_island.WEB_OK, reason="sem QtWebEngine")
+def test_desgrudar_do_rodape_preserva_posicao_visivel_apos_regiao_mudar(tmp_path):
+    """A regiao livre pode chegar antes do callback de desgrudar; a capsula nao deve saltar ao meio."""
+    QApplication.instance() or QApplication([])
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    ilha._encaixar_rodape(ilha.screen().availableGeometry())
+    antes = ilha.y() + ilha.height() - web_island.RODAPE_ALTURA - web_island.RODAPE_RECUO
+
+    # Simula a pagina enviando a regiao do modo livre antes do slot de desgrudar.
+    ilha.aplicar_regiao(378, 4, 284, 44)
+    ilha.desgrudar()
+    depois = ilha.y() + web_island.TOPO_LIVRE
+
+    assert depois == antes
+    ilha.close()
+
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="sem QtWebEngine")

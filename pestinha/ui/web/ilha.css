@@ -34,10 +34,10 @@ button, select, textarea, input { font: inherit; color: inherit; }
   overflow: hidden; isolation: isolate;
 }
 /* encostada no topo: colada na borda da tela; livre: flutua com cantos completos */
-.nucleo.topo { top: 0; }
+.nucleo.topo { top: 6px; }
 .nucleo.livre { top: 6px; }
 /* rodapé: ancorada na base da janela — o "modo escondido" do Coucou */
-.nucleo.rodape { top: auto; bottom: 0; }
+.nucleo.rodape { top: auto; bottom: 6px; }
 .nucleo.soltando { animation: soltar .45s cubic-bezier(.2, .9, .2, 1.3); }
 @keyframes soltar { 0% { scale: .94; } 60% { scale: 1.03; } 100% { scale: 1; } }
 /* borda de luz: gradiente cônico fixo que respira, recortado para só o contorno aparecer.
@@ -63,12 +63,13 @@ button, select, textarea, input { font: inherit; color: inherit; }
   align-items: center; padding: 0 18px; gap: 10px; cursor: grab; }
 /* mini-faixa (fechada, em cima ou no rodapé): o trio encolhe, data/hora somem e os
    personas vão para as pontas — Bryan à esquerda, orbe+balão no centro, Jorge à direita */
-.nucleo:not(.aberto) .barra { height: 32px; padding: 0 10px; gap: 6px; }
+.nucleo:not(.aberto) .barra { height: 40px; padding: 0 12px; gap: 6px; }
 .nucleo:not(.aberto) .data, .nucleo:not(.aberto) .hora { display: none; }
 .nucleo:not(.aberto) .meio { grid-column: 1 / -1; width: 100%; gap: 6px; justify-content: center; }
-.nucleo:not(.aberto) #mascote { width: 34px; height: 24px; margin-right: 16px; }
-.nucleo:not(.aberto) #orbe { width: 22px; height: 22px; }
-.nucleo:not(.aberto) #jorge-ilha { width: 22px; height: 25px; margin-left: 16px; }
+.nucleo:not(.aberto) #mascote { width: 44px; height: 30px; margin-right: 14px; }
+.nucleo:not(.aberto) #orbe { width: 30px; height: 30px; }
+.nucleo:not(.aberto) .slot-jorge { width: 30px; height: 34px; }
+.nucleo:not(.aberto) #jorge-ilha { width: 30px; height: 34px; margin-left: 14px; }
 .nucleo:not(.aberto) .balao { font-size: 10px; padding: 2px 8px; }
 #mascote { width: 64px; height: 44px; flex: none; cursor: pointer; }
 .data, .hora { font: 600 11px/1 var(--fonte-num); letter-spacing: .08em; color: var(--suave); white-space: nowrap; }

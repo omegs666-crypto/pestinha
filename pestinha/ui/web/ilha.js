@@ -19,8 +19,8 @@
   const nucleo = $('#nucleo');
 
   const TAM = {
-    compacta: { w: 250, h: 32, r: 16 },      // fechada: a mesma mini-faixa do rodapé, em cima ou solta
-    rodape: { w: 250, h: 32, r: 16 },        // modo escondido: mini-faixa no rodapé (como o Coucou)
+    compacta: { w: 280, h: 40, r: 20 },      // fechada: a mesma mini-faixa do rodapé, em cima ou solta
+    rodape: { w: 280, h: 40, r: 20 },        // modo escondido: mini-faixa no rodapé (como o Coucou)
     home: { w: 1000, h: 480, r: 30 },
     grande: { w: 1000, h: 594, r: 30 },
   };
@@ -53,9 +53,8 @@
   function aplicarForma() {
     nucleo.style.width = mola.w.toFixed(1) + 'px';
     nucleo.style.height = mola.h.toFixed(1) + 'px';
-    const r = mola.r.toFixed(1) + 'px';
-    // topo: arredonda só embaixo; rodapé: só em cima; livre: todos os cantos
-    nucleo.style.borderRadius = modoRodape ? `${r} ${r} 0 0` : modoTopo ? `0 0 ${r} ${r}` : r;
+    // todos os cantos arredondados, encostada ou solta (como os painéis do macOS): a cápsula fica afastada da borda
+    nucleo.style.borderRadius = mola.r.toFixed(1) + 'px';
   }
 
   function aplicarModo(m) {
@@ -71,11 +70,12 @@
 
   function informarRegiao(w, h) {
     if (!ponte) return;
-    const margem = 18, largura = document.documentElement.clientWidth;
-    const x = (largura - w) / 2 - margem;
-    // no rodapé o núcleo é ancorado na base da janela: a região acompanha ele lá embaixo
-    const y = modoRodape ? document.documentElement.clientHeight - h - margem - 6 : 0;
-    ponte.definir_regiao(Math.round(x), Math.round(y), Math.round(w + margem * 2), Math.round(h + 6 + margem * 2));
+    // região clicável só um pouco maior que a cápsula (sem a "caixa invisível" que capturava o mouse ao redor)
+    const folga = 2, recuo = 6, largura = document.documentElement.clientWidth;
+    const x = (largura - w) / 2 - folga;
+    // encostada no topo ou no rodapé, a cápsula fica recuada 6 px da borda; a região acompanha esse recuo
+    const y = modoRodape ? document.documentElement.clientHeight - h - recuo - folga : recuo - folga;
+    ponte.definir_regiao(Math.round(x), Math.round(y), Math.round(w + folga * 2), Math.round(h + folga * 2));
   }
 
   // Valores do Coucou (island/island.ts + core/anim.ts): abrir é uma mola com resposta 0,5 s e amortecimento 0,72
@@ -227,6 +227,8 @@
     '.trilho, .mensagens, .composer, .falas, .escolha-lista, .reacoes-lista, .regra, .gv-lista';
   nucleo.addEventListener('pointerdown', e => {
     if (e.button !== 0 || arraste || e.target.closest(SEM_ARRASTE)) return;
+    // Mantem os eventos enquanto a janela acompanha o cursor e sai da posicao inicial.
+    try { nucleo.setPointerCapture(e.pointerId); } catch (_) { /* captura indisponivel no WebEngine */ }
     arraste = { x: e.screenX, y: e.screenY, sx: e.screenX, sy: e.screenY };
     arrastou = false;
   });

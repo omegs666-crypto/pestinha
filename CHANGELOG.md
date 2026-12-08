@@ -2,6 +2,8 @@
 
 ## Em desenvolvimento — 2026-12-04
 
+- Corrigido o arraste contínuo da ilha: desgrudar do rodapé preserva a posição visível mesmo se a região nova chegar primeiro, e o ponteiro permanece capturado enquanto a janela acompanha o cursor.
+- Cápsula arredondada e recuada 6 px quando encostada; faixa reduzida de 18 px para 2 px de folga clicável, com ícones ampliados e altura de 40 px.
 - No modo ilha solo, o persona permanece em “Dormindo” mesmo após recuperar a energia e acorda quando é puxado para fora.
 - A ponte da ilha agora exibe “Dormindo” enquanto o persona reside nela, sem depender do nível de energia.
 - A compilação do executável agora inclui os arquivos da ilha WebEngine usados pela interface.
