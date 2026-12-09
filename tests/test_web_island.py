@@ -593,6 +593,8 @@ def test_cartao_midia_tem_legendas_opcionais_e_fundo_por_capa():
     assert "getImageData" in js and "aplicarPaletaCapa" in js
     assert 'id="midia-seek"' in html and "midia_buscar(segundos" in js
     assert "midia_seek_resultado" in js and "pintarProgressoMidia" in js
+    assert ".midia-progresso { margin-top: auto" in css
+    assert "width: 16px; height: 16px" in css and "font-size: 12px" in css
 
 
 def test_linha_do_tempo_midia_formata_progresso_e_clampa_busca():
