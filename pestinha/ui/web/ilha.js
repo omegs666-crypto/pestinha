@@ -348,7 +348,7 @@
   // As formas dos olhos e as cores vêm do Python (ponte.aparencia_pet), sem duplicar a tabela.
   const mascote = (() => {
     const c = $('#mascote'), ctx = c.getContext('2d');
-    const W = 64, H = 44, K = .28;                 // corpo de 120x90 em escala + espaço para os braços
+    const W = 64, H = 50, K = .28;                 // margem inferior extra para não cortar mãos e braços no modo compacto
     const FORMA0 = { w: 30, h: 40, inner: .14, outer: 0, smile: 0, dy: 0 };
     let olhos = {}, cores = { moldura: '#63e56f', casca: '#101512', tela: '#171e19', olho: '#3ee877', brilho: '#c8ffd8' };
     let acess = {}, forma = { ...FORMA0 }, emocao = 'observando', boca = 0, t = 0, bracos = null;

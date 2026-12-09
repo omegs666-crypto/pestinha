@@ -66,7 +66,7 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .nucleo:not(.aberto) .barra { height: 40px; padding: 0 12px; gap: 6px; }
 .nucleo:not(.aberto) .data, .nucleo:not(.aberto) .hora { display: none; }
 .nucleo:not(.aberto) .meio { grid-column: 1 / -1; width: 100%; gap: 6px; justify-content: center; }
-.nucleo:not(.aberto) #mascote { width: 44px; height: 30px; margin-right: 14px; }
+.nucleo:not(.aberto) #mascote { width: 44px; height: 34px; margin-right: 14px; }
 .nucleo:not(.aberto) #orbe { width: 30px; height: 30px; }
 .nucleo:not(.aberto) .slot-jorge { width: 30px; height: 34px; }
 .nucleo:not(.aberto) #jorge-ilha { width: 30px; height: 34px; margin-left: 14px; }

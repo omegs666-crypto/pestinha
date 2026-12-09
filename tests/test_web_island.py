@@ -729,6 +729,34 @@ def _js_pagina(ilha, codigo):
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_mascote_compacto_tem_margem_para_maos_sem_sair_da_capsula(tmp_path):
+    """O canvas reserva espaço para braços e mãos, mas permanece dentro da faixa compacta."""
+    _qt()
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    ilha.show()
+    codigo = """(() => {
+        const c = document.querySelector('#mascote');
+        const r = c.getBoundingClientRect(), n = document.querySelector('#nucleo').getBoundingClientRect();
+        const v = document.documentElement;
+        return JSON.stringify({ buffer: c.height, esperado: Math.round(50 * (window.devicePixelRatio || 1)),
+            altura: getComputedStyle(c).height, mascoteDentro: r.bottom <= n.bottom,
+            capsulaDentro: n.left >= 0 && n.top >= 0 && n.right <= v.clientWidth && n.bottom <= v.clientHeight,
+            regiao: { x: n.left, y: n.top, w: n.width, h: n.height } });
+    })()"""
+    dimensoes = json.loads(_js(ilha, codigo))
+    assert dimensoes == {"buffer": dimensoes["esperado"], "esperado": dimensoes["esperado"],
+                         "altura": "34px", "mascoteDentro": True, "capsulaDentro": True,
+                         "regiao": {"x": 380, "y": 6, "w": 280, "h": 40}}
+    from PySide6.QtCore import QRect
+    espera_regiao = QEventLoop()
+    QTimer.singleShot(100, espera_regiao.quit)
+    espera_regiao.exec()
+    assert ilha._regiao.contains(QRect(380, 6, 280, 40))
+    ilha.shutdown()
+    ilha.close()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
 def test_clique_em_botao_toca_o_blip(tmp_path):
     """Cada clique em botão, cartão, orbe ou mascote gera o blip de clique (síntese Web Audio, sem arquivo de som)."""
     _qt()
