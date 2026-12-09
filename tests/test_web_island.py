@@ -655,6 +655,66 @@ def test_midia_tocando_ativa_loopback_somente_para_animacao(tmp_path, monkeypatc
     ponte.shutdown()
 
 
+def test_parada_do_loopback_nao_bloqueia_a_ponte(tmp_path):
+    class Sinal:
+        def __init__(self):
+            self.callback = None
+
+        def connect(self, callback):
+            self.callback = callback
+
+        def emit(self):
+            self.callback()
+
+    class CapturaFalsa:
+        def __init__(self):
+            self.finished = Sinal()
+            self.running = True
+            self.interrompida = False
+
+        def isRunning(self):
+            return self.running
+
+        def requestInterruption(self):
+            self.interrompida = True
+
+        def wait(self, *_):
+            raise AssertionError("a parada de mídia não deve esperar no thread da interface")
+
+    _qt()
+    ponte = Ponte(FakeApp(tmp_path))
+    captura = CapturaFalsa()
+    captura.finished.connect(lambda: ponte._captura_finalizada(captura))
+    ponte._captura = captura
+    ponte._midia_visualizando = True
+    ponte._midia_visualizando = False
+
+    ponte._sincronizar_captura()
+
+    assert captura.interrompida
+    assert ponte._captura is None
+    assert captura in ponte._capturas_parando
+    captura.running = False
+    captura.finished.emit()
+    assert not ponte._capturas_parando
+    ponte.shutdown()
+
+
+def test_niveis_do_loopback_sao_limitados_a_15hz(tmp_path, monkeypatch):
+    _qt()
+    ponte = Ponte(FakeApp(tmp_path))
+    ponte._midia_visualizando = True
+    niveis = []
+    ponte.niveis.connect(niveis.append)
+    tempos = iter((10.0, 10.02, 10.08))
+    with monkeypatch.context() as contexto:
+        contexto.setattr(web_bridge_mod.time, "monotonic", lambda: next(tempos))
+        for _ in range(3):
+            ponte._niveis_captura({"rms": .2})
+    assert len(niveis) == 2
+    ponte.shutdown()
+
+
 def test_personas_da_ilha_somem_so_enquanto_a_midia_toca():
     js = (WEB_DIR / "ilha.js").read_text(encoding="utf-8")
     css = (WEB_DIR / "ilha.css").read_text(encoding="utf-8")

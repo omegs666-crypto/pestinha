@@ -37,6 +37,7 @@ LOGS_A_CADA = 4               # os logs vão junto a cada 2 s: o resto do estado
 INSIGHT_MS = 120_000          # o Ollama comenta as métricas a cada 2 min com a ilha visível
 FALA_IA_MS = 75_000           # verifica se vale pedir uma fala do pet ao Ollama
 INTERVALO_FALA_IA_S = 240.0   # no mínimo 4 min entre falas de IA do pet
+NIVEIS_MIN_INTERVALO_S = 1 / 15  # limita eventos para a página sem afetar a vibração visual
 PAINEIS = {"neural", "greve"}
 APARENCIA_ILHA = {"ilha_mascote", "ilha_relogio", "ilha_midia", "ilha_ocultar_sozinha"}
 LIMITE_REGIAO = 4_000
@@ -95,9 +96,11 @@ class Ponte(QObject):
         self._ollama = OllamaLocal(self)
         self._voz = ChatVoice(self)
         self._captura = None
+        self._capturas_parando = []
         self._audio_monitorando = False
         self._midia_visualizando = False
         self._captura_conectada = False
+        self._ultimo_nivel_emitido = 0.0
         self._fechando = False
         self._timer = QTimer(self)
         self._timer.setInterval(ESTADO_MS)
@@ -195,7 +198,11 @@ class Ponte(QObject):
             if worker.isRunning():
                 worker.wait(3000)
         self._ajustadores_volume.clear()
+        self._midia_visualizando = False
         self.audio(False)
+        for captura in tuple(self._capturas_parando):
+            if captura.isRunning():
+                captura.wait(3000)
         self._ollama.shutdown()
         self._ollama_narrador.shutdown()
         self._ollama_falas.shutdown()
@@ -628,29 +635,57 @@ class Ponte(QObject):
             self.audio_estado.emit(erro)
 
     def _niveis_captura(self, dados):
-        if self._audio_monitorando or self._midia_visualizando:
-            self.niveis.emit(json.dumps(dados))
+        if not (self._audio_monitorando or self._midia_visualizando):
+            return
+        agora = time.monotonic()
+        if agora - self._ultimo_nivel_emitido < NIVEIS_MIN_INTERVALO_S:
+            return
+        self._ultimo_nivel_emitido = agora
+        self.niveis.emit(json.dumps(dados))
 
     def _sincronizar_captura(self):
         precisa = self._audio_monitorando or self._midia_visualizando
         if precisa and self._captura is None:
-            self._captura = CapturaLoopback(self)
-            self._captura.monitorar = True
-            self._captura.niveis.connect(self._niveis_captura)
-            self._captura.conectado.connect(self._captura_conectada_slot)
-            self._captura.erro.connect(self._captura_erro)
-            self._captura.finished.connect(lambda: self.audio_estado.emit("parado")
-                                           if self._audio_monitorando else None)
+            if self._capturas_parando or self._fechando:
+                return
+            captura = CapturaLoopback(self)
+            self._captura = captura
+            captura.monitorar = True
+            captura.niveis.connect(self._niveis_captura)
+            captura.conectado.connect(self._captura_conectada_slot)
+            captura.erro.connect(self._captura_erro)
+            captura.finished.connect(self._captura_terminou)
             self._captura_conectada = False
-            self._captura.start()
+            captura.start()
             if self._audio_monitorando:
                 self.audio_estado.emit("conectando")
         elif self._captura is not None:
             if not precisa:
                 captura, self._captura = self._captura, None
-                captura.requestInterruption()
-                captura.wait()
                 self._captura_conectada = False
+                if captura.isRunning():
+                    self._capturas_parando.append(captura)
+                    captura.requestInterruption()
+                else:
+                    self._captura_finalizada(captura)
+
+    @Slot()
+    def _captura_terminou(self):
+        captura = self.sender()
+        if self._audio_monitorando:
+            self.audio_estado.emit("parado")
+        if captura is not None:
+            self._captura_finalizada(captura)
+            captura.deleteLater()
+
+    def _captura_finalizada(self, captura):
+        if captura in self._capturas_parando:
+            self._capturas_parando.remove(captura)
+        if self._captura is captura:
+            self._captura = None
+            self._captura_conectada = False
+        if not self._fechando and (self._audio_monitorando or self._midia_visualizando):
+            self._sincronizar_captura()
 
     @Slot(str)
     def midia_comando(self, comando):
