@@ -2,6 +2,7 @@
 
 ## Em desenvolvimento — 2026-12-04
 
+- Início: trilho horizontal substituído por uma grade de seções modulares; Pet, Foco e Mídia mantêm as funções, com atalhos para Monitor, Gravador, Fluxos e Memória.
 - Desgrude da ilha: removido o overshoot de escala (máximo 1.0), que ultrapassava a máscara nativa e cortava a ponta durante o primeiro movimento; largura de 280 px preservada.
 - Cápsula compacta estreitada para 264 px e mantida centralizada: aumenta a margem visível de cada lado em 8 px para a ponta esquerda não parecer cortada em capturas estreitas.
 - Mascote compacto: canvas ampliado verticalmente e CSS ajustado para dar margem às mãos e braços, evitando o corte na faixa da ilha.

@@ -963,7 +963,7 @@
   const trilho = $('#trilho');
   let arrasto = null;
   trilho.addEventListener('pointerdown', e => {
-    if (e.target.closest('button')) return;
+    if (trilho.classList.contains('inicio-grid') || e.target.closest('button')) return;
     arrasto = { x: e.clientX, s: trilho.scrollLeft, v: 0, t: performance.now(), ultimoX: e.clientX, moveu: false };
   });
   window.addEventListener('pointermove', e => {
@@ -2284,7 +2284,9 @@
   function pintarMidia() {
     const cartao = $('#midia');
     const m = midiaAtual;
-    cartao.hidden = !m || estado.ilha_midia === false;
+    const visivel = !!m && estado.ilha_midia !== false;
+    cartao.hidden = !visivel;
+    $('#trilho').classList.toggle('tem-midia', visivel);
     if (!m) return;
     $('#midia-titulo').textContent = m.titulo || 'Sem título';
     $('#midia-artista').textContent = m.artista || m.album || '';

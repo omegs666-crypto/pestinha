@@ -569,7 +569,7 @@ def test_navegacao_tem_tres_abas_e_inicio_leve(tmp_path):
     })()"""
     dados = json.loads(_js(ilha, codigo))
     assert dados["abas"] == ["home", "chat", "segundaio"]
-    assert dados["inicio"] == ["c-pet", "c-midia", "c-foco"]
+    assert dados["inicio"] == ["c-pet", "c-midia", "c-foco", "c-monitor", "c-gravador", "c-fluxos", "c-memoria"]
     assert set(dados["monitor"]) == {"c-som", "c-neural", "c-narrador"}
     assert dados["aba1"] == "segundaio"                       # o menu acende a aba "+"
     assert dados["aba2"] == "segundaio" and dados["monitorAtiva"] is True   # e a subtela continua nela
@@ -726,6 +726,44 @@ def _js_pagina(ilha, codigo):
     QTimer.singleShot(5_000, laco.quit)
     laco.exec()
     return resultado.get("v")
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_inicio_organiza_modulos_em_grade_e_atalhos_abrem_vistas(tmp_path):
+    """A home usa seções modulares, adapta o espaço da mídia e mantém atalhos funcionais."""
+    _qt()
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    ilha.show()
+    _js(ilha, "window.nucleoDebug.abrir(true); 1")
+    espera_abertura = QEventLoop()
+    QTimer.singleShot(650, espera_abertura.quit)
+    espera_abertura.exec()
+    codigo = """(() => {
+        const grid = document.querySelector('#trilho');
+        const media = document.querySelector('#midia');
+        const foco = document.querySelector('.c-foco');
+        const larguraSemMidia = foco.getBoundingClientRect().width;
+        media.hidden = false;
+        grid.classList.add('tem-midia');
+        const larguraFoco = foco.getBoundingClientRect().width;
+        const larguraMidia = media.getBoundingClientRect().width;
+        const atalhos = [...grid.querySelectorAll('.c-atalho[data-vista]')].map(b => b.dataset.vista);
+        const rotasValidas = atalhos.every(v => document.querySelector(`section.vista[data-vista="${v}"]`));
+        document.querySelector('.c-monitor').click();
+        return JSON.stringify({
+            display: getComputedStyle(grid).display,
+            atalhos, rotasValidas, larguraFoco, larguraMidia, larguraSemMidia,
+            monitorAtivo: document.querySelector('section.vista[data-vista="monitor"]').classList.contains('ativa')
+        });
+    })()"""
+    dados = json.loads(_js_pagina(ilha, codigo))
+    assert dados["display"] == "grid"
+    assert dados["atalhos"] == ["monitor", "som", "fluxos", "cerebro"]
+    assert dados["rotasValidas"] and dados["monitorAtivo"]
+    assert dados["larguraMidia"] > dados["larguraFoco"] * 2
+    assert dados["larguraSemMidia"] > dados["larguraFoco"] * 2
+    ilha.shutdown()
+    ilha.close()
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")

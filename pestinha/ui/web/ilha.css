@@ -104,6 +104,15 @@ button, select, textarea, input { font: inherit; color: inherit; }
   scrollbar-width: none; padding: 2px 2px 4px; cursor: grab; }
 .trilho::-webkit-scrollbar { display: none; }
 .trilho.arrastando { cursor: grabbing; scroll-snap-type: none; }
+.trilho.inicio-grid {
+  display: grid; grid-template-columns: minmax(180px, 1.1fr) minmax(150px, .9fr) repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1.15fr) minmax(110px, .85fr);
+  grid-template-areas: "pet foco midia midia midia" "pet monitor gravador fluxos memoria";
+  gap: 10px; padding: 2px; overflow: hidden; cursor: default; scroll-snap-type: none;
+}
+.trilho.inicio-grid:not(.tem-midia) {
+  grid-template-areas: "pet foco foco foco foco" "pet monitor gravador fluxos memoria";
+}
 .card { position: relative; flex: none; scroll-snap-align: start; border-radius: 18px; padding: 14px; overflow: hidden;
   background: var(--vidro-2); box-shadow: 0 0 0 1px var(--fio) inset, 0 12px 28px rgba(0, 0, 0, .35);
   transform-style: preserve-3d; transition: transform .35s cubic-bezier(.2, .9, .2, 1.2), box-shadow .3s ease;
@@ -118,13 +127,16 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .card .sub { color: var(--suave); font-size: 12px; }
 .card .rodape { margin-top: auto; display: flex; align-items: center; gap: 8px; }
 .c-pet { width: 190px; }
+.inicio-grid .c-pet { grid-area: pet; width: auto; min-width: 0; min-height: 0; }
 .c-som { width: 380px; padding: 0; background: #0a0b12; }
 .c-foco { width: 190px; }
+.inicio-grid .c-foco { grid-area: foco; width: auto; min-width: 0; min-height: 0; }
 .c-neural { width: 260px; }
 .c-narrador { width: 280px; }
 
 /* cartão de música (sessão de mídia do Windows): capa e texto em cima, controles embaixo */
 .c-midia { width: 230px; }
+.inicio-grid .c-midia { grid-area: midia; width: auto; min-width: 0; min-height: 0; }
 .c-midia[hidden] { display: none !important; }
 .c-midia .topo-midia { display: flex; gap: 12px; align-items: center; min-width: 0; }
 .c-midia .capa { width: 56px; height: 56px; flex: none; border-radius: 12px; object-fit: cover;
@@ -143,6 +155,30 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .controles-midia .principal .icone-pausar { display: none; }
 .controles-midia .principal.tocando .icone-pausar { display: block; }
 .controles-midia .principal.tocando .icone-tocar { display: none; }
+.c-atalho { min-width: 0; min-height: 0; padding: 12px; display: grid; grid-template-columns: 38px minmax(0, 1fr);
+  align-items: center; gap: 10px; border: 0; color: var(--texto); text-align: left; cursor: pointer; }
+.c-monitor { grid-area: monitor; }
+.c-gravador { grid-area: gravador; }
+.c-fluxos { grid-area: fluxos; }
+.c-memoria { grid-area: memoria; }
+.atalho-icone { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
+  color: var(--a1); background: color-mix(in srgb, var(--a1) 12%, transparent); }
+.c-gravador .atalho-icone { color: var(--ambar); background: color-mix(in srgb, var(--ambar) 12%, transparent); }
+.c-fluxos .atalho-icone { color: #b07bff; background: color-mix(in srgb, #b07bff 12%, transparent); }
+.c-memoria .atalho-icone { color: var(--verde); background: color-mix(in srgb, var(--verde) 12%, transparent); }
+.atalho-icone svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.atalho-texto { display: flex; min-width: 0; flex-direction: column; gap: 5px; }
+.atalho-texto b { font: 600 12px/1.1 var(--fonte-num); }
+.atalho-texto small { color: var(--suave); font-size: 10px; line-height: 1.2; }
+.atalho-seta { position: absolute; right: 12px; top: 12px; width: 14px; height: 14px; fill: none; stroke: var(--suave);
+  stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s, color .2s; }
+.c-atalho:hover .atalho-seta { transform: translateX(2px); color: var(--texto); }
+.c-atalho:focus-visible { outline: 2px solid color-mix(in srgb, var(--a1) 70%, transparent); outline-offset: 2px; }
+@media (max-width: 760px) {
+  .trilho.inicio-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(112px, auto));
+    grid-template-areas: "pet foco" "pet midia" "monitor gravador" "fluxos memoria"; overflow-x: hidden; overflow-y: auto; }
+  .trilho.inicio-grid:not(.tem-midia) { grid-template-areas: "pet foco" "pet foco" "monitor gravador" "fluxos memoria"; }
+}
 
 /* menu Segundaio (aba "+"): tudo que não é rápido, em cartões de um toque */
 .menu-mais { height: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-content: start;

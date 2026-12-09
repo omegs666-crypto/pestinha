@@ -25,9 +25,9 @@
     </header>
 
     <div class="corpo">
-      <!-- Início: trilho de cards (arraste para os lados) -->
+      <!-- Início: grade de seções rápidas -->
       <section class="vista ativa" data-vista="home">
-        <div class="trilho" id="trilho">
+        <div class="trilho inicio-grid" id="trilho">
           <article class="card c-pet">
             <span class="rotulo" id="pet-nome">Pestinha</span>
             <svg class="anel" viewBox="0 0 64 64" aria-hidden="true"><circle class="trilha" cx="32" cy="32" r="26"/><circle class="valor" id="anel-energia" cx="32" cy="32" r="26" stroke-dasharray="163.4" stroke-dashoffset="163.4"/></svg>
@@ -68,6 +68,30 @@
             </div>
             <button type="button" class="redondo flutua" id="foco-play" aria-label="Iniciar foco"></button>
           </article>
+
+          <button type="button" class="card c-atalho c-monitor" data-vista="monitor" aria-label="Abrir Monitor">
+            <span class="atalho-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="13" rx="2"/><path d="M8 21h8m-4-4v4m-5-5 3-3 2 2 4-4"/></svg></span>
+            <span class="atalho-texto"><b>Monitor</b><small>Som e atividade</small></span>
+            <svg class="atalho-seta" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8m-3-3 3 3-3 3"/></svg>
+          </button>
+
+          <button type="button" class="card c-atalho c-gravador" data-vista="som" aria-label="Abrir Gravador">
+            <span class="atalho-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8m-3-5v2m6-3v4"/></svg></span>
+            <span class="atalho-texto"><b>Gravador</b><small>Marcas de áudio</small></span>
+            <svg class="atalho-seta" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8m-3-3 3 3-3 3"/></svg>
+          </button>
+
+          <button type="button" class="card c-atalho c-fluxos" data-vista="fluxos" aria-label="Abrir Fluxos">
+            <span class="atalho-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 6h5a3 3 0 0 1 3 3v7m-9-8v2a3 3 0 0 0 3 3h4"/></svg></span>
+            <span class="atalho-texto"><b>Fluxos</b><small>Regras e automações</small></span>
+            <svg class="atalho-seta" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8m-3-3 3 3-3 3"/></svg>
+          </button>
+
+          <button type="button" class="card c-atalho c-memoria" data-vista="cerebro" aria-label="Abrir Memória">
+            <span class="atalho-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="6" cy="17" r="2"/><circle cx="18" cy="17" r="2"/><path d="m11 7-4 8m6-8 4 8M8 17h8"/></svg></span>
+            <span class="atalho-texto"><b>Memória</b><small>Lembranças conectadas</small></span>
+            <svg class="atalho-seta" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8m-3-3 3 3-3 3"/></svg>
+          </button>
 
         </div>
       </section>
