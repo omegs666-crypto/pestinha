@@ -20,6 +20,7 @@ from ..log import log
 STATUS_TOCANDO = 4            # GlobalSystemMediaTransportControlsSessionPlaybackStatus.PLAYING
 LIMITE_CAPA = 2_000_000       # bytes: capa maior que isso não vai para a página
 MIDIA_MS = 3000               # intervalo entre leituras
+LER_TIMEOUT_S = 2.5           # uma sessão WinRT lenta não bloqueia as próximas atualizações
 
 
 def _segundos(tempo):
@@ -193,7 +194,7 @@ def ler_midia(preferido=None):
     if sys.platform != "win32":
         return None
     try:
-        return asyncio.run(_ler_sessao(preferido))
+        return asyncio.run(asyncio.wait_for(_ler_sessao(preferido), timeout=LER_TIMEOUT_S))
     except ImportError:
         return None
     except Exception as erro:          # um player estranho não derruba a ilha
@@ -285,9 +286,6 @@ class LeitorMidia(QThread):
     def run(self):
         dados = ler_midia(self.preferido)
         if dados:
-            if dados.get("app") == "Spotify":
-                from .spotify_letras import ler_letras_spotify
-                dados.update(ler_letras_spotify())
             from .volume_midia import ler_volume
             dados["volume"] = ler_volume(dados.get("app"))
         self.lido.emit(dados)

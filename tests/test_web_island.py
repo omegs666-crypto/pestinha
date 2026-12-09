@@ -543,8 +543,9 @@ def test_midia_so_avisa_a_pagina_quando_a_musica_muda(tmp_path):
     faixa = {"titulo": "Faixa", "artista": "A", "album": "", "tocando": True, "app": "Spotify.exe", "capa": ""}
     ponte._midia_lida(faixa)
     ponte._midia_lida(dict(faixa))      # mesma faixa: a página não recebe nada novo
-    ponte._midia_lida(None)             # sem sessão: a página esconde o cartão
-    ponte._midia_lida(None)
+    ponte._midia_lida(None)             # uma falha transitória preserva o último dado bom
+    assert len(recebidos) == 1
+    ponte._midia_lida(None)             # duas falhas seguidas limpam a sessão
     assert len(recebidos) == 2
     assert json.loads(recebidos[0])["titulo"] == "Faixa" and recebidos[1] == ""
     ponte.shutdown()
@@ -621,7 +622,7 @@ def test_faixa_aparece_no_balao_da_ilha_e_volta_apos_os_comentarios():
     assert "texto: [titulo, artista].filter(Boolean).join(' · ').slice(0, 150)" in js
     assert "m.letras[m.letra_atual]" in js and "balao-letra" in html
     assert "nucleo.classList.toggle('midia-ativa'" in js
-    assert ".nucleo.midia-ativa #mascote" in css and "#jorge-slot-ilha" in css
+    assert ".barra #mascote" in css and ".barra #jorge-slot-ilha" in css
     assert "balao-vibra" in html and "barra.style.setProperty('--nivel'" in js
     assert ".balao.midia .origem" in css
 
@@ -642,6 +643,24 @@ def test_midia_tocando_ativa_loopback_somente_para_animacao(tmp_path, monkeypatc
     ponte._niveis_captura({"rms": 0.2})
     assert len(niveis) == 1
     assert sincronizacoes == [True, True]
+    ponte.shutdown()
+
+
+def test_letras_atrasadas_de_outra_faixa_sao_descartadas(tmp_path):
+    _qt()
+    ponte = Ponte(FakeApp(tmp_path))
+    atual = "Spotify|Faixa nova|Artista"
+    ponte._midia_identidade = atual
+    ponte._letras_spotify_resultados.put(("Spotify|Faixa antiga|Artista", {
+        "letras": ["letra antiga"], "letra_atual": 0, "letras_estado": "disponiveis",
+    }))
+    ponte._coletar_letras_spotify()
+    assert ponte._letras_spotify_cache is None
+    ponte._letras_spotify_resultados.put((atual, {
+        "letras": ["letra nova"], "letra_atual": 0, "letras_estado": "disponiveis",
+    }))
+    ponte._coletar_letras_spotify()
+    assert ponte._letras_spotify_cache["letras"] == ["letra nova"]
     ponte.shutdown()
 
 

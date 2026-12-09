@@ -7,7 +7,9 @@ Chamadas de rede (Ollama) e áudio rodam em workers; a ponte só troca sinais le
 
 import json
 import math
+from queue import Empty, SimpleQueue
 import re
+import threading
 import time
 from pathlib import Path
 
@@ -148,6 +150,12 @@ class Ponte(QObject):
         self._leitor_midia.lido.connect(self._midia_lida)
         self._midia_ultima = ""
         self._midia_app_preferido = None
+        self._midia_identidade = ""
+        self._midia_falhas_leitura = 0
+        self._letras_spotify_cache = None
+        self._letras_spotify_resultados = SimpleQueue()
+        self._leitor_letras_spotify = None
+        self._letras_spotify_proxima = 0.0
         self._buscadores_midia = []
         self._comandos_midia = []
         self._ajustadores_volume = []
@@ -538,10 +546,74 @@ class Ponte(QObject):
             self._leitor_midia.preferido = self._midia_app_preferido
             self._leitor_midia.start()
 
+    def _iniciar_leitura_letras_spotify(self, identidade):
+        agora = time.monotonic()
+        if agora < self._letras_spotify_proxima:
+            return
+        if self._leitor_letras_spotify is not None and self._leitor_letras_spotify.is_alive():
+            return
+        self._letras_spotify_proxima = agora + 5.0
+        self._leitor_letras_spotify = threading.Thread(
+            target=self._ler_letras_spotify, args=(identidade,), daemon=True, name="spotify-lyrics")
+        self._leitor_letras_spotify.start()
+
+    def _ler_letras_spotify(self, identidade):
+        comtypes_mod = None
+        try:
+            import comtypes
+            comtypes.CoInitialize()
+            comtypes_mod = comtypes
+            from ..sense.spotify_letras import ler_letras_spotify
+            resultado = ler_letras_spotify()
+        except Exception as erro:
+            log_module.log(f"[midia] leitura de letras Spotify indisponível: {type(erro).__name__}")
+            resultado = {"letras": [], "letra_atual": -1, "letras_estado": "indisponivel"}
+        finally:
+            if comtypes_mod is not None:
+                try:
+                    comtypes_mod.CoUninitialize()
+                except Exception:
+                    pass
+        self._letras_spotify_resultados.put((identidade, resultado))
+
+    def _coletar_letras_spotify(self):
+        while True:
+            try:
+                identidade, resultado = self._letras_spotify_resultados.get_nowait()
+            except Empty:
+                return
+            if identidade == self._midia_identidade:
+                self._letras_spotify_cache = resultado
+
     def _midia_lida(self, dados):
-        self._midia_visualizando = bool(dados and dados.get("tocando"))
-        self._sincronizar_captura()
-        texto = json.dumps(dados, ensure_ascii=False) if dados else ""
+        if not dados:
+            self._midia_falhas_leitura += 1
+            if self._midia_falhas_leitura < 2:
+                return
+            self._midia_identidade = ""
+            self._letras_spotify_cache = None
+            self._midia_visualizando = False
+            self._sincronizar_captura()
+            texto = ""
+        else:
+            self._midia_falhas_leitura = 0
+            identidade = "|".join(str(dados.get(chave) or "") for chave in ("app", "titulo", "artista"))
+            if identidade != self._midia_identidade:
+                self._midia_identidade = identidade
+                self._letras_spotify_cache = None
+                self._letras_spotify_proxima = time.monotonic() + 1.0
+            self._coletar_letras_spotify()
+            if dados.get("app") == "Spotify":
+                if self._letras_spotify_cache is not None:
+                    dados.update(self._letras_spotify_cache)
+                else:
+                    dados.update({"letras": [], "letra_atual": -1, "letras_estado": "aguardando"})
+                self._iniciar_leitura_letras_spotify(identidade)
+            else:
+                self._letras_spotify_cache = None
+            self._midia_visualizando = bool(dados.get("tocando"))
+            self._sincronizar_captura()
+            texto = json.dumps(dados, ensure_ascii=False)
         if texto != self._midia_ultima:
             self._midia_ultima = texto
             self.midia.emit(texto)

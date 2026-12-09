@@ -93,6 +93,34 @@ def test_sem_pywinrt_a_leitura_devolve_none(monkeypatch):
     assert midia_sessao.ler_midia() is None
 
 
+def test_timeout_winrt_nao_prende_o_proximo_poll(monkeypatch):
+    import asyncio
+
+    async def lenta(_preferido=None):
+        await asyncio.sleep(.05)
+        return {"titulo": "atrasada"}
+
+    monkeypatch.setattr(midia_sessao, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(midia_sessao, "LER_TIMEOUT_S", .005)
+    monkeypatch.setattr(midia_sessao, "_ler_sessao", lenta)
+    assert midia_sessao.ler_midia() is None
+
+
+def test_leitor_de_midia_nao_roda_uia_das_letras_sincrono(monkeypatch):
+    from pestinha.sense import volume_midia
+
+    monkeypatch.setattr(midia_sessao, "ler_midia", lambda _preferido=None: {
+        "app": "Spotify", "titulo": "Faixa", "artista": "Artista",
+    })
+    monkeypatch.setattr(volume_midia, "ler_volume", lambda _app: 0.5)
+    leitor = midia_sessao.LeitorMidia()
+    recebidos = []
+    leitor.lido.connect(recebidos.append)
+    leitor.run()
+    assert recebidos[0]["volume"] == 0.5
+    assert "letras" not in recebidos[0]
+
+
 def test_erro_inesperado_do_player_nao_derruba_a_ilha(monkeypatch):
     async def erro(_preferido=None):
         raise RuntimeError("sessão estranha")

@@ -840,7 +840,10 @@
     const spotify = !!m && /spotify/i.test(String(m.app || ''));
     let letra = m && Array.isArray(m.letras) && Number.isInteger(m.letra_atual)
       ? String(m.letras[m.letra_atual] || '') : '';
-    if (spotify && !letra) letra = m.letras_estado === 'disponiveis' ? 'Aguardando a próxima linha…' : 'Letras indisponíveis';
+    if (spotify && !letra) {
+      letra = m.letras_estado === 'aguardando' ? 'Lendo letras…'
+        : m.letras_estado === 'disponiveis' ? 'Aguardando a próxima linha…' : 'Letras indisponíveis';
+    }
     musicaNoBalao = titulo ? {
       origem: spotify ? 'SPOTIFY' : 'MÍDIA',
       texto: [titulo, artista].filter(Boolean).join(' · ').slice(0, 150),
@@ -2399,7 +2402,8 @@
     }
     const ativa = Number.isInteger(m.letra_atual) ? m.letra_atual : -1;
     $('#midia-letra-atual').textContent = linhas.length
-      ? (linhas[ativa] || 'Letras disponíveis') : 'Letras indisponíveis no Spotify';
+      ? (linhas[ativa] || 'Letras disponíveis')
+      : m.letras_estado === 'aguardando' ? 'Lendo letras do Spotify…' : 'Letras indisponíveis no Spotify';
     $('#midia-letra-abrir').hidden = !linhas.length;
     const identidade = `${m.titulo}|${m.artista}|${linhas.length}`;
     if (identidade === letraIdentidade) {
