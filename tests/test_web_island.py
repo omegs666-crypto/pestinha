@@ -746,12 +746,12 @@ def test_mascote_compacto_tem_margem_para_maos_sem_sair_da_capsula(tmp_path):
     dimensoes = json.loads(_js(ilha, codigo))
     assert dimensoes == {"buffer": dimensoes["esperado"], "esperado": dimensoes["esperado"],
                          "altura": "34px", "mascoteDentro": True, "capsulaDentro": True,
-                         "regiao": {"x": 380, "y": 6, "w": 280, "h": 40}}
+                         "regiao": {"x": 388, "y": 6, "w": 264, "h": 40}}
     from PySide6.QtCore import QRect
     espera_regiao = QEventLoop()
     QTimer.singleShot(100, espera_regiao.quit)
     espera_regiao.exec()
-    assert ilha._regiao.contains(QRect(380, 6, 280, 40))
+    assert ilha._regiao.contains(QRect(388, 6, 264, 40))
     ilha.shutdown()
     ilha.close()
 

@@ -19,8 +19,8 @@
   const nucleo = $('#nucleo');
 
   const TAM = {
-    compacta: { w: 280, h: 40, r: 20 },      // fechada: a mesma mini-faixa do rodapé, em cima ou solta
-    rodape: { w: 280, h: 40, r: 20 },        // modo escondido: mini-faixa no rodapé (como o Coucou)
+    compacta: { w: 264, h: 40, r: 20 },      // fechada: a mesma mini-faixa do rodapé, em cima ou solta
+    rodape: { w: 264, h: 40, r: 20 },        // modo escondido: mini-faixa no rodapé (como o Coucou)
     home: { w: 1000, h: 480, r: 30 },
     grande: { w: 1000, h: 594, r: 30 },
   };

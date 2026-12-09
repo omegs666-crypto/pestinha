@@ -2,6 +2,7 @@
 
 ## Em desenvolvimento — 2026-12-04
 
+- Cápsula compacta estreitada para 264 px e mantida centralizada: aumenta a margem visível de cada lado em 8 px para a ponta esquerda não parecer cortada em capturas estreitas.
 - Mascote compacto: canvas ampliado verticalmente e CSS ajustado para dar margem às mãos e braços, evitando o corte na faixa da ilha.
 - Corrigido o arraste contínuo da ilha: desgrudar do rodapé preserva a posição visível mesmo se a região nova chegar primeiro, e o ponteiro permanece capturado enquanto a janela acompanha o cursor.
 - Cápsula arredondada e recuada 6 px quando encostada; faixa reduzida de 18 px para 2 px de folga clicável, com ícones ampliados e altura de 40 px.
