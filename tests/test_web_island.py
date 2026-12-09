@@ -17,8 +17,9 @@ from pestinha.automacao.apps import Apps  # noqa: E402
 from pestinha.automacao.catalogo import criar_automacao  # noqa: E402
 from pestinha.grafos.persona import criar_persona  # noqa: E402
 from pestinha.sense import falar as falar_mod  # noqa: E402
-from pestinha.sense.audio import BANDAS, TAXA, analisar  # noqa: E402
+from pestinha.sense.audio import BANDAS, TAXA, analisar, reduzir_48k_para_16k  # noqa: E402
 from pestinha.ui import web_island  # noqa: E402
+from pestinha.ui import web_bridge as web_bridge_mod  # noqa: E402
 from pestinha.ui.web_bridge import Ponte  # noqa: E402
 
 WEB_DIR = ROOT / "pestinha" / "ui" / "web"
@@ -538,6 +539,10 @@ def test_aparencia_da_ilha_grava_o_valor_pedido(tmp_path):
     assert app.perms["ilha_relogio"] is True
     ponte.acao("ilha_mascote", False)
     assert app.perms["ilha_mascote"] is False and ponte.snapshot()["ilha_mascote"] is False
+    ponte.acao("ilha_legendas", True)
+    assert app.perms["ilha_legendas"] is True and ponte.snapshot()["ilha_legendas"] is True
+    ponte.acao("ilha_legendas", False)
+    assert ponte.snapshot()["ilha_legendas"] is False
     ponte.shutdown()
 
 
@@ -546,8 +551,46 @@ def test_aparencia_da_ilha_esta_nas_configuracoes():
     from pestinha import config
     chaves = {"ilha_mascote", "ilha_relogio", "ilha_midia"}
     assert all(config.DEFAULT_PERMISSIONS[c] is True for c in chaves)
+    assert config.DEFAULT_PERMISSIONS["ilha_legendas"] is False
     listados = {chave for _, itens in config.PERMISSION_GROUPS for chave, *_ in itens}
-    assert chaves <= listados
+    assert chaves | {"ilha_legendas"} <= listados
+
+
+def test_loopback_reduz_audio_para_taxa_do_reconhecedor():
+    bloco = np.arange(6, dtype=np.float32)
+    assert np.allclose(reduzir_48k_para_16k(bloco), [1, 4])
+    assert reduzir_48k_para_16k(np.array([1, 2], dtype=np.float32)).size == 0
+
+
+def test_legendas_locais_respeitam_configuracao_midia_e_modelo(tmp_path, monkeypatch):
+    _qt()
+    app = FakeApp(tmp_path)
+    ponte = Ponte(app)
+    sincronizacoes = []
+    monkeypatch.setattr(ponte, "_sincronizar_captura", lambda: sincronizacoes.append(True))
+    monkeypatch.setattr(web_bridge_mod.ouvir_mod, "pronto", lambda: False)
+
+    ponte._atualizar_legendas()
+    assert ponte._legenda_estado == "desligada"
+    app.perms["ilha_legendas"] = True
+    ponte._atualizar_legendas()
+    assert ponte._legenda_estado == "aguardando"
+    ponte._midia_tocando = True
+    ponte._atualizar_legendas()
+    assert ponte._legenda_estado == "modelo_ausente"
+    assert not ponte._legendas_capturando
+    assert len(sincronizacoes) == 3
+    ponte.shutdown()
+
+
+def test_cartao_midia_tem_legendas_opcionais_e_fundo_por_capa():
+    html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    css = (WEB_DIR / "ilha.css").read_text(encoding="utf-8")
+    js = (WEB_DIR / "ilha.js").read_text(encoding="utf-8")
+    assert 'data-acao="ilha_legendas"' in html
+    assert 'id="midia-legendas"' in html and 'id="midia-legenda-texto"' in html
+    assert "--midia-cor-a" in css and "--midia-cor-b" in css
+    assert "getImageData" in js and "aplicarPaletaCapa" in js
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")

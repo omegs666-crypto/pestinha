@@ -929,7 +929,8 @@
     const marcado = { pausa: !!estado.pausado, voz: !!estado.voz, travessuras: !!estado.travessuras,
       avion: !!estado.offline, narrador: narradorLigado, solo: !!estado.solo,
       ilha_mascote: estado.ilha_mascote !== false, ilha_relogio: estado.ilha_relogio !== false,
-      ilha_midia: estado.ilha_midia !== false, ilha_ocultar_sozinha: estado.ilha_ocultar_sozinha !== false,
+      ilha_midia: estado.ilha_midia !== false, ilha_legendas: !!estado.ilha_legendas,
+      ilha_ocultar_sozinha: estado.ilha_ocultar_sozinha !== false,
       mente: !!estado.mente_llm, arquivos: estado.ia_arquivos !== false };
     jorgito.visivel(!!estado.mente);
     jorgeIlha.visivel(!!estado.mente);
@@ -2265,6 +2266,9 @@
       ponte.emocao.connect(a => mascote.definirEmocao(a));   // emoção instantânea, sem o atraso do snapshot
       ponte.solo_livre.connect(v => mascote.definirFora(estado.solo && v));  // saiu/voltou na hora
       ponte.midia.connect(aoMidia);
+      ponte.legenda_texto.connect(texto => { $('#midia-legenda-texto').textContent = texto; });
+      ponte.legenda_estado.connect(aoEstadoLegenda);
+      ponte.obter_estado_legenda(aoEstadoLegenda);
       ponte.voz_download.connect(p => { $('#voz-progresso').textContent = p + '%'; });
       ponte.obter_estado(s => aplicarEstado(JSON.parse(s)));
       ponte.mente_dados(s => jorgito.configurar(JSON.parse(s)));
@@ -2277,8 +2281,46 @@
   /* ======================= música do Windows (cartão do trilho) ======================= */
   // o cartão só aparece com uma sessão de mídia ativa; os botões mandam teclas de mídia pela ponte
   let midiaAtual = null;
+  function aoEstadoLegenda(status) {
+    const textos = {
+      desligada: 'Desativadas',
+      aguardando: 'Aguardando reprodução',
+      modelo_ausente: 'Baixe o Parakeet local para transcrever.',
+      ativa: 'Transcrição local · pode errar em músicas',
+      erro: 'Captura do áudio indisponível',
+    };
+    $('#midia-legenda-estado').textContent = textos[status] || 'Legendas locais';
+    $('#midia-legenda-baixar').hidden = status !== 'modelo_ausente';
+  }
+  function aplicarPaletaCapa(capa) {
+    const cartao = $('#midia'), canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 12;
+    try {
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(capa, 0, 0, 12, 12);
+      const dados = ctx.getImageData(0, 0, 12, 12).data, amostras = [];
+      for (let i = 0; i < dados.length; i += 4) {
+        const r = dados[i], g = dados[i + 1], b = dados[i + 2];
+        const brilho = (r + g + b) / 3, saturacao = Math.max(r, g, b) - Math.min(r, g, b);
+        if (dados[i + 3] > 80 && brilho > 24 && brilho < 232) amostras.push({ r, g, b, peso: saturacao + 8 });
+      }
+      if (!amostras.length) return;
+      amostras.sort((a, b) => b.peso - a.peso);
+      const principal = amostras[0], secundarias = amostras.slice(1, 18);
+      const media = campo => Math.round(secundarias.reduce((s, c) => s + c[campo], 0) / Math.max(1, secundarias.length));
+      cartao.style.setProperty('--midia-cor-a', `rgba(${principal.r}, ${principal.g}, ${principal.b}, .27)`);
+      cartao.style.setProperty('--midia-cor-b', `rgba(${media('r')}, ${media('g')}, ${media('b')}, .16)`);
+    } catch (_) {
+      cartao.style.removeProperty('--midia-cor-a');
+      cartao.style.removeProperty('--midia-cor-b');
+    }
+  }
   function aoMidia(texto) {
+    const anterior = midiaAtual;
     midiaAtual = texto ? JSON.parse(texto) : null;
+    if (!anterior || !midiaAtual || anterior.titulo !== midiaAtual.titulo || anterior.artista !== midiaAtual.artista) {
+      $('#midia-legenda-texto').textContent = 'Aguardando fala...';
+    }
     pintarMidia();
   }
   function pintarMidia() {
@@ -2287,18 +2329,30 @@
     const visivel = !!m && estado.ilha_midia !== false;
     cartao.hidden = !visivel;
     $('#trilho').classList.toggle('tem-midia', visivel);
-    if (!m) return;
+    $('#midia-legendas').hidden = !visivel || estado.ilha_legendas !== true;
+    if (!m) {
+      cartao.style.removeProperty('--midia-cor-a');
+      cartao.style.removeProperty('--midia-cor-b');
+      return;
+    }
     $('#midia-titulo').textContent = m.titulo || 'Sem título';
     $('#midia-artista').textContent = m.artista || m.album || '';
     $('#midia-app').textContent = m.app || 'Música';
     const capa = $('#midia-capa');
     capa.hidden = !m.capa;
-    if (m.capa && capa.getAttribute('src') !== m.capa) capa.src = m.capa;
+    if (m.capa && capa.getAttribute('src') !== m.capa) {
+      capa.onload = () => aplicarPaletaCapa(capa);
+      capa.src = m.capa;
+    } else if (!m.capa) {
+      cartao.style.removeProperty('--midia-cor-a');
+      cartao.style.removeProperty('--midia-cor-b');
+    }
     $('#midia-play').classList.toggle('tocando', !!m.tocando);
   }
   $('#midia').querySelectorAll('[data-midia]').forEach(botao => botao.addEventListener('click', () => {
     if (ponte) ponte.midia_comando(botao.dataset.midia);
   }));
+  $('#midia-legenda-baixar').addEventListener('click', () => { if (ponte) ponte.baixar_modelo_voz(); });
 
   mostrarFluxo('persona');
   window.nucleoDebug = { abrir, mostrarVista, falar, niveis: aoReceberNiveis, audio: aoEstadoAudio, modelos: aoModelos, agendar: agendarRecolher, controles: atualizarControles, marcar: () => $("#estudio").dispatchEvent(new MouseEvent("click")), cerebro, jorgeIlha };   // testes e capturas

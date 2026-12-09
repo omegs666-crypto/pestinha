@@ -25,6 +25,7 @@ from ..sense import falar as falar_mod
 from ..sense import ouvir as ouvir_mod
 from ..sense.envelope import envelope_wav
 from ..sense.audio import CapturaLoopback
+from ..sense.legendas import TranscritorLocal
 from ..sense.midia_sessao import MIDIA_MS, LeitorMidia
 
 PERSISTIVEIS = {"layout", "voz"}
@@ -35,7 +36,7 @@ INSIGHT_MS = 120_000          # o Ollama comenta as métricas a cada 2 min com a
 FALA_IA_MS = 75_000           # verifica se vale pedir uma fala do pet ao Ollama
 INTERVALO_FALA_IA_S = 240.0   # no mínimo 4 min entre falas de IA do pet
 PAINEIS = {"neural", "greve"}
-APARENCIA_ILHA = {"ilha_mascote", "ilha_relogio", "ilha_midia", "ilha_ocultar_sozinha"}   # interruptores (valor = novo estado)
+APARENCIA_ILHA = {"ilha_mascote", "ilha_relogio", "ilha_midia", "ilha_legendas", "ilha_ocultar_sozinha"}
 LIMITE_REGIAO = 4_000
 
 
@@ -79,6 +80,8 @@ class Ponte(QObject):
     emocao = Signal(str)            # a emoção mudou AGORA (o snapshot de 500 ms chegaria atrasado)
     solo_livre = Signal(bool)       # modo um-persona-só: True = ele saiu da ilha (o mascote some)
     midia = Signal(str)             # música do Windows (JSON), ou "" quando não há sessão de mídia
+    legenda_texto = Signal(str)
+    legenda_estado = Signal(str)
     ocultar = Signal()              # "limpar tela": a ilha vira a faixa do rodapé (a janela decide)
 
     def __init__(self, app, parent=None):
@@ -90,6 +93,13 @@ class Ponte(QObject):
         self._ollama = OllamaLocal(self)
         self._voz = ChatVoice(self)
         self._captura = None
+        self._audio_monitorando = False
+        self._captura_conectada = False
+        self._midia_tocando = False
+        self._transcritor_legendas = None
+        self._legendas_capturando = False
+        self._legenda_estado = "desligada"
+        self._fechando = False
         self._timer = QTimer(self)
         self._timer.setInterval(ESTADO_MS)
         self._timer.timeout.connect(self._emitir_estado)
@@ -161,8 +171,15 @@ class Ponte(QObject):
 
     def shutdown(self):
         """Encerra workers de rede, voz e áudio ao fechar a ilha."""
+        self._fechando = True
         self.parar()
         self._leitor_midia.wait(3000)
+        if self._transcritor_legendas is not None:
+            self._transcritor_legendas.ativar(False)
+            self._transcritor_legendas.requestInterruption()
+            self._transcritor_legendas.wait(10000)
+            self._transcritor_legendas = None
+        self._legendas_capturando = False
         self.audio(False)
         self._ollama.shutdown()
         self._ollama_narrador.shutdown()
@@ -514,10 +531,94 @@ class Ponte(QObject):
             self._leitor_midia.start()
 
     def _midia_lida(self, dados):
+        self._midia_tocando = bool(dados and dados.get("tocando"))
+        self._atualizar_legendas()
         texto = json.dumps(dados, ensure_ascii=False) if dados else ""
         if texto != self._midia_ultima:
             self._midia_ultima = texto
             self.midia.emit(texto)
+
+    def _definir_estado_legenda(self, estado):
+        if estado != self._legenda_estado:
+            self._legenda_estado = estado
+            self.legenda_estado.emit(estado)
+
+    @Slot(result=str)
+    def obter_estado_legenda(self):
+        return self._legenda_estado
+
+    def _atualizar_legendas(self):
+        ligada = bool(self.app.perms.get("ilha_legendas", False)) and not self._fechando
+        self._legendas_capturando = False
+        if not ligada:
+            if self._transcritor_legendas is not None:
+                self._transcritor_legendas.ativar(False)
+            self._definir_estado_legenda("desligada")
+        elif not self._midia_tocando:
+            if self._transcritor_legendas is not None:
+                self._transcritor_legendas.ativar(False)
+            self._definir_estado_legenda("aguardando")
+        elif not ouvir_mod.pronto():
+            if self._transcritor_legendas is not None:
+                self._transcritor_legendas.ativar(False)
+            self._definir_estado_legenda("modelo_ausente")
+        else:
+            if self._transcritor_legendas is None or not self._transcritor_legendas.isRunning():
+                self._transcritor_legendas = TranscritorLocal(self)
+                self._transcritor_legendas.texto.connect(self.legenda_texto)
+                self._transcritor_legendas.erro.connect(
+                    lambda _erro: self._definir_estado_legenda("erro"))
+                self._transcritor_legendas.start()
+            self._transcritor_legendas.ativar(True)
+            self._legendas_capturando = True
+            self._definir_estado_legenda("ativa")
+        self._sincronizar_captura()
+
+    def _receber_bloco_legenda(self, bloco):
+        if self._transcritor_legendas is not None and self._legendas_capturando:
+            self._transcritor_legendas.receber(bloco)
+
+    def _captura_conectada_slot(self):
+        self._captura_conectada = True
+        if self._audio_monitorando:
+            self.audio_estado.emit("ativo")
+        if self._legendas_capturando:
+            self._definir_estado_legenda("ativa")
+
+    def _captura_erro(self, erro):
+        if self._audio_monitorando:
+            self.audio_estado.emit(erro)
+        if self._legendas_capturando:
+            self._definir_estado_legenda("erro")
+
+    def _niveis_captura(self, dados):
+        if self._audio_monitorando:
+            self.niveis.emit(json.dumps(dados))
+
+    def _sincronizar_captura(self):
+        precisa = self._audio_monitorando or self._legendas_capturando
+        if precisa and self._captura is None:
+            self._captura = CapturaLoopback(self)
+            self._captura.monitorar = self._audio_monitorando
+            self._captura.transcrever = self._legendas_capturando
+            self._captura.niveis.connect(self._niveis_captura)
+            self._captura.bloco_audio.connect(self._receber_bloco_legenda)
+            self._captura.conectado.connect(self._captura_conectada_slot)
+            self._captura.erro.connect(self._captura_erro)
+            self._captura.finished.connect(lambda: self.audio_estado.emit("parado")
+                                           if self._audio_monitorando else None)
+            self._captura_conectada = False
+            self._captura.start()
+            if self._audio_monitorando:
+                self.audio_estado.emit("conectando")
+        elif self._captura is not None:
+            self._captura.monitorar = self._audio_monitorando
+            self._captura.transcrever = self._legendas_capturando
+            if not precisa:
+                captura, self._captura = self._captura, None
+                captura.requestInterruption()
+                captura.wait()
+                self._captura_conectada = False
 
     @Slot(str)
     def midia_comando(self, comando):
@@ -553,6 +654,7 @@ class Ponte(QObject):
             "ilha_mascote": bool(self.app.perms.get("ilha_mascote", True)),
             "ilha_relogio": bool(self.app.perms.get("ilha_relogio", True)),
             "ilha_midia": bool(self.app.perms.get("ilha_midia", True)),
+            "ilha_legendas": bool(self.app.perms.get("ilha_legendas", False)),
             "ilha_ocultar_sozinha": bool(self.app.perms.get("ilha_ocultar_sozinha", True)),
             "mente": str((getattr(self.app, "mente", None) or {}).get("nome") or "")[:40]
                      if self.app.perms.get("mente_llm", True) else "",
@@ -605,6 +707,10 @@ class Ponte(QObject):
             self.app.apply_perms({"ilha_solo": not self.app.perms.get("ilha_solo")})
         elif nome in APARENCIA_ILHA:
             self.app.apply_perms({nome: bool(valor)})
+            if nome == "ilha_legendas":
+                if not valor:
+                    self.legenda_texto.emit("")
+                self._atualizar_legendas()
         elif nome == "limpar_tela":
             self.ocultar.emit()
         elif nome == "mente":
@@ -868,24 +974,21 @@ class Ponte(QObject):
             return
         self._baixador = ouvir_mod.Baixador(self)
         self._baixador.progresso.connect(self.voz_download)
-        self._baixador.concluido.connect(lambda: self.voz_modelo.emit("pronto"))
+        self._baixador.concluido.connect(self._modelo_voz_pronto)
         self._baixador.erro.connect(self.voz_modelo)
         self.voz_modelo.emit("baixando")
         self._baixador.start()
 
+    def _modelo_voz_pronto(self):
+        self.voz_modelo.emit("pronto")
+        self._atualizar_legendas()
+
     # ----- áudio do sistema (loopback) -----
     @Slot(bool)
     def audio(self, ligado):
-        if ligado and self._captura is None:
-            self._captura = CapturaLoopback(self)
-            self._captura.niveis.connect(lambda dados: self.niveis.emit(json.dumps(dados)))
-            self._captura.conectado.connect(lambda: self.audio_estado.emit("ativo"))
-            self._captura.erro.connect(self.audio_estado)
-            self._captura.finished.connect(lambda: self.audio_estado.emit("parado"))
-            self._captura.start()
-            self.audio_estado.emit("conectando")
-        elif not ligado and self._captura is not None:
-            captura, self._captura = self._captura, None
-            captura.requestInterruption()
-            captura.wait()
+        self._audio_monitorando = bool(ligado)
+        self._sincronizar_captura()
+        if self._audio_monitorando:
+            self.audio_estado.emit("ativo" if self._captura_conectada else "conectando")
+        else:
             self.audio_estado.emit("parado")

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pestinha · Núcleo</title>
-<link rel="stylesheet" href="ilha.css?v=2026-12-08-focus-card">
+<link rel="stylesheet" href="ilha.css?v=2026-12-08-media-captions">
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 </head>
 <body>
@@ -54,6 +54,14 @@
               <button type="button" data-midia="anterior" aria-label="Faixa anterior"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3v10M13 4v8l-6-4z" fill="currentColor"/></svg></button>
               <button type="button" class="principal" data-midia="tocar_pausar" id="midia-play" aria-label="Tocar ou pausar"><svg class="icone-tocar" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z" fill="currentColor"/></svg><svg class="icone-pausar" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M11 3v10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
               <button type="button" data-midia="proxima" aria-label="Próxima faixa"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12 3v10M3 4v8l6-4z" fill="currentColor"/></svg></button>
+            </div>
+            <div class="midia-legendas" id="midia-legendas" hidden>
+              <div class="midia-legenda-cab">
+                <span>LEGENDA LOCAL</span>
+                <small id="midia-legenda-estado" role="status">Aguardando reprodução</small>
+              </div>
+              <p id="midia-legenda-texto" aria-live="polite">As frases reconhecidas aparecerão aqui.</p>
+              <button type="button" class="pilula" id="midia-legenda-baixar" hidden>Baixar Parakeet</button>
             </div>
           </article>
 
@@ -194,6 +202,7 @@
             <button type="button" class="chave" data-acao="ilha_mascote" aria-pressed="true"><span>Mostrar o rosto do pet</span><i></i></button>
             <button type="button" class="chave" data-acao="ilha_relogio" aria-pressed="true"><span>Mostrar data e hora</span><i></i></button>
             <button type="button" class="chave" data-acao="ilha_midia" aria-pressed="true"><span>Mostrar cartão de música</span><i></i></button>
+            <button type="button" class="chave" data-acao="ilha_legendas" aria-pressed="false"><span>Legendas locais</span><i></i></button>
             <button type="button" class="chave" data-acao="ilha_ocultar_sozinha" aria-pressed="true"><span>Ocultar sozinha após 5 min</span><i></i></button>
             <button type="button" class="pilula" id="limpar-tela">Limpar tela</button>
           </article>
