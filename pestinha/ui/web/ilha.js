@@ -2285,10 +2285,11 @@
   }
 
   /* ======================= música do Windows (cartão do trilho) ======================= */
-  // o cartão só aparece com uma sessão de mídia ativa; os botões mandam teclas de mídia pela ponte
+  // O cartão só aparece com uma sessão de mídia ativa; os botões mandam teclas de mídia pela ponte.
   let midiaAtual = null;
   let midiaAtualizadaEm = 0, arrastandoSeek = false, seekFalhou = false, seekPendente = false;
   let identidadeMidia = '', seekPedidoAtual = '', proximoPedidoSeek = 0;
+  let legendaEstadoAtual = 'desligada';
   function formatarTempoMidia(segundos) {
     const total = Math.max(0, Math.floor(Number(segundos) || 0));
     const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
@@ -2335,15 +2336,23 @@
     else { seekPendente = false; seekFalhou = true; pintarProgressoMidia(); }
   });
   setInterval(pintarProgressoMidia, 200);
-  function aoEstadoLegenda(status) {
-    const textos = {
+  function rotuloEstadoLegenda() {
+    const app = String(midiaAtual && midiaAtual.app || '');
+    if (legendaEstadoAtual === 'ativa' && /spotify/i.test(app)) return 'Parakeet · Spotify (aproximado)';
+    if (legendaEstadoAtual === 'aguardando' && /spotify/i.test(app) && !midiaAtual.tocando) {
+      return 'Spotify pausado · aguardando reprodução';
+    }
+    return ({
       desligada: 'Desativadas',
       aguardando: 'Aguardando reprodução',
       modelo_ausente: 'Baixe o Parakeet local para transcrever.',
       ativa: 'Transcrição local · pode errar em músicas',
       erro: 'Captura do áudio indisponível',
-    };
-    $('#midia-legenda-estado').textContent = textos[status] || 'Legendas locais';
+    })[legendaEstadoAtual] || 'Legendas locais';
+  }
+  function aoEstadoLegenda(status) {
+    legendaEstadoAtual = status;
+    $('#midia-legenda-estado').textContent = rotuloEstadoLegenda();
     $('#midia-legenda-baixar').hidden = status !== 'modelo_ausente';
   }
   function aplicarPaletaCapa(capa) {
@@ -2393,6 +2402,7 @@
     cartao.hidden = !visivel;
     $('#trilho').classList.toggle('tem-midia', visivel);
     $('#midia-legendas').hidden = !visivel || estado.ilha_legendas !== true;
+    $('#midia-legenda-estado').textContent = rotuloEstadoLegenda();
     if (!m) {
       cartao.style.removeProperty('--midia-cor-a');
       cartao.style.removeProperty('--midia-cor-b');

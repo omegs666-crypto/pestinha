@@ -78,6 +78,25 @@ def capa_data_url(capa):
     return f"data:{tipo};base64,{base64.b64encode(dados).decode('ascii')}"
 
 
+def nome_aplicativo(app):
+    """Converte IDs de pacote do Windows em rótulos legíveis para o cartão."""
+    valor = str(app or "").strip()[:80]
+    identificador = valor.casefold()
+    if "spotify" in identificador:
+        return "Spotify"
+    if "chrome" in identificador:
+        return "Google Chrome"
+    if "msedge" in identificador or "microsoft edge" in identificador:
+        return "Microsoft Edge"
+    if "firefox" in identificador:
+        return "Firefox"
+    if "vlc" in identificador:
+        return "VLC"
+    if "groove" in identificador:
+        return "Groove Music"
+    return valor
+
+
 def montar(titulo, artista, album, status, capa, app, timeline=None, seekavel=False):
     """Dados brutos da sessão → o que a ilha mostra. Campos faltando viram texto vazio."""
     posicao, duracao = normalizar_linha_do_tempo(timeline)
@@ -86,7 +105,7 @@ def montar(titulo, artista, album, status, capa, app, timeline=None, seekavel=Fa
         "artista": str(artista or "")[:200],
         "album": str(album or "")[:200],
         "tocando": int(status or 0) == STATUS_TOCANDO,
-        "app": str(app or "")[:80],
+        "app": nome_aplicativo(app),
         "capa": capa_data_url(capa if capa and len(capa) <= LIMITE_CAPA else None),
         "posicao": posicao,
         "duracao": duracao,
@@ -94,12 +113,46 @@ def montar(titulo, artista, album, status, capa, app, timeline=None, seekavel=Fa
     }
 
 
+def _status_sessao(sessao):
+    try:
+        return int(sessao.get_playback_info().playback_status)
+    except Exception:
+        return None
+
+
+def selecionar_sessao(sessoes, atual=None):
+    """Prefere Spotify tocando; senão, sessão atual tocando, outra tocando e Spotify pausado."""
+    lista = list(sessoes or [])
+    if atual is not None and all(sessao is not atual for sessao in lista):
+        lista.append(atual)
+    entradas = [
+        (sessao, _status_sessao(sessao), str(getattr(sessao, "source_app_user_model_id", "") or "").casefold())
+        for sessao in lista
+    ]
+    spotify_tocando = next(
+        (sessao for sessao, status, app in entradas if status == STATUS_TOCANDO and "spotify" in app), None)
+    if spotify_tocando is not None:
+        return spotify_tocando
+    if atual is not None and _status_sessao(atual) == STATUS_TOCANDO:
+        return atual
+    outra_tocando = next((sessao for sessao, status, _app in entradas if status == STATUS_TOCANDO), None)
+    if outra_tocando is not None:
+        return outra_tocando
+    spotify = next((sessao for sessao, _status, app in entradas if "spotify" in app), None)
+    return spotify or atual or (lista[0] if lista else None)
+
+
 async def _ler_sessao():
     from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Gerenciador
     from winrt.windows.storage.streams import Buffer, DataReader, InputStreamOptions
 
     gerenciador = await Gerenciador.request_async()
-    sessao = gerenciador.get_current_session()
+    atual = gerenciador.get_current_session()
+    try:
+        sessoes = gerenciador.get_sessions()
+    except Exception:
+        sessoes = [atual] if atual is not None else []
+    sessao = selecionar_sessao(sessoes, atual)
     if sessao is None:
         return None
     propriedades = await sessao.try_get_media_properties_async()
@@ -140,7 +193,12 @@ async def _buscar_posicao(segundos):
     from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Gerenciador
 
     gerenciador = await Gerenciador.request_async()
-    sessao = gerenciador.get_current_session()
+    atual = gerenciador.get_current_session()
+    try:
+        sessoes = gerenciador.get_sessions()
+    except Exception:
+        sessoes = [atual] if atual is not None else []
+    sessao = selecionar_sessao(sessoes, atual)
     if sessao is None:
         return False
     info = sessao.get_playback_info()
@@ -166,12 +224,63 @@ def buscar_posicao(segundos):
         return False
 
 
+async def _executar_comando_sessao(comando):
+    from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Gerenciador
+
+    gerenciador = await Gerenciador.request_async()
+    atual = gerenciador.get_current_session()
+    try:
+        sessoes = gerenciador.get_sessions()
+    except Exception:
+        sessoes = [atual] if atual is not None else []
+    sessao = selecionar_sessao(sessoes, atual)
+    if sessao is None:
+        return None
+    metodo = {
+        "tocar_pausar": "try_toggle_play_pause_async",
+        "proxima": "try_skip_next_async",
+        "anterior": "try_skip_previous_async",
+    }.get(comando)
+    operacao = getattr(sessao, metodo, None) if metodo else None
+    if operacao is None:
+        return None
+    try:
+        return bool(await operacao())
+    except Exception as erro:
+        log(f"[midia] o player não aceitou {comando}: {erro}")
+        return False
+
+
+def executar_comando_sessao(comando):
+    """Envia transporte diretamente à sessão selecionada; None permite fallback global."""
+    if sys.platform != "win32":
+        return None
+    try:
+        return asyncio.run(_executar_comando_sessao(comando))
+    except Exception as erro:
+        log(f"[midia] não consegui enviar {comando} à sessão: {erro}")
+        return None
+
+
 class LeitorMidia(QThread):
     """Lê a sessão de mídia em segundo plano e avisa com o resultado (dict ou None)."""
     lido = Signal(object)
 
     def run(self):
         self.lido.emit(ler_midia())
+
+
+class ComandoMidia(QThread):
+    """Envia comandos de transporte à sessão selecionada sem bloquear a interface."""
+
+    resultado = Signal(object)
+
+    def __init__(self, comando, parent=None):
+        super().__init__(parent)
+        self.comando = comando
+
+    def run(self):
+        self.resultado.emit(executar_comando_sessao(self.comando))
 
 
 class BuscadorPosicao(QThread):

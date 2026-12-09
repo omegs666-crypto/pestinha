@@ -107,3 +107,7 @@ os arquivos antigos e avisa no ícone da bandeja.
 - Cada permissão pode ser desligada na tela de configurações; desligar uma permissão também recolhe o que
   já estava na tela.
 - O atalho **Ctrl + Alt + Shift + B** desliga tudo na hora, e ele continua desligado até você religar.
+
+## Legendas de mídia
+
+- **Legendas locais** é opcional: captura o áudio de saída do sistema somente com a opção ligada e mídia tocando. Isso permite transcrever Spotify e outros players sem fonte de letras acessível; o Parakeet processa tudo no computador. A captura é da saída geral, então outros sons simultâneos podem entrar; o áudio permanece na memória e pode ser reconhecido incorretamente, especialmente em músicas.

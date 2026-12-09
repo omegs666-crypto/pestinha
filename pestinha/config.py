@@ -119,7 +119,7 @@ PERMISSION_GROUPS = [
         ("ilha_mascote", "Mostrar o rosto do pet na ilha", "Desligado, a barra da ilha fica sem o rostinho dele."),
         ("ilha_relogio", "Mostrar data e hora na ilha", "Desligado, a barra da ilha mostra só o balão e o orbe."),
         ("ilha_midia", "Mostrar o cartão de música", "Desligado, o cartão de música não aparece no trilho da ilha."),
-        ("ilha_legendas", "Legendas locais", "Opcional: transcreve localmente o áudio da sessão de mídia. O áudio fica na memória; música pode sair imprecisa. Requer o modelo Parakeet (~670 MB)."),
+        ("ilha_legendas", "Legendas locais", "Para Spotify e outros players sem letras acessíveis: transcreve o áudio de saída localmente com Parakeet. Só funciona durante reprodução; pode misturar outros sons e errar letras. Requer o modelo (~670 MB)."),
         ("ilha_ocultar_sozinha", "Ocultar a ilha sozinha",
          "Depois de 5 minutos sem usar a ilha, ela vira uma faixa discreta no rodapé da tela. Passar o mouse nela a espia. Desligado, a ilha fica como está."),
     ]),

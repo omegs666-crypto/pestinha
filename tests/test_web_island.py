@@ -501,8 +501,32 @@ def test_midia_comando_so_aceita_teclas_da_lista(tmp_path, monkeypatch):
     """O cartão de música só manda teclas de mídia conhecidas; qualquer outro nome é ignorado."""
     _qt()
     from pestinha.automacao import midia
+
+    class SinalFalso:
+        def connect(self, callback):
+            self.callback = callback
+
+        def emit(self, *args):
+            self.callback(*args)
+
+    class ComandoFalso:
+        def __init__(self, _comando, _parent):
+            self.resultado = SinalFalso()
+            self.finished = SinalFalso()
+
+        def start(self):
+            self.resultado.emit(None)
+            self.finished.emit()
+
+        def isRunning(self):
+            return False
+
+        def wait(self, _timeout):
+            return True
+
     enviados = []
     monkeypatch.setattr(midia, "executar", enviados.append)
+    monkeypatch.setattr(web_bridge_mod, "ComandoMidia", ComandoFalso)
     ponte = Ponte(FakeApp(tmp_path))
     ponte.midia_comando("tocar_pausar")
     ponte.midia_comando("apagar_tudo")
@@ -583,6 +607,31 @@ def test_legendas_locais_respeitam_configuracao_midia_e_modelo(tmp_path, monkeyp
     ponte.shutdown()
 
 
+def test_legendas_spotify_aguardam_play_e_transcrevem_quando_toca(tmp_path, monkeypatch):
+    _qt()
+    from pestinha.sense.midia_sessao import montar
+
+    app = FakeApp(tmp_path)
+    app.perms["ilha_legendas"] = True
+    ponte = Ponte(app)
+    monkeypatch.setattr(ponte, "_sincronizar_captura", lambda: None)
+    monkeypatch.setattr(web_bridge_mod.ouvir_mod, "pronto", lambda: True)
+    midias = []
+    ponte.midia.connect(midias.append)
+
+    pausada = montar("Faixa", "Artista", "", 5, None, "SpotifyAB.SpotifyMusic_pkg!Spotify")
+    ponte._midia_lida(pausada)
+    assert ponte._legenda_estado == "aguardando"
+    assert not ponte._legendas_capturando
+
+    tocando = montar("Faixa", "Artista", "", 4, None, "SpotifyAB.SpotifyMusic_pkg!Spotify")
+    ponte._midia_lida(tocando)
+    assert ponte._legenda_estado == "ativa"
+    assert ponte._legendas_capturando
+    assert json.loads(midias[-1])["app"] == "Spotify"
+    ponte.shutdown()
+
+
 def test_cartao_midia_tem_legendas_opcionais_e_fundo_por_capa():
     html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     css = (WEB_DIR / "ilha.css").read_text(encoding="utf-8")
@@ -595,6 +644,8 @@ def test_cartao_midia_tem_legendas_opcionais_e_fundo_por_capa():
     assert "midia_seek_resultado" in js and "pintarProgressoMidia" in js
     assert ".midia-progresso { margin-top: auto" in css
     assert "width: 16px; height: 16px" in css and "font-size: 12px" in css
+    assert "Parakeet · Spotify (aproximado)" in js
+    assert "Spotify pausado · aguardando reprodução" in js
 
 
 def test_linha_do_tempo_midia_formata_progresso_e_clampa_busca():

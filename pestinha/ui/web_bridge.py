@@ -27,7 +27,7 @@ from ..sense import ouvir as ouvir_mod
 from ..sense.envelope import envelope_wav
 from ..sense.audio import CapturaLoopback
 from ..sense.legendas import TranscritorLocal
-from ..sense.midia_sessao import BuscadorPosicao, MIDIA_MS, LeitorMidia
+from ..sense.midia_sessao import BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
 
 PERSISTIVEIS = {"layout", "voz"}
 LIMITE_PERSISTENCIA = 200_000
@@ -153,6 +153,7 @@ class Ponte(QObject):
         self._leitor_midia.lido.connect(self._midia_lida)
         self._midia_ultima = ""
         self._buscadores_midia = []
+        self._comandos_midia = []
         self._timer_midia = QTimer(self)
         self._timer_midia.setInterval(MIDIA_MS)
         self._timer_midia.timeout.connect(self._pedir_midia)
@@ -181,6 +182,10 @@ class Ponte(QObject):
             if buscador.isRunning():
                 buscador.wait(3000)
         self._buscadores_midia.clear()
+        for comando in self._comandos_midia:
+            if comando.isRunning():
+                comando.wait(3000)
+        self._comandos_midia.clear()
         if self._transcritor_legendas is not None:
             self._transcritor_legendas.ativar(False)
             self._transcritor_legendas.requestInterruption()
@@ -629,9 +634,22 @@ class Ponte(QObject):
 
     @Slot(str)
     def midia_comando(self, comando):
-        """Tocar/pausar, faixa anterior ou próxima, volume e mudo, pelas teclas de mídia. Nomes fora da lista são ignorados."""
-        if comando in midia.TECLAS:
+        """Envia transporte à sessão escolhida; mantém teclas globais para volume/fallback."""
+        if comando not in midia.TECLAS:
+            return
+        if comando not in {"tocar_pausar", "proxima", "anterior"}:
             midia.executar(comando)
+            return
+        worker = ComandoMidia(comando, self)
+        self._comandos_midia.append(worker)
+        worker.resultado.connect(
+            lambda aceito, acao=comando: midia.executar(acao) if aceito is None else None)
+        worker.finished.connect(lambda worker=worker: self._remover_comando_midia(worker))
+        worker.start()
+
+    def _remover_comando_midia(self, worker):
+        if worker in self._comandos_midia:
+            self._comandos_midia.remove(worker)
 
     @Slot(float, str)
     def midia_buscar(self, segundos, pedido):
