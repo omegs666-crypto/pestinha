@@ -2,7 +2,7 @@
 
 ## Em desenvolvimento — 2026-12-04
 
-- Arraste horizontal: largura da faixa restaurada para 280 px; a janela mantém 8 px de margem de segurança nas bordas laterais para a cápsula não ser recortada ao mover.
+- Desgrude da ilha: removido o overshoot de escala (máximo 1.0), que ultrapassava a máscara nativa e cortava a ponta durante o primeiro movimento; largura de 280 px preservada.
 - Cápsula compacta estreitada para 264 px e mantida centralizada: aumenta a margem visível de cada lado em 8 px para a ponta esquerda não parecer cortada em capturas estreitas.
 - Mascote compacto: canvas ampliado verticalmente e CSS ajustado para dar margem às mãos e braços, evitando o corte na faixa da ilha.
 - Corrigido o arraste contínuo da ilha: desgrudar do rodapé preserva a posição visível mesmo se a região nova chegar primeiro, e o ponteiro permanece capturado enquanto a janela acompanha o cursor.

@@ -38,8 +38,8 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .nucleo.livre { top: 6px; }
 /* rodapé: ancorada na base da janela — o "modo escondido" do Coucou */
 .nucleo.rodape { top: auto; bottom: 6px; }
-.nucleo.soltando { animation: soltar .45s cubic-bezier(.2, .9, .2, 1.3); }
-@keyframes soltar { 0% { scale: .94; } 60% { scale: 1.03; } 100% { scale: 1; } }
+.nucleo.soltando { animation: soltar .45s ease-out; }
+@keyframes soltar { 0% { scale: .94; } 60%, 100% { scale: 1; } }
 /* borda de luz: gradiente cônico fixo que respira, recortado para só o contorno aparecer.
    O giro saía caro: gradiente rotacionando SOB mask-composite força re-rasterização por
    frame (no QWebEngine translúcido do Windows, era o "painel piscando"). Opacity é
