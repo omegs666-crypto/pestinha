@@ -131,6 +131,10 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .c-som { width: 380px; padding: 0; background: #0a0b12; }
 .c-foco { width: 190px; }
 .inicio-grid .c-foco { grid-area: foco; width: auto; min-width: 0; min-height: 0; }
+.c-foco .rodape { gap: 6px; }
+.c-foco .rodape .pilula { min-width: 32px; padding: 5px 7px; text-align: center; }
+.c-foco .foco-play { position: static; flex: none; width: 38px; height: 38px; margin-left: auto; }
+.c-foco .foco-play svg { width: 16px; height: 16px; }
 .c-neural { width: 260px; }
 .c-narrador { width: 280px; }
 

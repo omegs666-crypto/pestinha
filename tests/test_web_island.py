@@ -747,11 +747,18 @@ def test_inicio_organiza_modulos_em_grade_e_atalhos_abrem_vistas(tmp_path):
         grid.classList.add('tem-midia');
         const larguraFoco = foco.getBoundingClientRect().width;
         const larguraMidia = media.getBoundingClientRect().width;
+        const rectFoco = foco.getBoundingClientRect();
+        const controlesFoco = ['#foco-menos', '#foco-mais', '#foco-play']
+            .map(id => document.querySelector(id).getBoundingClientRect());
+        const dentroDoFoco = controlesFoco.every(r =>
+            r.left >= rectFoco.left && r.right <= rectFoco.right && r.top >= rectFoco.top && r.bottom <= rectFoco.bottom);
+        const semSobreposicao = controlesFoco.every((a, i) => controlesFoco.slice(i + 1).every(b =>
+            a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
         const atalhos = [...grid.querySelectorAll('.c-atalho[data-vista]')].map(b => b.dataset.vista);
         const rotasValidas = atalhos.every(v => document.querySelector(`section.vista[data-vista="${v}"]`));
         document.querySelector('.c-monitor').click();
         return JSON.stringify({
-            display: getComputedStyle(grid).display,
+            display: getComputedStyle(grid).display, dentroDoFoco, semSobreposicao,
             atalhos, rotasValidas, larguraFoco, larguraMidia, larguraSemMidia,
             monitorAtivo: document.querySelector('section.vista[data-vista="monitor"]').classList.contains('ativa')
         });
@@ -760,6 +767,7 @@ def test_inicio_organiza_modulos_em_grade_e_atalhos_abrem_vistas(tmp_path):
     assert dados["display"] == "grid"
     assert dados["atalhos"] == ["monitor", "som", "fluxos", "cerebro"]
     assert dados["rotasValidas"] and dados["monitorAtivo"]
+    assert dados["dentroDoFoco"] and dados["semSobreposicao"]
     assert dados["larguraMidia"] > dados["larguraFoco"] * 2
     assert dados["larguraSemMidia"] > dados["larguraFoco"] * 2
     ilha.shutdown()
