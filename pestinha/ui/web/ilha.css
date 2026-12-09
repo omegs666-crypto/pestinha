@@ -91,7 +91,24 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .balao-vibra[hidden], .balao-letra[hidden] { display: none; }
 .balao-vibra i { width: 2px; height: 14px; border-radius: 2px; background: linear-gradient(var(--a1), var(--a2));
   transform: scaleY(var(--nivel, .14)); transition: transform 70ms linear; }
-.barra #mascote, .barra #jorge-slot-ilha { display: none; }
+.nucleo.midia-ativa #mascote, .nucleo.midia-ativa #jorge-slot-ilha {
+  animation: personas-pulam-somem .42s cubic-bezier(.2, .8, .2, 1) both;
+  pointer-events: none;
+}
+.nucleo.personas-ocultas #mascote, .nucleo.personas-ocultas #jorge-slot-ilha { display: none; }
+.nucleo.personas-retornando #mascote, .nucleo.personas-retornando #jorge-slot-ilha {
+  animation: personas-voltam .36s cubic-bezier(.2, .8, .2, 1.15) both;
+}
+@keyframes personas-pulam-somem {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  35% { opacity: 1; transform: translateY(-13px) scale(.94); }
+  100% { opacity: 0; transform: translateY(-25px) scale(.78); }
+}
+@keyframes personas-voltam {
+  0% { opacity: 0; transform: translateY(-20px) scale(.82); }
+  70% { opacity: 1; transform: translateY(3px) scale(1.04); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
 .nucleo.midia-ativa .meio { gap: 9px; }
 .nucleo:not(.aberto).midia-ativa .balao { max-width: 640px; }
 

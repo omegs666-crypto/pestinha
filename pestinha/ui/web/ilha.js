@@ -833,6 +833,29 @@
   const filaBalao = [];
   let balaoOcupado = false;
   let musicaNoBalao = null;
+  let temporizadorPersonasIlha = 0;
+
+  function sincronizarPersonasMusica(tocando) {
+    const ativa = !!tocando;
+    const jaAtiva = nucleo.classList.contains('midia-ativa');
+    if (ativa === jaAtiva) return;
+    clearTimeout(temporizadorPersonasIlha);
+    if (ativa) {
+      nucleo.classList.remove('personas-ocultas', 'personas-retornando');
+      nucleo.classList.add('midia-ativa');
+      temporizadorPersonasIlha = setTimeout(() => {
+        if (nucleo.classList.contains('midia-ativa')) nucleo.classList.add('personas-ocultas');
+        temporizadorPersonasIlha = 0;
+      }, 440);
+    } else {
+      nucleo.classList.remove('midia-ativa', 'personas-ocultas');
+      nucleo.classList.add('personas-retornando');
+      temporizadorPersonasIlha = setTimeout(() => {
+        nucleo.classList.remove('personas-retornando');
+        temporizadorPersonasIlha = 0;
+      }, 380);
+    }
+  }
 
   function atualizarBalaoMidia(m) {
     const titulo = String(m && m.titulo || '').trim();
@@ -850,7 +873,7 @@
       letra,
       tocando: !!m.tocando,
     } : null;
-    nucleo.classList.toggle('midia-ativa', !!(musicaNoBalao && musicaNoBalao.tocando));
+    sincronizarPersonasMusica(!!(musicaNoBalao && musicaNoBalao.tocando));
     if (!balaoOcupado) mostrarMidiaNoBalao();
   }
 

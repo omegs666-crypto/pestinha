@@ -629,8 +629,9 @@ def test_faixa_aparece_no_balao_da_ilha_e_volta_apos_os_comentarios():
     assert "if (!item) { balaoOcupado = false; mostrarMidiaNoBalao(); return; }" in js
     assert "texto: [titulo, artista].filter(Boolean).join(' · ').slice(0, 150)" in js
     assert "m.letras[m.letra_atual]" in js and "balao-letra" in html
-    assert "nucleo.classList.toggle('midia-ativa'" in js
-    assert ".barra #mascote" in css and ".barra #jorge-slot-ilha" in css
+    assert "sincronizarPersonasMusica(!!(musicaNoBalao && musicaNoBalao.tocando))" in js
+    assert ".nucleo.midia-ativa #mascote" in css and ".nucleo.midia-ativa #jorge-slot-ilha" in css
+    assert "personas-pulam-somem" in css and "personas-ocultas" in css
     assert "balao-vibra" in html and "barra.style.setProperty('--nivel'" in js
     assert ".balao.midia .origem" in css
 
@@ -652,6 +653,17 @@ def test_midia_tocando_ativa_loopback_somente_para_animacao(tmp_path, monkeypatc
     assert len(niveis) == 1
     assert sincronizacoes == [True, True]
     ponte.shutdown()
+
+
+def test_personas_da_ilha_somem_so_enquanto_a_midia_toca():
+    js = (WEB_DIR / "ilha.js").read_text(encoding="utf-8")
+    css = (WEB_DIR / "ilha.css").read_text(encoding="utf-8")
+    bloco = js.split("function sincronizarPersonasMusica(tocando) {", 1)[1].split("function atualizarBalaoMidia", 1)[0]
+    assert "if (ativa === jaAtiva) return;" in bloco
+    assert "nucleo.classList.add('midia-ativa')" in bloco
+    assert "nucleo.classList.remove('midia-ativa', 'personas-ocultas')" in bloco
+    assert ".nucleo.personas-ocultas #mascote" in css
+    assert "#chat-jorge-slot" not in css
 
 
 def test_letras_atrasadas_de_outra_faixa_sao_descartadas(tmp_path):
