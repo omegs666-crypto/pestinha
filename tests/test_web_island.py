@@ -612,6 +612,14 @@ def test_cartao_midia_tem_letras_spotify_volume_e_fundo_por_capa():
     assert "midia_volume" in js and "atualizarLetras" in js
 
 
+def test_progresso_midia_nao_reinicia_com_atualizacao_de_metadados():
+    js = (WEB_DIR / "ilha.js").read_text(encoding="utf-8")
+    bloco = js.split("function aoMidia(texto) {", 1)[1].split("function pintarMidia()", 1)[0]
+    assert "const posicaoMudou" in bloco and "const estadoMudou" in bloco
+    assert "if (faixaMudou || !anterior || estadoMudou || posicaoMudou) midiaAtualizadaEm = agora;" in bloco
+    assert "midiaAtualizadaEm = performance.now();" not in bloco
+
+
 def test_faixa_aparece_no_balao_da_ilha_e_volta_apos_os_comentarios():
     js = (WEB_DIR / "ilha.js").read_text(encoding="utf-8")
     css = (WEB_DIR / "ilha.css").read_text(encoding="utf-8")

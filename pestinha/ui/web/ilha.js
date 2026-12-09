@@ -2466,14 +2466,24 @@
     midiaAtual = texto ? JSON.parse(texto) : null;
     atualizarBalaoMidia(midiaAtual);
     const identidade = midiaAtual ? `${midiaAtual.app}|${midiaAtual.titulo}|${midiaAtual.artista}` : '';
-    if (identidade !== identidadeMidia) {
+    const faixaMudou = identidade !== identidadeMidia;
+    const agora = performance.now();
+    if (faixaMudou) {
       identidadeMidia = identidade;
       seekFalhou = false;
       seekPendente = false;
       seekPedidoAtual = '';
       arrastandoSeek = false;
     }
-    midiaAtualizadaEm = performance.now();
+    const posicaoAnterior = anterior ? Number(anterior.posicao) : NaN;
+    const posicaoNova = midiaAtual ? Number(midiaAtual.posicao) : NaN;
+    const posicaoMudou = Number.isFinite(posicaoNova)
+      && (!Number.isFinite(posicaoAnterior) || Math.abs(posicaoNova - posicaoAnterior) >= .5);
+    const tocavaAntes = !!(anterior && anterior.tocando);
+    const tocaAgora = !!(midiaAtual && midiaAtual.tocando);
+    const estadoMudou = !!anterior && tocavaAntes !== tocaAgora;
+    // Letras, volume e capa podem chegar em ciclos diferentes; não reinicie o relógio por metadados.
+    if (faixaMudou || !anterior || estadoMudou || posicaoMudou) midiaAtualizadaEm = agora;
     pintarMidia();
   }
   function pintarMidia() {

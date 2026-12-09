@@ -2,6 +2,7 @@
 
 ## Em desenvolvimento — 2026-12-04
 
+- Mídia Spotify: o relógio do progresso não é mais reiniciado por atualização de letra, volume ou capa; reancora somente quando a faixa, o estado de reprodução ou a posição informada pelo Windows muda.
 - Ilha flutuante: pet e Jorge não ocupam mais a cápsula; ela fica dedicada ao Núcleo e às informações. Polling do Spotify isolado, protegido contra leituras lentas e resultados de letras de uma faixa anterior.
 - Ilha Música: a cápsula mostra título e linha atual da letra; barras reagem aos níveis do áudio de saída. Pet e Jorge somem apenas enquanto a faixa toca, para liberar espaço.
 - Ilha compacta: enquanto houver uma faixa na sessão de mídia, título e artista aparecem no mesmo balão do Núcleo. Comentários continuam prioritários e a faixa volta ao balão quando a fila termina.
