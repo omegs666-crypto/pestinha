@@ -2,6 +2,7 @@
 
 ## Em desenvolvimento — 2026-12-04
 
+- Ilha compacta: enquanto houver uma faixa na sessão de mídia, título e artista aparecem no mesmo balão do Núcleo. Comentários continuam prioritários e a faixa volta ao balão quando a fila termina.
 - Música: Spotify é priorizado quando disponível, com alternância manual para Chrome quando ambos têm sessão; letras e linha destacada vêm da UI Automation local, sem capturar áudio nem usar Parakeet. Volume clicável por sessão para ambos quando o Windows disponibiliza o controle.
 - Música: removida a opção de transcrição local da aba; Parakeet permanece para voz e ditado. Falha ao carregar capa não oculta título, artista nem controles.
 - Cartão Foco: −5, +5 e iniciar agora ficam na mesma linha do rodapé, com tamanhos ajustados para o espaço do cartão e sem sobreposição.

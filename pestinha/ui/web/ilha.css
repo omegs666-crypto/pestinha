@@ -84,6 +84,7 @@ button, select, textarea, input { font: inherit; color: inherit; }
   font-size: 12px; color: var(--texto); transition: max-width .5s cubic-bezier(.2, .9, .2, 1.15), opacity .3s ease; }
 .balao.ativo { max-width: 520px; opacity: 1; }
 .balao .origem { color: var(--suave); font-weight: 700; margin-right: 6px; font-size: 10px; letter-spacing: .06em; }
+.balao.midia .origem { color: var(--a1); }
 
 /* ----- conteúdo expandido ----- */
 .corpo, .dock { position: relative; z-index: 2; opacity: 0; transform: translateY(-6px) scale(.985);

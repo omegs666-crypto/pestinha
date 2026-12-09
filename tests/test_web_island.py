@@ -611,6 +611,16 @@ def test_cartao_midia_tem_letras_spotify_volume_e_fundo_por_capa():
     assert "midia_volume" in js and "atualizarLetras" in js
 
 
+def test_faixa_aparece_no_balao_da_ilha_e_volta_apos_os_comentarios():
+    js = (WEB_DIR / "ilha.js").read_text(encoding="utf-8")
+    css = (WEB_DIR / "ilha.css").read_text(encoding="utf-8")
+    assert "atualizarBalaoMidia(midiaAtual)" in js
+    assert "balao.classList.add('ativo', 'midia')" in js
+    assert "if (!item) { balaoOcupado = false; mostrarMidiaNoBalao(); return; }" in js
+    assert "texto: [titulo, artista].filter(Boolean).join(' · ').slice(0, 150)" in js
+    assert ".balao.midia .origem" in css
+
+
 def test_linha_do_tempo_midia_formata_progresso_e_clampa_busca():
     from datetime import timedelta
     from types import SimpleNamespace

@@ -832,6 +832,33 @@
   /* ======================= balões do narrador ======================= */
   const filaBalao = [];
   let balaoOcupado = false;
+  let musicaNoBalao = null, identidadeMusicaNoBalao = '';
+
+  function atualizarBalaoMidia(m) {
+    const titulo = String(m && m.titulo || '').trim();
+    const artista = String(m && (m.artista || m.album) || '').trim();
+    const identidade = titulo ? `${m.app || ''}|${titulo}|${artista}` : '';
+    if (identidade === identidadeMusicaNoBalao) return;
+    identidadeMusicaNoBalao = identidade;
+    musicaNoBalao = titulo ? {
+      origem: /spotify/i.test(String(m.app || '')) ? 'SPOTIFY' : 'MÍDIA',
+      texto: [titulo, artista].filter(Boolean).join(' · ').slice(0, 150),
+    } : null;
+    if (!balaoOcupado) mostrarMidiaNoBalao();
+  }
+
+  function mostrarMidiaNoBalao() {
+    const balao = $('#balao');
+    if (!musicaNoBalao) {
+      balao.classList.remove('ativo', 'midia');
+      if (!aberta) moverPara(tamanhoAtual());
+      return;
+    }
+    $('#balao-origem').textContent = musicaNoBalao.origem;
+    $('#balao-txt').textContent = musicaNoBalao.texto;
+    balao.classList.add('ativo', 'midia');
+    if (!aberta) requestAnimationFrame(() => moverPara(tamanhoAtual()));
+  }
 
   function falar(texto, origem, tom) {
     if (!texto) return;
@@ -844,8 +871,9 @@
   function proximoBalao() {
     const item = filaBalao.shift();
     const balao = $('#balao');
-    if (!item) { balaoOcupado = false; balao.classList.remove('ativo'); if (!aberta) moverPara(TAM.compacta); return; }
+    if (!item) { balaoOcupado = false; mostrarMidiaNoBalao(); return; }
     balaoOcupado = true;
+    balao.classList.remove('midia');
     $('#balao-origem').textContent = item.origem === 'jorge' ? (estado.mente || 'Jorge').toUpperCase()
       : item.origem === 'ollama' ? 'IA' : item.origem === 'voce' ? 'VOCÊ'
       : item.origem === 'pet' ? (estado.pet || 'Pestinha').toUpperCase() : 'NÚCLEO';
@@ -2414,6 +2442,7 @@
   function aoMidia(texto) {
     const anterior = midiaAtual;
     midiaAtual = texto ? JSON.parse(texto) : null;
+    atualizarBalaoMidia(midiaAtual);
     const identidade = midiaAtual ? `${midiaAtual.app}|${midiaAtual.titulo}|${midiaAtual.artista}` : '';
     if (identidade !== identidadeMidia) {
       identidadeMidia = identidade;
