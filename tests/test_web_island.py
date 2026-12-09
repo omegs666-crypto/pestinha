@@ -335,6 +335,29 @@ def test_posicao_da_pilula_fica_dentro_da_tela():
     assert 0 <= x + regiao.left() and x + regiao.right() <= 1919
 
 
+def test_arraste_horizontal_reserva_margem_para_a_ponta_da_capsula():
+    from PySide6.QtCore import QRect
+    tela = QRect(0, 0, 1920, 1080)
+    regiao = QRect(378, 4, 284, 44)
+    x, _ = web_island.limitar_posicao(-5000, 0, tela, 1040, 620, regiao,
+                                     margem_horizontal=web_island.MARGEM_ARRASTE_X)
+    assert x + regiao.left() == web_island.MARGEM_ARRASTE_X
+    x, _ = web_island.limitar_posicao(9000, 0, tela, 1040, 620, regiao,
+                                     margem_horizontal=web_island.MARGEM_ARRASTE_X)
+    assert x + regiao.right() == tela.right() - web_island.MARGEM_ARRASTE_X
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="sem QtWebEngine")
+def test_mover_por_aplica_margem_horizontal_de_seguranca(tmp_path):
+    QApplication.instance() or QApplication([])
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    ilha.modo = "livre"
+    tela = ilha.screen().geometry()
+    ilha.mover_por(-5000, 0)
+    assert ilha.x() + ilha._regiao.left() >= tela.left() + web_island.MARGEM_ARRASTE_X
+    ilha.close()
+
+
 def test_posicao_limita_regiao_larga_do_balao():
     """O balão do narrador alarga a pílula (~940 px): a região inteira fica na tela, não só 380 px."""
     from PySide6.QtCore import QRect
@@ -746,12 +769,12 @@ def test_mascote_compacto_tem_margem_para_maos_sem_sair_da_capsula(tmp_path):
     dimensoes = json.loads(_js(ilha, codigo))
     assert dimensoes == {"buffer": dimensoes["esperado"], "esperado": dimensoes["esperado"],
                          "altura": "34px", "mascoteDentro": True, "capsulaDentro": True,
-                         "regiao": {"x": 388, "y": 6, "w": 264, "h": 40}}
+                         "regiao": {"x": 380, "y": 6, "w": 280, "h": 40}}
     from PySide6.QtCore import QRect
     espera_regiao = QEventLoop()
     QTimer.singleShot(100, espera_regiao.quit)
     espera_regiao.exec()
-    assert ilha._regiao.contains(QRect(388, 6, 264, 40))
+    assert ilha._regiao.contains(QRect(380, 6, 280, 40))
     ilha.shutdown()
     ilha.close()
 

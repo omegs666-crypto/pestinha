@@ -38,6 +38,7 @@ JANELA = (1040, 620)            # área máxima usada pela interface expandida
 REGIAO_INICIAL = (330, 0, 380, 52)
 ARQUIVO_POSICAO = "web_posicao.json"
 ENCAIXE_PX = 24                 # solta a até esta distância do topo: volta a encostar
+MARGEM_ARRASTE_X = 8             # folga extra durante o arraste para não cortar a ponta da cápsula
 RODAPE_ALTURA = 40              # altura da faixa CSS no modo rodape
 RODAPE_RECUO = 6                # distancia da capsula ate a borda inferior
 TOPO_LIVRE = 6                  # solta, a capsula fica 6 px abaixo do topo da janela
@@ -53,14 +54,14 @@ def posicao_rodape(tela, largura, altura):
     return tela.left() + (tela.width() - largura) // 2, tela.top() + tela.height() - altura
 
 
-def limitar_posicao(x, y, tela, largura, altura, regiao):
+def limitar_posicao(x, y, tela, largura, altura, regiao, margem_horizontal=0):
     """A área visível (`regiao`, em coordenadas da janela) fica sempre inteira dentro da tela.
 
     A pílula muda de largura quando o balão de narrador aparece (380 → ~940 px), então o limite
     usa a região real informada pela página, não um tamanho fixo. A janela pode sair da tela;
     o conteúdo visível, nunca."""
-    lo_x = tela.left() - regiao.left()
-    hi_x = tela.left() + tela.width() - 1 - regiao.right()
+    lo_x = tela.left() + margem_horizontal - regiao.left()
+    hi_x = tela.left() + tela.width() - 1 - margem_horizontal - regiao.right()
     lo_y = tela.top() - regiao.top()
     hi_y = tela.top() + tela.height() - 1 - regiao.bottom()
     rx = min(max(int(x), lo_x), max(lo_x, hi_x))
@@ -194,7 +195,8 @@ class WebIlha(QWidget):
                 return
         destino = QPoint(self.x() + dx, self.y() + dy)
         tela = (QGuiApplication.screenAt(destino) or self.screen()).geometry()
-        self.move(*limitar_posicao(destino.x(), destino.y(), tela, self.width(), self.height(), self._regiao))
+        self.move(*limitar_posicao(destino.x(), destino.y(), tela, self.width(), self.height(), self._regiao,
+                                   margem_horizontal=MARGEM_ARRASTE_X))
 
     def _arquivo_posicao(self):
         return Path(self._app.paths.memory) / ARQUIVO_POSICAO
