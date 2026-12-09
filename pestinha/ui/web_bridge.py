@@ -94,6 +94,7 @@ class Ponte(QObject):
         self._voz = ChatVoice(self)
         self._captura = None
         self._audio_monitorando = False
+        self._midia_visualizando = False
         self._captura_conectada = False
         self._fechando = False
         self._timer = QTimer(self)
@@ -538,6 +539,8 @@ class Ponte(QObject):
             self._leitor_midia.start()
 
     def _midia_lida(self, dados):
+        self._midia_visualizando = bool(dados and dados.get("tocando"))
+        self._sincronizar_captura()
         texto = json.dumps(dados, ensure_ascii=False) if dados else ""
         if texto != self._midia_ultima:
             self._midia_ultima = texto
@@ -553,11 +556,11 @@ class Ponte(QObject):
             self.audio_estado.emit(erro)
 
     def _niveis_captura(self, dados):
-        if self._audio_monitorando:
+        if self._audio_monitorando or self._midia_visualizando:
             self.niveis.emit(json.dumps(dados))
 
     def _sincronizar_captura(self):
-        precisa = self._audio_monitorando
+        precisa = self._audio_monitorando or self._midia_visualizando
         if precisa and self._captura is None:
             self._captura = CapturaLoopback(self)
             self._captura.monitorar = True

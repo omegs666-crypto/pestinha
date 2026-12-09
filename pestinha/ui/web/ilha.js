@@ -832,30 +832,39 @@
   /* ======================= balões do narrador ======================= */
   const filaBalao = [];
   let balaoOcupado = false;
-  let musicaNoBalao = null, identidadeMusicaNoBalao = '';
+  let musicaNoBalao = null;
 
   function atualizarBalaoMidia(m) {
     const titulo = String(m && m.titulo || '').trim();
     const artista = String(m && (m.artista || m.album) || '').trim();
-    const identidade = titulo ? `${m.app || ''}|${titulo}|${artista}` : '';
-    if (identidade === identidadeMusicaNoBalao) return;
-    identidadeMusicaNoBalao = identidade;
+    const spotify = !!m && /spotify/i.test(String(m.app || ''));
+    let letra = m && Array.isArray(m.letras) && Number.isInteger(m.letra_atual)
+      ? String(m.letras[m.letra_atual] || '') : '';
+    if (spotify && !letra) letra = m.letras_estado === 'disponiveis' ? 'Aguardando a próxima linha…' : 'Letras indisponíveis';
     musicaNoBalao = titulo ? {
-      origem: /spotify/i.test(String(m.app || '')) ? 'SPOTIFY' : 'MÍDIA',
+      origem: spotify ? 'SPOTIFY' : 'MÍDIA',
       texto: [titulo, artista].filter(Boolean).join(' · ').slice(0, 150),
+      letra,
+      tocando: !!m.tocando,
     } : null;
+    nucleo.classList.toggle('midia-ativa', !!(musicaNoBalao && musicaNoBalao.tocando));
     if (!balaoOcupado) mostrarMidiaNoBalao();
   }
 
   function mostrarMidiaNoBalao() {
     const balao = $('#balao');
     if (!musicaNoBalao) {
+      $('#balao-letra').hidden = true;
+      $('#balao-vibra').hidden = true;
       balao.classList.remove('ativo', 'midia');
       if (!aberta) moverPara(tamanhoAtual());
       return;
     }
     $('#balao-origem').textContent = musicaNoBalao.origem;
     $('#balao-txt').textContent = musicaNoBalao.texto;
+    $('#balao-letra').textContent = musicaNoBalao.letra;
+    $('#balao-letra').hidden = !musicaNoBalao.letra;
+    $('#balao-vibra').hidden = !musicaNoBalao.tocando;
     balao.classList.add('ativo', 'midia');
     if (!aberta) requestAnimationFrame(() => moverPara(tamanhoAtual()));
   }
@@ -874,6 +883,8 @@
     if (!item) { balaoOcupado = false; mostrarMidiaNoBalao(); return; }
     balaoOcupado = true;
     balao.classList.remove('midia');
+    $('#balao-letra').hidden = true;
+    $('#balao-vibra').hidden = true;
     $('#balao-origem').textContent = item.origem === 'jorge' ? (estado.mente || 'Jorge').toUpperCase()
       : item.origem === 'ollama' ? 'IA' : item.origem === 'voce' ? 'VOCÊ'
       : item.origem === 'pet' ? (estado.pet || 'Pestinha').toUpperCase() : 'NÚCLEO';
@@ -1382,6 +1393,13 @@
     bandas = Array.isArray(d.bandas) ? d.bandas : bandas;
     rms = Number(d.rms) || 0;
     pico = Number(d.pico) || 0;
+    if (musicaNoBalao && musicaNoBalao.tocando) {
+      [...$('#balao-vibra').children].forEach((barra, i) => {
+        const banda = Number(bandas[(i * 3) % bandas.length]) || 0;
+        const nivel = lim(Math.max(banda, rms * 18), .12, 1);
+        barra.style.setProperty('--nivel', nivel.toFixed(2));
+      });
+    }
     historicoOnda.push(rms); historicoOnda.shift();
     const acesos = Math.round(lim(pico * 1.4, 0, 1) * 16);
     $$('i', leds).forEach((l, i) => { l.className = i < acesos ? ('on' + (i >= 13 ? ' pico' : i >= 10 ? ' quente' : '')) : ''; });

@@ -614,11 +614,35 @@ def test_cartao_midia_tem_letras_spotify_volume_e_fundo_por_capa():
 def test_faixa_aparece_no_balao_da_ilha_e_volta_apos_os_comentarios():
     js = (WEB_DIR / "ilha.js").read_text(encoding="utf-8")
     css = (WEB_DIR / "ilha.css").read_text(encoding="utf-8")
+    html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     assert "atualizarBalaoMidia(midiaAtual)" in js
     assert "balao.classList.add('ativo', 'midia')" in js
     assert "if (!item) { balaoOcupado = false; mostrarMidiaNoBalao(); return; }" in js
     assert "texto: [titulo, artista].filter(Boolean).join(' · ').slice(0, 150)" in js
+    assert "m.letras[m.letra_atual]" in js and "balao-letra" in html
+    assert "nucleo.classList.toggle('midia-ativa'" in js
+    assert ".nucleo.midia-ativa #mascote" in css and "#jorge-slot-ilha" in css
+    assert "balao-vibra" in html and "barra.style.setProperty('--nivel'" in js
     assert ".balao.midia .origem" in css
+
+
+def test_midia_tocando_ativa_loopback_somente_para_animacao(tmp_path, monkeypatch):
+    _qt()
+    ponte = Ponte(FakeApp(tmp_path))
+    sincronizacoes = []
+    niveis = []
+    ponte.niveis.connect(niveis.append)
+    monkeypatch.setattr(ponte, "_sincronizar_captura", lambda: sincronizacoes.append(True))
+    ponte._midia_lida({"titulo": "Faixa", "tocando": True})
+    assert ponte._midia_visualizando is True
+    ponte._niveis_captura({"rms": 0.2})
+    assert len(niveis) == 1
+    ponte._midia_lida({"titulo": "Faixa", "tocando": False})
+    assert ponte._midia_visualizando is False
+    ponte._niveis_captura({"rms": 0.2})
+    assert len(niveis) == 1
+    assert sincronizacoes == [True, True]
+    ponte.shutdown()
 
 
 def test_linha_do_tempo_midia_formata_progresso_e_clampa_busca():

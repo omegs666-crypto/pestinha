@@ -85,6 +85,15 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .balao.ativo { max-width: 520px; opacity: 1; }
 .balao .origem { color: var(--suave); font-weight: 700; margin-right: 6px; font-size: 10px; letter-spacing: .06em; }
 .balao.midia .origem { color: var(--a1); }
+.balao-letra { display: block; max-width: 560px; overflow: hidden; color: var(--a1); font-size: 11px;
+  font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.balao-vibra { display: inline-flex; height: 18px; align-items: center; gap: 2px; margin-left: 8px; vertical-align: middle; }
+.balao-vibra[hidden], .balao-letra[hidden] { display: none; }
+.balao-vibra i { width: 2px; height: 14px; border-radius: 2px; background: linear-gradient(var(--a1), var(--a2));
+  transform: scaleY(var(--nivel, .14)); transition: transform 70ms linear; }
+.nucleo.midia-ativa #mascote, .nucleo.midia-ativa #jorge-slot-ilha { display: none; }
+.nucleo.midia-ativa .meio { gap: 9px; }
+.nucleo:not(.aberto).midia-ativa .balao { max-width: 640px; }
 
 /* ----- conteúdo expandido ----- */
 .corpo, .dock { position: relative; z-index: 2; opacity: 0; transform: translateY(-6px) scale(.985);
