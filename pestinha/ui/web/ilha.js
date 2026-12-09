@@ -2266,6 +2266,12 @@
       ponte.emocao.connect(a => mascote.definirEmocao(a));   // emoção instantânea, sem o atraso do snapshot
       ponte.solo_livre.connect(v => mascote.definirFora(estado.solo && v));  // saiu/voltou na hora
       ponte.midia.connect(aoMidia);
+      ponte.midia_seek_resultado.connect((pedido, aceito) => {
+        if (pedido !== seekPedidoAtual) return;
+        seekPendente = false;
+        seekFalhou = !aceito;
+        pintarProgressoMidia();
+      });
       ponte.legenda_texto.connect(texto => { $('#midia-legenda-texto').textContent = texto; });
       ponte.legenda_estado.connect(aoEstadoLegenda);
       ponte.obter_estado_legenda(aoEstadoLegenda);
@@ -2281,6 +2287,54 @@
   /* ======================= música do Windows (cartão do trilho) ======================= */
   // o cartão só aparece com uma sessão de mídia ativa; os botões mandam teclas de mídia pela ponte
   let midiaAtual = null;
+  let midiaAtualizadaEm = 0, arrastandoSeek = false, seekFalhou = false, seekPendente = false;
+  let identidadeMidia = '', seekPedidoAtual = '', proximoPedidoSeek = 0;
+  function formatarTempoMidia(segundos) {
+    const total = Math.max(0, Math.floor(Number(segundos) || 0));
+    const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+    return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
+  }
+  function pintarProgressoMidia() {
+    const controle = $('#midia-progresso'), barra = $('#midia-seek'), m = midiaAtual;
+    const duracao = Number(m && m.duracao);
+    if (!Number.isFinite(duracao) || duracao <= 0) {
+      controle.hidden = true;
+      return;
+    }
+    controle.hidden = false;
+    $('#midia-tempo-total').textContent = formatarTempoMidia(duracao);
+    barra.disabled = !m.seekavel || seekFalhou;
+    const aviso = $('#midia-seek-status');
+    aviso.hidden = !barra.disabled && !seekPendente;
+    aviso.textContent = seekPendente ? 'Buscando...' : seekFalhou ? 'Busca não aceita por este player' : 'Somente reprodução';
+    if (!arrastandoSeek) {
+      const base = Math.max(0, Number(m.posicao) || 0);
+      const decorrido = Math.min(duracao, base + (m.tocando ? (performance.now() - midiaAtualizadaEm) / 1000 : 0));
+      barra.value = String(Math.round(decorrido / duracao * 1000));
+      $('#midia-tempo-atual').textContent = formatarTempoMidia(decorrido);
+    } else {
+      $('#midia-tempo-atual').textContent = formatarTempoMidia(Number(barra.value) / 1000 * duracao);
+    }
+    barra.style.setProperty('--midia-progresso', `${Number(barra.value) / 10}%`);
+  }
+  $('#midia-seek').addEventListener('input', () => {
+    arrastandoSeek = true;
+    pintarProgressoMidia();
+  });
+  $('#midia-seek').addEventListener('change', () => {
+    if (!arrastandoSeek || !midiaAtual || !midiaAtual.seekavel || seekFalhou) return;
+    const duracao = Number(midiaAtual.duracao);
+    const segundos = Number($('#midia-seek').value) / 1000 * duracao;
+    arrastandoSeek = false;
+    midiaAtual.posicao = segundos;
+    midiaAtualizadaEm = performance.now();
+    seekPedidoAtual = String(++proximoPedidoSeek);
+    seekPendente = true;
+    pintarProgressoMidia();
+    if (ponte) ponte.midia_buscar(segundos, seekPedidoAtual);
+    else { seekPendente = false; seekFalhou = true; pintarProgressoMidia(); }
+  });
+  setInterval(pintarProgressoMidia, 200);
   function aoEstadoLegenda(status) {
     const textos = {
       desligada: 'Desativadas',
@@ -2318,6 +2372,15 @@
   function aoMidia(texto) {
     const anterior = midiaAtual;
     midiaAtual = texto ? JSON.parse(texto) : null;
+    const identidade = midiaAtual ? `${midiaAtual.app}|${midiaAtual.titulo}|${midiaAtual.artista}` : '';
+    if (identidade !== identidadeMidia) {
+      identidadeMidia = identidade;
+      seekFalhou = false;
+      seekPendente = false;
+      seekPedidoAtual = '';
+      arrastandoSeek = false;
+    }
+    midiaAtualizadaEm = performance.now();
     if (!anterior || !midiaAtual || anterior.titulo !== midiaAtual.titulo || anterior.artista !== midiaAtual.artista) {
       $('#midia-legenda-texto').textContent = 'Aguardando fala...';
     }
@@ -2348,6 +2411,7 @@
       cartao.style.removeProperty('--midia-cor-b');
     }
     $('#midia-play').classList.toggle('tocando', !!m.tocando);
+    pintarProgressoMidia();
   }
   $('#midia').querySelectorAll('[data-midia]').forEach(botao => botao.addEventListener('click', () => {
     if (ponte) ponte.midia_comando(botao.dataset.midia);

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pestinha · Núcleo</title>
-<link rel="stylesheet" href="ilha.css?v=2026-12-08-media-captions">
+<link rel="stylesheet" href="ilha.css?v=2026-12-08-media-seek">
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 </head>
 <body>
@@ -49,6 +49,12 @@
                 <div class="titulo" id="midia-titulo">—</div>
                 <div class="sub" id="midia-artista"></div>
               </div>
+            </div>
+            <div class="midia-progresso" id="midia-progresso" hidden>
+              <input type="range" id="midia-seek" min="0" max="1000" step="1" value="0"
+                     aria-label="Buscar posição na faixa">
+              <div class="midia-tempos"><span id="midia-tempo-atual">0:00</span><span id="midia-tempo-total">0:00</span></div>
+              <small id="midia-seek-status" role="status" hidden></small>
             </div>
             <div class="controles-midia">
               <button type="button" data-midia="anterior" aria-label="Faixa anterior"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3v10M13 4v8l-6-4z" fill="currentColor"/></svg></button>

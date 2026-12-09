@@ -591,6 +591,28 @@ def test_cartao_midia_tem_legendas_opcionais_e_fundo_por_capa():
     assert 'id="midia-legendas"' in html and 'id="midia-legenda-texto"' in html
     assert "--midia-cor-a" in css and "--midia-cor-b" in css
     assert "getImageData" in js and "aplicarPaletaCapa" in js
+    assert 'id="midia-seek"' in html and "midia_buscar(segundos" in js
+    assert "midia_seek_resultado" in js and "pintarProgressoMidia" in js
+
+
+def test_linha_do_tempo_midia_formata_progresso_e_clampa_busca():
+    from datetime import timedelta
+    from types import SimpleNamespace
+    from pestinha.sense.midia_sessao import montar, normalizar_linha_do_tempo, ticks_para_posicao
+
+    timeline = SimpleNamespace(
+        start_time=timedelta(seconds=10),
+        end_time=timedelta(seconds=265),
+        position=timedelta(seconds=94),
+        min_seek_time=timedelta(seconds=10),
+        max_seek_time=timedelta(seconds=265),
+    )
+    assert normalizar_linha_do_tempo(timeline) == (84.0, 255.0)
+    assert ticks_para_posicao(timeline, 84) == 94 * 10_000_000
+    assert ticks_para_posicao(timeline, 999) == 265 * 10_000_000
+    dados = montar("Faixa", "Artista", "", 4, None, "Spotify", timeline, True)
+    assert dados["posicao"] == 84.0 and dados["duracao"] == 255.0 and dados["seekavel"]
+    assert normalizar_linha_do_tempo(None) == (0.0, 0.0)
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")

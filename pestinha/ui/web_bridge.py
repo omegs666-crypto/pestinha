@@ -6,6 +6,7 @@ Chamadas de rede (Ollama) e áudio rodam em workers; a ponte só troca sinais le
 """
 
 import json
+import math
 import re
 import time
 from pathlib import Path
@@ -26,7 +27,7 @@ from ..sense import ouvir as ouvir_mod
 from ..sense.envelope import envelope_wav
 from ..sense.audio import CapturaLoopback
 from ..sense.legendas import TranscritorLocal
-from ..sense.midia_sessao import MIDIA_MS, LeitorMidia
+from ..sense.midia_sessao import BuscadorPosicao, MIDIA_MS, LeitorMidia
 
 PERSISTIVEIS = {"layout", "voz"}
 LIMITE_PERSISTENCIA = 200_000
@@ -80,6 +81,7 @@ class Ponte(QObject):
     emocao = Signal(str)            # a emoção mudou AGORA (o snapshot de 500 ms chegaria atrasado)
     solo_livre = Signal(bool)       # modo um-persona-só: True = ele saiu da ilha (o mascote some)
     midia = Signal(str)             # música do Windows (JSON), ou "" quando não há sessão de mídia
+    midia_seek_resultado = Signal(str, bool)
     legenda_texto = Signal(str)
     legenda_estado = Signal(str)
     ocultar = Signal()              # "limpar tela": a ilha vira a faixa do rodapé (a janela decide)
@@ -150,6 +152,7 @@ class Ponte(QObject):
         self._leitor_midia = LeitorMidia(self)
         self._leitor_midia.lido.connect(self._midia_lida)
         self._midia_ultima = ""
+        self._buscadores_midia = []
         self._timer_midia = QTimer(self)
         self._timer_midia.setInterval(MIDIA_MS)
         self._timer_midia.timeout.connect(self._pedir_midia)
@@ -174,6 +177,10 @@ class Ponte(QObject):
         self._fechando = True
         self.parar()
         self._leitor_midia.wait(3000)
+        for buscador in self._buscadores_midia:
+            if buscador.isRunning():
+                buscador.wait(3000)
+        self._buscadores_midia.clear()
         if self._transcritor_legendas is not None:
             self._transcritor_legendas.ativar(False)
             self._transcritor_legendas.requestInterruption()
@@ -625,6 +632,29 @@ class Ponte(QObject):
         """Tocar/pausar, faixa anterior ou próxima, volume e mudo, pelas teclas de mídia. Nomes fora da lista são ignorados."""
         if comando in midia.TECLAS:
             midia.executar(comando)
+
+    @Slot(float, str)
+    def midia_buscar(self, segundos, pedido):
+        """Busca em segundo plano; o player pode rejeitar a operação e manter a barra informativa."""
+        pedido = str(pedido or "")[:40]
+        try:
+            segundos = float(segundos)
+        except (TypeError, ValueError):
+            self.midia_seek_resultado.emit(pedido, False)
+            return
+        if not math.isfinite(segundos) or segundos < 0 or segundos > 86_400:
+            self.midia_seek_resultado.emit(pedido, False)
+            return
+        buscador = BuscadorPosicao(segundos, self)
+        self._buscadores_midia.append(buscador)
+        buscador.resultado.connect(lambda aceito, pedido=pedido:
+                                   self.midia_seek_resultado.emit(pedido, bool(aceito)))
+        buscador.finished.connect(lambda buscador=buscador: self._remover_buscador_midia(buscador))
+        buscador.start()
+
+    def _remover_buscador_midia(self, buscador):
+        if buscador in self._buscadores_midia:
+            self._buscadores_midia.remove(buscador)
 
     # ----- estado do backend (somente leitura) -----
     def snapshot(self, logs=True):
