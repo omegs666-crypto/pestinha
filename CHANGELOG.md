@@ -2,6 +2,8 @@
 
 ## Em desenvolvimento — 2026-12-04
 
+- Música: Spotify é priorizado quando disponível, com alternância manual para Chrome quando ambos têm sessão; letras e linha destacada vêm da UI Automation local, sem capturar áudio nem usar Parakeet. Volume clicável por sessão para ambos quando o Windows disponibiliza o controle.
+- Música: removida a opção de transcrição local da aba; Parakeet permanece para voz e ditado. Falha ao carregar capa não oculta título, artista nem controles.
 - Cartão Foco: −5, +5 e iniciar agora ficam na mesma linha do rodapé, com tamanhos ajustados para o espaço do cartão e sem sobreposição.
 - Cartão de mídia: fundo com gradiente sutil extraído da capa e opção persistente de legendas locais; Parakeet transcreve o áudio do sistema somente quando ativado e uma mídia está tocando.
 - Cartão de mídia: progresso com tempo atual e duração; marcador arrastável busca na faixa quando o player aceita, e fica informativo/desativado quando não aceita.

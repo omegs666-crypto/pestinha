@@ -108,6 +108,8 @@ os arquivos antigos e avisa no ícone da bandeja.
   já estava na tela.
 - O atalho **Ctrl + Alt + Shift + B** desliga tudo na hora, e ele continua desligado até você religar.
 
-## Legendas de mídia
+## Música e letras
 
-- **Legendas locais** é opcional: captura o áudio de saída do sistema somente com a opção ligada e mídia tocando. Isso permite transcrever Spotify e outros players sem fonte de letras acessível; o Parakeet processa tudo no computador. A captura é da saída geral, então outros sons simultâneos podem entrar; o áudio permanece na memória e pode ser reconhecido incorretamente, especialmente em músicas.
+- O cartão lê metadados da sessão de mídia do Windows. Para o Spotify, pode ler as letras que o próprio aplicativo expõe pela acessibilidade do Windows; esse texto fica em memória, não é enviado a serviços externos nem gravado em arquivo. Se a interface do Spotify não expuser letras para uma faixa, o cartão informa que elas estão indisponíveis.
+- A aba Música não captura nem transcreve o áudio reproduzido. O Parakeet continua disponível para reconhecimento de voz pelo microfone e ditado, sem relação com o player.
+- O controle de volume atua somente nas sessões de áudio do Spotify ou Google Chrome, quando o Windows as disponibiliza; não altera o volume mestre do dispositivo.

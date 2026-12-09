@@ -120,8 +120,8 @@ def _status_sessao(sessao):
         return None
 
 
-def selecionar_sessao(sessoes, atual=None):
-    """Prefere Spotify tocando; senão, sessão atual tocando, outra tocando e Spotify pausado."""
+def selecionar_sessao(sessoes, atual=None, preferido=None):
+    """Permite escolher um player; sem escolha, prioriza Spotify e depois o ativo do Windows."""
     lista = list(sessoes or [])
     if atual is not None and all(sessao is not atual for sessao in lista):
         lista.append(atual)
@@ -129,20 +129,24 @@ def selecionar_sessao(sessoes, atual=None):
         (sessao, _status_sessao(sessao), str(getattr(sessao, "source_app_user_model_id", "") or "").casefold())
         for sessao in lista
     ]
-    spotify_tocando = next(
-        (sessao for sessao, status, app in entradas if status == STATUS_TOCANDO and "spotify" in app), None)
-    if spotify_tocando is not None:
-        return spotify_tocando
+    if preferido:
+        sessao_escolhida = next(
+            (sessao for sessao, _status, app in entradas
+             if nome_aplicativo(app).casefold() == str(preferido).casefold()), None)
+        if sessao_escolhida is not None:
+            return sessao_escolhida
+    spotify = next((sessao for sessao, _status, app in entradas if "spotify" in app), None)
+    if spotify is not None:
+        return spotify
     if atual is not None and _status_sessao(atual) == STATUS_TOCANDO:
         return atual
     outra_tocando = next((sessao for sessao, status, _app in entradas if status == STATUS_TOCANDO), None)
     if outra_tocando is not None:
         return outra_tocando
-    spotify = next((sessao for sessao, _status, app in entradas if "spotify" in app), None)
-    return spotify or atual or (lista[0] if lista else None)
+    return atual or (lista[0] if lista else None)
 
 
-async def _ler_sessao():
+async def _ler_sessao(preferido=None):
     from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Gerenciador
     from winrt.windows.storage.streams import Buffer, DataReader, InputStreamOptions
 
@@ -152,19 +156,22 @@ async def _ler_sessao():
         sessoes = gerenciador.get_sessions()
     except Exception:
         sessoes = [atual] if atual is not None else []
-    sessao = selecionar_sessao(sessoes, atual)
+    sessao = selecionar_sessao(sessoes, atual, preferido)
     if sessao is None:
         return None
     propriedades = await sessao.try_get_media_properties_async()
     capa = None
-    if propriedades.thumbnail is not None:
-        fluxo = await propriedades.thumbnail.open_read_async()
-        tamanho = int(fluxo.size)
-        if 0 < tamanho <= LIMITE_CAPA:
-            buffer = await fluxo.read_async(Buffer(tamanho), tamanho, InputStreamOptions.READ_AHEAD)
-            dados = bytearray(buffer.length)
-            DataReader.from_buffer(buffer).read_bytes(dados)
-            capa = bytes(dados)
+    try:
+        if propriedades.thumbnail is not None:
+            fluxo = await propriedades.thumbnail.open_read_async()
+            tamanho = int(fluxo.size)
+            if 0 < tamanho <= LIMITE_CAPA:
+                buffer = await fluxo.read_async(Buffer(tamanho), tamanho, InputStreamOptions.READ_AHEAD)
+                dados = bytearray(buffer.length)
+                DataReader.from_buffer(buffer).read_bytes(dados)
+                capa = bytes(dados)
+    except Exception as erro:
+        log(f"[midia] capa indisponível; mantendo os dados da faixa: {type(erro).__name__}")
     info = sessao.get_playback_info()
     try:
         timeline = sessao.get_timeline_properties()
@@ -172,16 +179,21 @@ async def _ler_sessao():
         timeline = None
     controles = getattr(info, "controls", None)
     seekavel = bool(getattr(controles, "is_playback_position_enabled", False))
-    return montar(propriedades.title, propriedades.artist, propriedades.album_title,
-                  info.playback_status, capa, sessao.source_app_user_model_id, timeline, seekavel)
+    dados = montar(propriedades.title, propriedades.artist, propriedades.album_title,
+                   info.playback_status, capa, sessao.source_app_user_model_id, timeline, seekavel)
+    dados["apps"] = list(dict.fromkeys(
+        nome_aplicativo(getattr(item, "source_app_user_model_id", ""))
+        for item in sessoes if getattr(item, "source_app_user_model_id", "")
+    ))
+    return dados
 
 
-def ler_midia():
+def ler_midia(preferido=None):
     """Estado atual da música no Windows, ou None (sem sessão, fora do Windows, sem pywinrt)."""
     if sys.platform != "win32":
         return None
     try:
-        return asyncio.run(_ler_sessao())
+        return asyncio.run(_ler_sessao(preferido))
     except ImportError:
         return None
     except Exception as erro:          # um player estranho não derruba a ilha
@@ -189,7 +201,7 @@ def ler_midia():
         return None
 
 
-async def _buscar_posicao(segundos):
+async def _buscar_posicao(segundos, preferido=None):
     from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Gerenciador
 
     gerenciador = await Gerenciador.request_async()
@@ -198,7 +210,7 @@ async def _buscar_posicao(segundos):
         sessoes = gerenciador.get_sessions()
     except Exception:
         sessoes = [atual] if atual is not None else []
-    sessao = selecionar_sessao(sessoes, atual)
+    sessao = selecionar_sessao(sessoes, atual, preferido)
     if sessao is None:
         return False
     info = sessao.get_playback_info()
@@ -210,7 +222,7 @@ async def _buscar_posicao(segundos):
     return bool(await sessao.try_change_playback_position_async(ticks))
 
 
-def buscar_posicao(segundos):
+def buscar_posicao(segundos, preferido=None):
     """Tenta buscar na sessão atual; falha de forma segura se o player não aceitar."""
     if sys.platform != "win32":
         return False
@@ -218,13 +230,13 @@ def buscar_posicao(segundos):
         segundos = float(segundos)
         if not math.isfinite(segundos) or segundos < 0:
             return False
-        return asyncio.run(_buscar_posicao(segundos))
+        return asyncio.run(_buscar_posicao(segundos, preferido))
     except Exception as erro:
         log(f"[midia] o player não aceitou a busca: {erro}")
         return False
 
 
-async def _executar_comando_sessao(comando):
+async def _executar_comando_sessao(comando, preferido=None):
     from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Gerenciador
 
     gerenciador = await Gerenciador.request_async()
@@ -233,7 +245,7 @@ async def _executar_comando_sessao(comando):
         sessoes = gerenciador.get_sessions()
     except Exception:
         sessoes = [atual] if atual is not None else []
-    sessao = selecionar_sessao(sessoes, atual)
+    sessao = selecionar_sessao(sessoes, atual, preferido)
     if sessao is None:
         return None
     metodo = {
@@ -251,12 +263,12 @@ async def _executar_comando_sessao(comando):
         return False
 
 
-def executar_comando_sessao(comando):
+def executar_comando_sessao(comando, preferido=None):
     """Envia transporte diretamente à sessão selecionada; None permite fallback global."""
     if sys.platform != "win32":
         return None
     try:
-        return asyncio.run(_executar_comando_sessao(comando))
+        return asyncio.run(_executar_comando_sessao(comando, preferido))
     except Exception as erro:
         log(f"[midia] não consegui enviar {comando} à sessão: {erro}")
         return None
@@ -266,8 +278,34 @@ class LeitorMidia(QThread):
     """Lê a sessão de mídia em segundo plano e avisa com o resultado (dict ou None)."""
     lido = Signal(object)
 
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.preferido = None
+
     def run(self):
-        self.lido.emit(ler_midia())
+        dados = ler_midia(self.preferido)
+        if dados:
+            if dados.get("app") == "Spotify":
+                from .spotify_letras import ler_letras_spotify
+                dados.update(ler_letras_spotify())
+            from .volume_midia import ler_volume
+            dados["volume"] = ler_volume(dados.get("app"))
+        self.lido.emit(dados)
+
+
+class AjustadorVolume(QThread):
+    """Aplica volume apenas às sessões de áudio do player escolhido."""
+    resultado = Signal(str, bool)
+
+    def __init__(self, app, valor, pedido, parent=None):
+        super().__init__(parent)
+        self.app = app
+        self.valor = valor
+        self.pedido = pedido
+
+    def run(self):
+        from .volume_midia import ajustar_volume
+        self.resultado.emit(self.pedido, ajustar_volume(self.app, self.valor))
 
 
 class ComandoMidia(QThread):
@@ -275,12 +313,13 @@ class ComandoMidia(QThread):
 
     resultado = Signal(object)
 
-    def __init__(self, comando, parent=None):
+    def __init__(self, comando, parent=None, preferido=None):
         super().__init__(parent)
         self.comando = comando
+        self.preferido = preferido
 
     def run(self):
-        self.resultado.emit(executar_comando_sessao(self.comando))
+        self.resultado.emit(executar_comando_sessao(self.comando, self.preferido))
 
 
 class BuscadorPosicao(QThread):
@@ -288,9 +327,10 @@ class BuscadorPosicao(QThread):
 
     resultado = Signal(bool)
 
-    def __init__(self, segundos, parent=None):
+    def __init__(self, segundos, parent=None, preferido=None):
         super().__init__(parent)
         self.segundos = segundos
+        self.preferido = preferido
 
     def run(self):
-        self.resultado.emit(buscar_posicao(self.segundos))
+        self.resultado.emit(buscar_posicao(self.segundos, self.preferido))

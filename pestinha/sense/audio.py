@@ -55,15 +55,6 @@ def analisar(mono, taxa=TAXA, bandas=BANDAS):
     }
 
 
-def reduzir_48k_para_16k(mono):
-    """Converte blocos mono de 48 kHz em 16 kHz sem guardar áudio fora da memória."""
-    x = np.asarray(mono, dtype=np.float32).reshape(-1)
-    tamanho = x.size - x.size % 3
-    if tamanho == 0:
-        return np.empty(0, dtype=np.float32)
-    return x[:tamanho].reshape(-1, 3).mean(axis=1, dtype=np.float32)
-
-
 class Suavizador:
     """Dá inércia ao espectro: sobe rápido, cai devagar, segura o pico e detecta silêncio."""
 
@@ -97,7 +88,6 @@ class CapturaLoopback(QThread):
     """Lê o áudio de saída do sistema (WASAPI loopback no Windows) e emite análises suavizadas."""
 
     niveis = Signal(object)
-    bloco_audio = Signal(object)  # PCM mono 16 kHz, só emitido quando legendas locais estão ativas
     conectado = Signal()
     erro = Signal(str)
 
@@ -108,7 +98,6 @@ class CapturaLoopback(QThread):
         self.bandas = bandas
         self._suavizador = Suavizador(bandas)
         self.monitorar = True
-        self.transcrever = False
 
     def run(self):
         espera = ESPERA_MIN_S
@@ -138,8 +127,6 @@ class CapturaLoopback(QThread):
                     if self.monitorar:
                         self.niveis.emit(self._suavizador.aplicar(
                             analisar(mono, self.taxa, self.bandas), agora))
-                    if self.transcrever:
-                        self.bloco_audio.emit(reduzir_48k_para_16k(mono))
                     if agora - ultimo_check >= CHECA_SAIDA_S:
                         ultimo_check = agora
                         if str(sc.default_speaker().name) != nome:

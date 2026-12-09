@@ -149,6 +149,10 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .c-midia .capa { width: 64px; height: 64px; flex: none; border-radius: 14px; object-fit: cover;
   box-shadow: 0 0 0 1px var(--fio); background: #0a0b12; }
 .c-midia .texto-midia { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.c-midia .midia-fonte { align-self: flex-start; padding: 0; border: 0; background: transparent; color: var(--suave);
+  font: 700 9px/1.2 var(--fonte); letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
+.c-midia .midia-fonte:disabled { cursor: default; }
+.c-midia .midia-fonte:not(:disabled):hover { color: var(--texto); }
 .c-midia .titulo { font: 600 16px/1.2 var(--fonte-num); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .c-midia .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .midia-progresso { margin-top: auto; display: grid; gap: 5px; }
@@ -174,16 +178,28 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .controles-midia .principal .icone-pausar { display: none; }
 .controles-midia .principal.tocando .icone-pausar { display: block; }
 .controles-midia .principal.tocando .icone-tocar { display: none; }
-.midia-legendas { margin-top: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(6, 8, 14, .42);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .07) inset; }
-.midia-legendas[hidden] { display: none !important; }
-.midia-legenda-cab { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.midia-legenda-cab > span { color: var(--suave); font: 700 9px/1 var(--fonte); letter-spacing: .12em; }
-.midia-legenda-cab small { color: rgba(238, 241, 248, .56); font-size: 9px; }
-#midia-legenda-texto { min-height: 16px; margin: 6px 0 0; color: var(--texto); font-size: 11px; line-height: 1.35;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-#midia-legenda-baixar { margin-top: 7px; padding: 4px 9px; font-size: 10px; }
-#midia-legenda-baixar[hidden] { display: none !important; }
+.midia-volume { display: flex; align-items: center; gap: 8px; min-height: 26px; margin-top: 2px; }
+.midia-volume[hidden], .midia-letra-preview[hidden], .midia-letra-modal[hidden] { display: none !important; }
+.midia-volume svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#midia-volume { flex: 1; min-width: 60px; height: 16px; accent-color: #f18a8c; }
+#midia-volume:disabled { opacity: .45; }
+#midia-volume-status { color: var(--suave); min-width: 28px; text-align: right; }
+.midia-letra-preview { display: flex; align-items: center; gap: 8px; min-height: 34px; margin-top: 4px; }
+.midia-letra-preview span { min-width: 0; flex: 1; overflow: hidden; color: var(--texto); font-weight: 600;
+  white-space: nowrap; text-overflow: ellipsis; }
+.midia-letra-preview .pilula { flex: none; padding: 5px 10px; }
+.midia-letra-modal { position: fixed; inset: 10px; z-index: 80; display: grid; grid-template-rows: auto 1fr;
+  padding: 18px; border-radius: 22px; overflow: hidden; color: var(--texto);
+  background: radial-gradient(ellipse at 85% 10%, var(--midia-cor-a, rgba(198, 75, 100, .28)), transparent 55%),
+    radial-gradient(ellipse at 10% 90%, var(--midia-cor-b, rgba(204, 82, 92, .18)), transparent 58%),
+    linear-gradient(145deg, #25151c, #111116 70%);
+  box-shadow: 0 18px 60px rgba(0,0,0,.55), 0 0 0 1px var(--fio) inset; }
+.midia-letra-modal header { display: flex; justify-content: space-between; align-items: center; font: 700 18px/1 var(--fonte-num); }
+.midia-letra-modal header button { border: 0; border-radius: 50%; width: 34px; height: 34px; color: var(--texto); background: var(--vidro-2); cursor: pointer; font-size: 22px; }
+.midia-letra-lista { overflow: auto; display: flex; flex-direction: column; justify-content: center; gap: 8px;
+  padding: 16px 4px; scrollbar-width: thin; }
+.midia-letra-lista p { margin: 0; color: rgba(245,238,240,.43); font: 600 clamp(15px, 2.5vh, 22px)/1.3 var(--fonte-num); transition: color .25s, transform .25s; }
+.midia-letra-lista p.atual { color: #fff3e6; transform: translateX(3px); }
 .c-atalho { min-width: 0; min-height: 0; padding: 12px; display: grid; grid-template-columns: 38px minmax(0, 1fr);
   align-items: center; gap: 10px; border: 0; color: var(--texto); text-align: left; cursor: pointer; }
 .c-monitor { grid-area: monitor; }

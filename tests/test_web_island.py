@@ -17,7 +17,7 @@ from pestinha.automacao.apps import Apps  # noqa: E402
 from pestinha.automacao.catalogo import criar_automacao  # noqa: E402
 from pestinha.grafos.persona import criar_persona  # noqa: E402
 from pestinha.sense import falar as falar_mod  # noqa: E402
-from pestinha.sense.audio import BANDAS, TAXA, analisar, reduzir_48k_para_16k  # noqa: E402
+from pestinha.sense.audio import BANDAS, TAXA, analisar  # noqa: E402
 from pestinha.ui import web_island  # noqa: E402
 from pestinha.ui import web_bridge as web_bridge_mod  # noqa: E402
 from pestinha.ui.web_bridge import Ponte  # noqa: E402
@@ -510,7 +510,7 @@ def test_midia_comando_so_aceita_teclas_da_lista(tmp_path, monkeypatch):
             self.callback(*args)
 
     class ComandoFalso:
-        def __init__(self, _comando, _parent):
+        def __init__(self, _comando, _parent, _preferido=None):
             self.resultado = SinalFalso()
             self.finished = SinalFalso()
 
@@ -563,10 +563,7 @@ def test_aparencia_da_ilha_grava_o_valor_pedido(tmp_path):
     assert app.perms["ilha_relogio"] is True
     ponte.acao("ilha_mascote", False)
     assert app.perms["ilha_mascote"] is False and ponte.snapshot()["ilha_mascote"] is False
-    ponte.acao("ilha_legendas", True)
-    assert app.perms["ilha_legendas"] is True and ponte.snapshot()["ilha_legendas"] is True
-    ponte.acao("ilha_legendas", False)
-    assert ponte.snapshot()["ilha_legendas"] is False
+    assert "ilha_legendas" not in ponte.snapshot()
     ponte.shutdown()
 
 
@@ -575,77 +572,43 @@ def test_aparencia_da_ilha_esta_nas_configuracoes():
     from pestinha import config
     chaves = {"ilha_mascote", "ilha_relogio", "ilha_midia"}
     assert all(config.DEFAULT_PERMISSIONS[c] is True for c in chaves)
-    assert config.DEFAULT_PERMISSIONS["ilha_legendas"] is False
     listados = {chave for _, itens in config.PERMISSION_GROUPS for chave, *_ in itens}
-    assert chaves | {"ilha_legendas"} <= listados
+    assert "ilha_legendas" not in listados
 
 
-def test_loopback_reduz_audio_para_taxa_do_reconhecedor():
-    bloco = np.arange(6, dtype=np.float32)
-    assert np.allclose(reduzir_48k_para_16k(bloco), [1, 4])
-    assert reduzir_48k_para_16k(np.array([1, 2], dtype=np.float32)).size == 0
-
-
-def test_legendas_locais_respeitam_configuracao_midia_e_modelo(tmp_path, monkeypatch):
+def test_player_midia_pode_ser_trocado_sem_comando_de_reproducao(tmp_path, monkeypatch):
     _qt()
-    app = FakeApp(tmp_path)
-    ponte = Ponte(app)
-    sincronizacoes = []
-    monkeypatch.setattr(ponte, "_sincronizar_captura", lambda: sincronizacoes.append(True))
-    monkeypatch.setattr(web_bridge_mod.ouvir_mod, "pronto", lambda: False)
+    ponte = Ponte(FakeApp(tmp_path))
+    leituras = []
+    monkeypatch.setattr(ponte, "_pedir_midia", lambda: leituras.append(True))
 
-    ponte._atualizar_legendas()
-    assert ponte._legenda_estado == "desligada"
-    app.perms["ilha_legendas"] = True
-    ponte._atualizar_legendas()
-    assert ponte._legenda_estado == "aguardando"
-    ponte._midia_tocando = True
-    ponte._atualizar_legendas()
-    assert ponte._legenda_estado == "modelo_ausente"
-    assert not ponte._legendas_capturando
-    assert len(sincronizacoes) == 3
+    ponte.midia_selecionar("Google Chrome")
+    assert ponte._midia_app_preferido == "Google Chrome"
+    assert leituras == [True]
+    ponte.midia_selecionar("Outro")
+    assert ponte._midia_app_preferido == "Google Chrome"
+    assert leituras == [True]
     ponte.shutdown()
 
 
-def test_legendas_spotify_aguardam_play_e_transcrevem_quando_toca(tmp_path, monkeypatch):
-    _qt()
-    from pestinha.sense.midia_sessao import montar
-
-    app = FakeApp(tmp_path)
-    app.perms["ilha_legendas"] = True
-    ponte = Ponte(app)
-    monkeypatch.setattr(ponte, "_sincronizar_captura", lambda: None)
-    monkeypatch.setattr(web_bridge_mod.ouvir_mod, "pronto", lambda: True)
-    midias = []
-    ponte.midia.connect(midias.append)
-
-    pausada = montar("Faixa", "Artista", "", 5, None, "SpotifyAB.SpotifyMusic_pkg!Spotify")
-    ponte._midia_lida(pausada)
-    assert ponte._legenda_estado == "aguardando"
-    assert not ponte._legendas_capturando
-
-    tocando = montar("Faixa", "Artista", "", 4, None, "SpotifyAB.SpotifyMusic_pkg!Spotify")
-    ponte._midia_lida(tocando)
-    assert ponte._legenda_estado == "ativa"
-    assert ponte._legendas_capturando
-    assert json.loads(midias[-1])["app"] == "Spotify"
-    ponte.shutdown()
-
-
-def test_cartao_midia_tem_legendas_opcionais_e_fundo_por_capa():
+def test_cartao_midia_tem_letras_spotify_volume_e_fundo_por_capa():
     html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     css = (WEB_DIR / "ilha.css").read_text(encoding="utf-8")
     js = (WEB_DIR / "ilha.js").read_text(encoding="utf-8")
-    assert 'data-acao="ilha_legendas"' in html
-    assert 'id="midia-legendas"' in html and 'id="midia-legenda-texto"' in html
+    cartao = html.split('<article class="card c-foco">', 1)[0]
+    assert 'data-acao="ilha_legendas"' not in html
+    assert 'id="midia-volume"' in html and 'id="midia-letra-modal"' in html
+    assert 'id="midia-app"' in html and "midia_selecionar" in js
+    assert "ilha_legendas" not in js and "Parakeet" not in cartao
+    assert "TranscritorLocal" not in (ROOT / "pestinha" / "ui" / "web_bridge.py").read_text(encoding="utf-8")
+    assert "def transcrever" in (ROOT / "pestinha" / "sense" / "ouvir.py").read_text(encoding="utf-8")
     assert "--midia-cor-a" in css and "--midia-cor-b" in css
     assert "getImageData" in js and "aplicarPaletaCapa" in js
     assert 'id="midia-seek"' in html and "midia_buscar(segundos" in js
     assert "midia_seek_resultado" in js and "pintarProgressoMidia" in js
     assert ".midia-progresso { margin-top: auto" in css
     assert "width: 16px; height: 16px" in css and "font-size: 12px" in css
-    assert "Parakeet · Spotify (aproximado)" in js
-    assert "Spotify pausado · aguardando reprodução" in js
+    assert "midia_volume" in js and "atualizarLetras" in js
 
 
 def test_linha_do_tempo_midia_formata_progresso_e_clampa_busca():

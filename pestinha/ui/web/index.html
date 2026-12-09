@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pestinha · Núcleo</title>
-<link rel="stylesheet" href="ilha.css?v=2026-12-08-media-seek">
+<link rel="stylesheet" href="ilha.css?v=2026-12-10-spotify-lyrics">
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 </head>
 <body>
@@ -45,7 +45,7 @@
             <div class="topo-midia">
               <img class="capa" id="midia-capa" alt="" hidden>
               <div class="texto-midia">
-                <span class="rotulo" id="midia-app">Música</span>
+                <button type="button" class="rotulo midia-fonte" id="midia-app" title="Alternar player">Música</button>
                 <div class="titulo" id="midia-titulo">—</div>
                 <div class="sub" id="midia-artista"></div>
               </div>
@@ -61,13 +61,14 @@
               <button type="button" class="principal" data-midia="tocar_pausar" id="midia-play" aria-label="Tocar ou pausar"><svg class="icone-tocar" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z" fill="currentColor"/></svg><svg class="icone-pausar" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M11 3v10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
               <button type="button" data-midia="proxima" aria-label="Próxima faixa"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12 3v10M3 4v8l6-4z" fill="currentColor"/></svg></button>
             </div>
-            <div class="midia-legendas" id="midia-legendas" hidden>
-              <div class="midia-legenda-cab">
-                <span>LEGENDA LOCAL</span>
-                <small id="midia-legenda-estado" role="status">Aguardando reprodução</small>
-              </div>
-              <p id="midia-legenda-texto" aria-live="polite">As frases reconhecidas aparecerão aqui.</p>
-              <button type="button" class="pilula" id="midia-legenda-baixar" hidden>Baixar Parakeet</button>
+            <div class="midia-volume" id="midia-volume-wrap" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4zm12-1a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/></svg>
+              <input type="range" id="midia-volume" min="0" max="100" step="1" value="100" aria-label="Volume do player">
+              <small id="midia-volume-status"></small>
+            </div>
+            <div class="midia-letra-preview" id="midia-letra-preview" hidden>
+              <span id="midia-letra-atual"></span>
+              <button type="button" class="pilula" id="midia-letra-abrir">Letra</button>
             </div>
           </article>
 
@@ -82,6 +83,10 @@
               <button type="button" class="redondo foco-play" id="foco-play" aria-label="Iniciar foco"></button>
             </div>
           </article>
+          <div class="midia-letra-modal" id="midia-letra-modal" hidden role="dialog" aria-modal="true" aria-label="Letra da música">
+            <header><span>Letra</span><button type="button" id="midia-letra-fechar" aria-label="Fechar letra">×</button></header>
+            <div class="midia-letra-lista" id="midia-letra-lista"></div>
+          </div>
 
           <button type="button" class="card c-atalho c-monitor" data-vista="monitor" aria-label="Abrir Monitor">
             <span class="atalho-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="13" rx="2"/><path d="M8 21h8m-4-4v4m-5-5 3-3 2 2 4-4"/></svg></span>

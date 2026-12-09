@@ -929,7 +929,7 @@
     const marcado = { pausa: !!estado.pausado, voz: !!estado.voz, travessuras: !!estado.travessuras,
       avion: !!estado.offline, narrador: narradorLigado, solo: !!estado.solo,
       ilha_mascote: estado.ilha_mascote !== false, ilha_relogio: estado.ilha_relogio !== false,
-      ilha_midia: estado.ilha_midia !== false, ilha_legendas: !!estado.ilha_legendas,
+      ilha_midia: estado.ilha_midia !== false,
       ilha_ocultar_sozinha: estado.ilha_ocultar_sozinha !== false,
       mente: !!estado.mente_llm, arquivos: estado.ia_arquivos !== false };
     jorgito.visivel(!!estado.mente);
@@ -2272,9 +2272,12 @@
         seekFalhou = !aceito;
         pintarProgressoMidia();
       });
-      ponte.legenda_texto.connect(texto => { $('#midia-legenda-texto').textContent = texto; });
-      ponte.legenda_estado.connect(aoEstadoLegenda);
-      ponte.obter_estado_legenda(aoEstadoLegenda);
+      ponte.midia_volume_resultado.connect((pedido, aceito) => {
+        if (pedido !== volumePedidoAtual || aceito) return;
+        $('#midia-volume').disabled = true;
+        $('#midia-volume-status').textContent = '—';
+        $('#midia-volume').title = 'Volume por aplicativo indisponível';
+      });
       ponte.voz_download.connect(p => { $('#voz-progresso').textContent = p + '%'; });
       ponte.obter_estado(s => aplicarEstado(JSON.parse(s)));
       ponte.mente_dados(s => jorgito.configurar(JSON.parse(s)));
@@ -2289,7 +2292,9 @@
   let midiaAtual = null;
   let midiaAtualizadaEm = 0, arrastandoSeek = false, seekFalhou = false, seekPendente = false;
   let identidadeMidia = '', seekPedidoAtual = '', proximoPedidoSeek = 0;
-  let legendaEstadoAtual = 'desligada';
+  let letraIdentidade = '';
+  let volumeArrastando = false;
+  let volumePedidoAtual = '';
   function formatarTempoMidia(segundos) {
     const total = Math.max(0, Math.floor(Number(segundos) || 0));
     const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
@@ -2336,24 +2341,48 @@
     else { seekPendente = false; seekFalhou = true; pintarProgressoMidia(); }
   });
   setInterval(pintarProgressoMidia, 200);
-  function rotuloEstadoLegenda() {
-    const app = String(midiaAtual && midiaAtual.app || '');
-    if (legendaEstadoAtual === 'ativa' && /spotify/i.test(app)) return 'Parakeet · Spotify (aproximado)';
-    if (legendaEstadoAtual === 'aguardando' && /spotify/i.test(app) && !midiaAtual.tocando) {
-      return 'Spotify pausado · aguardando reprodução';
+  function atualizarLetras(m) {
+    const spotify = !!m && /spotify/i.test(String(m.app || ''));
+    const linhas = spotify && Array.isArray(m.letras) ? m.letras : [];
+    const preview = $('#midia-letra-preview'), modal = $('#midia-letra-modal');
+    preview.hidden = !spotify;
+    if (!spotify) {
+      modal.hidden = true;
+      letraIdentidade = '';
+      return;
     }
-    return ({
-      desligada: 'Desativadas',
-      aguardando: 'Aguardando reprodução',
-      modelo_ausente: 'Baixe o Parakeet local para transcrever.',
-      ativa: 'Transcrição local · pode errar em músicas',
-      erro: 'Captura do áudio indisponível',
-    })[legendaEstadoAtual] || 'Legendas locais';
+    const ativa = Number.isInteger(m.letra_atual) ? m.letra_atual : -1;
+    $('#midia-letra-atual').textContent = linhas.length
+      ? (linhas[ativa] || 'Letras disponíveis') : 'Letras indisponíveis no Spotify';
+    $('#midia-letra-abrir').hidden = !linhas.length;
+    const identidade = `${m.titulo}|${m.artista}|${linhas.length}`;
+    if (identidade === letraIdentidade) {
+      const elementos = $('#midia-letra-lista').children;
+      for (let i = 0; i < elementos.length; i++) elementos[i].classList.toggle('atual', i === ativa);
+      if (!modal.hidden && ativa >= 0 && elementos[ativa]) elementos[ativa].scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return;
+    }
+    letraIdentidade = identidade;
+    const lista = $('#midia-letra-lista');
+    lista.replaceChildren();
+    linhas.forEach((linha, indice) => {
+      const item = document.createElement('p');
+      item.textContent = String(linha);
+      if (indice === ativa) item.classList.add('atual');
+      lista.append(item);
+    });
   }
-  function aoEstadoLegenda(status) {
-    legendaEstadoAtual = status;
-    $('#midia-legenda-estado').textContent = rotuloEstadoLegenda();
-    $('#midia-legenda-baixar').hidden = status !== 'modelo_ausente';
+  function atualizarVolume(m) {
+    const suportado = !!m && ['Spotify', 'Google Chrome'].includes(m.app);
+    const controle = $('#midia-volume'), volume = m && m.volume != null ? Number(m.volume) : NaN;
+    $('#midia-volume-wrap').hidden = !suportado;
+    controle.disabled = !suportado || !Number.isFinite(volume);
+    controle.title = controle.disabled ? 'Volume por aplicativo indisponível' : `Volume de ${m.app}`;
+    if (controle.disabled) $('#midia-volume-status').textContent = '—';
+    if (!volumeArrastando && Number.isFinite(volume)) {
+      controle.value = String(Math.round(Math.max(0, Math.min(1, volume)) * 100));
+      $('#midia-volume-status').textContent = `${controle.value}%`;
+    }
   }
   function aplicarPaletaCapa(capa) {
     const cartao = $('#midia'), canvas = document.createElement('canvas');
@@ -2373,9 +2402,13 @@
       const media = campo => Math.round(secundarias.reduce((s, c) => s + c[campo], 0) / Math.max(1, secundarias.length));
       cartao.style.setProperty('--midia-cor-a', `rgba(${principal.r}, ${principal.g}, ${principal.b}, .27)`);
       cartao.style.setProperty('--midia-cor-b', `rgba(${media('r')}, ${media('g')}, ${media('b')}, .16)`);
+      $('#midia-letra-modal').style.setProperty('--midia-cor-a', `rgba(${principal.r}, ${principal.g}, ${principal.b}, .27)`);
+      $('#midia-letra-modal').style.setProperty('--midia-cor-b', `rgba(${media('r')}, ${media('g')}, ${media('b')}, .16)`);
     } catch (_) {
       cartao.style.removeProperty('--midia-cor-a');
       cartao.style.removeProperty('--midia-cor-b');
+      $('#midia-letra-modal').style.removeProperty('--midia-cor-a');
+      $('#midia-letra-modal').style.removeProperty('--midia-cor-b');
     }
   }
   function aoMidia(texto) {
@@ -2390,9 +2423,6 @@
       arrastandoSeek = false;
     }
     midiaAtualizadaEm = performance.now();
-    if (!anterior || !midiaAtual || anterior.titulo !== midiaAtual.titulo || anterior.artista !== midiaAtual.artista) {
-      $('#midia-legenda-texto').textContent = 'Aguardando fala...';
-    }
     pintarMidia();
   }
   function pintarMidia() {
@@ -2401,16 +2431,23 @@
     const visivel = !!m && estado.ilha_midia !== false;
     cartao.hidden = !visivel;
     $('#trilho').classList.toggle('tem-midia', visivel);
-    $('#midia-legendas').hidden = !visivel || estado.ilha_legendas !== true;
-    $('#midia-legenda-estado').textContent = rotuloEstadoLegenda();
     if (!m) {
       cartao.style.removeProperty('--midia-cor-a');
       cartao.style.removeProperty('--midia-cor-b');
+      $('#midia-letra-modal').hidden = true;
+      $('#midia-letra-preview').hidden = true;
+      $('#midia-volume-wrap').hidden = true;
       return;
     }
     $('#midia-titulo').textContent = m.titulo || 'Sem título';
     $('#midia-artista').textContent = m.artista || m.album || '';
     $('#midia-app').textContent = m.app || 'Música';
+    const opcoesPlayer = (Array.isArray(m.apps) ? m.apps : [m.app])
+      .filter(app => ['Spotify', 'Google Chrome'].includes(app));
+    $('#midia-app').disabled = opcoesPlayer.length < 2;
+    $('#midia-app').title = opcoesPlayer.length > 1 ? 'Alternar entre Spotify e Google Chrome' : (m.app || 'Player');
+    atualizarLetras(m);
+    atualizarVolume(m);
     const capa = $('#midia-capa');
     capa.hidden = !m.capa;
     if (m.capa && capa.getAttribute('src') !== m.capa) {
@@ -2419,6 +2456,8 @@
     } else if (!m.capa) {
       cartao.style.removeProperty('--midia-cor-a');
       cartao.style.removeProperty('--midia-cor-b');
+      $('#midia-letra-modal').style.removeProperty('--midia-cor-a');
+      $('#midia-letra-modal').style.removeProperty('--midia-cor-b');
     }
     $('#midia-play').classList.toggle('tocando', !!m.tocando);
     pintarProgressoMidia();
@@ -2426,7 +2465,31 @@
   $('#midia').querySelectorAll('[data-midia]').forEach(botao => botao.addEventListener('click', () => {
     if (ponte) ponte.midia_comando(botao.dataset.midia);
   }));
-  $('#midia-legenda-baixar').addEventListener('click', () => { if (ponte) ponte.baixar_modelo_voz(); });
+  $('#midia-app').addEventListener('click', () => {
+    if (!ponte || !midiaAtual) return;
+    const opcoes = [...new Set((midiaAtual.apps || []).filter(app => ['Spotify', 'Google Chrome'].includes(app)))];
+    if (opcoes.length < 2) return;
+    const atual = opcoes.indexOf(midiaAtual.app);
+    ponte.midia_selecionar(opcoes[(atual + 1) % opcoes.length]);
+  });
+  $('#midia-volume').addEventListener('pointerdown', () => { volumeArrastando = true; });
+  $('#midia-volume').addEventListener('input', e => { $('#midia-volume-status').textContent = `${e.target.value}%`; });
+  $('#midia-volume').addEventListener('change', e => {
+    volumeArrastando = false;
+    if (ponte && midiaAtual) {
+      volumePedidoAtual = String(Date.now());
+      ponte.midia_volume(midiaAtual.app, Number(e.target.value) / 100, volumePedidoAtual);
+    }
+  });
+  $('#midia-letra-abrir').addEventListener('click', () => {
+    $('#midia-letra-modal').hidden = false;
+    const atual = $('#midia-letra-lista').querySelector('.atual');
+    if (atual) atual.scrollIntoView({ block: 'center' });
+  });
+  $('#midia-letra-fechar').addEventListener('click', () => { $('#midia-letra-modal').hidden = true; });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !$('#midia-letra-modal').hidden) $('#midia-letra-modal').hidden = true;
+  });
 
   mostrarFluxo('persona');
   window.nucleoDebug = { abrir, mostrarVista, falar, niveis: aoReceberNiveis, audio: aoEstadoAudio, modelos: aoModelos, agendar: agendarRecolher, controles: atualizarControles, marcar: () => $("#estudio").dispatchEvent(new MouseEvent("click")), cerebro, jorgeIlha };   // testes e capturas
