@@ -17,7 +17,7 @@ Sem PySide6-WebEngine instalado, `criar_ilha` devolve a ilha nativa (`ui/ilha.py
 import json
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QPoint, QRect, Qt, QUrl
+from PySide6.QtCore import QEvent, QPoint, QRect, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QGuiApplication, QRegion
 from PySide6.QtWidgets import QMainWindow, QVBoxLayout, QWidget
 
@@ -122,6 +122,22 @@ class WebIlha(QWidget):
         janela.showMaximized()
         janela.raise_()
         janela.activateWindow()
+
+    def abrir_busca(self):
+        """Mostra a ilha e abre a Busca; o JavaScript pode ainda estar carregando."""
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        self.view.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        self._tentar_abrir_busca(20)
+
+    def _tentar_abrir_busca(self, tentativas):
+        self.view.page().runJavaScript(
+            "Boolean(window.nucleoCompacta && window.nucleoCompacta.abrirBusca"
+            " && window.nucleoCompacta.abrirBusca())",
+            lambda pronto: None if pronto or tentativas <= 0
+            else QTimer.singleShot(100, lambda: self._tentar_abrir_busca(tentativas - 1)),
+        )
 
     def _posicionar(self):
         largura, altura = JANELA

@@ -18,7 +18,7 @@ from PySide6.QtCore import QMimeData, QObject, QTimer, QUrl, Qt, Signal, Slot
 from PySide6.QtGui import QDesktopServices, QDrag, QGuiApplication
 
 from .. import log as log_module
-from ..compacta import controles, notas, wallpapers
+from ..compacta import controles, ferramentas, notas, wallpapers
 from ..compacta.busca import Busca
 from ..compacta.clipboard import Historico
 from ..compacta.lembretes import Lembretes, entender
@@ -26,6 +26,7 @@ from ..compacta.prateleira import Prateleira
 from ..compacta.tarefas import Tarefas
 from ..compacta.tempo_tela import TempoTela
 from ..store import read_json, write_json
+from ..sense import notificacoes_windows
 
 LEMBRETES_MS = 15_000
 TEMPO_TELA_MS = 5_000
@@ -71,6 +72,8 @@ class Compacta(QObject):
     wallpaper_estado = Signal(str)
     tarefas_prontas = Signal(str)
     controles_prontos = Signal(str)
+    ferramentas_prontas = Signal(str)
+    notificacoes_prontas = Signal(str)
     arquivos_chegando = Signal()
 
     def __init__(self, app, ponte=None, parent=None):
@@ -91,6 +94,8 @@ class Compacta(QObject):
         self._wallpapers = {}
         self._copiando = False
         self._foco_programa, self._foco_desde = "", datetime.now()
+        self._arquivos_conversao = []
+        self._captura_reabrir_ilha = False
 
         self._timer_lembretes = QTimer(self)
         self._timer_lembretes.setInterval(LEMBRETES_MS)
@@ -115,6 +120,96 @@ class Compacta(QObject):
 
     def _salvar_config(self):
         write_json(self._config_arquivo, self.config, indent=1)
+
+    # ----- ferramentas: capturas e conversao de imagens -----
+    @Slot()
+    def capturar_tela(self):
+        ilha = getattr(self.app, "ilha", None)
+        self._captura_reabrir_ilha = bool(ilha is not None and ilha.isVisible())
+        if self._captura_reabrir_ilha:
+            ilha.hide()
+        QTimer.singleShot(120, self._salvar_captura_tela)
+
+    def _salvar_captura_tela(self):
+        try:
+            tela = QGuiApplication.primaryScreen()
+            if tela is None:
+                raise RuntimeError("Não há tela disponível.")
+            imagem = tela.grabWindow(0).toImage()
+            if imagem.isNull():
+                raise RuntimeError("A captura da tela falhou.")
+            pasta = self._memoria / "capturas"
+            pasta.mkdir(parents=True, exist_ok=True)
+            nome = datetime.now().strftime("Captura %Y-%m-%d %H.%M.%S")
+            destino = ferramentas.caminho_livre(pasta, nome, "png")
+            if not imagem.save(str(destino), "PNG"):
+                raise OSError("Não foi possível salvar a captura.")
+            QGuiApplication.clipboard().setImage(imagem)
+            self.ferramentas_prontas.emit(_json({"tipo": "captura", "ok": True, "arquivo": str(destino)}))
+        except Exception as erro:
+            self.ferramentas_prontas.emit(_json({"tipo": "captura", "ok": False, "erro": str(erro)}))
+        finally:
+            ilha = getattr(self.app, "ilha", None)
+            if self._captura_reabrir_ilha and ilha is not None:
+                ilha.show()
+                ilha.raise_()
+            self._captura_reabrir_ilha = False
+
+    @Slot(result=str)
+    def escolher_arquivos_conversao(self):
+        from PySide6.QtWidgets import QFileDialog
+
+        arquivos, _ = QFileDialog.getOpenFileNames(
+            None, "Escolha arquivos para converter", str(Path.home()),
+            "Arquivos compatíveis (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.webp *.mp3 *.m4a *.wav *.flac *.wma *.aac *.ogg *.opus *.mp4 *.mov *.mkv *.avi *.wmv *.webm *.m4v *.3gp *.mts *.mpg);;Todos os arquivos (*)",
+        )
+        self._arquivos_conversao = [str(Path(p)) for p in arquivos if Path(p).is_file()]
+        formatos = ferramentas.opcoes_conversao(self._arquivos_conversao[0]) if self._arquivos_conversao else []
+        for arquivo in self._arquivos_conversao[1:]:
+            formatos = [fmt for fmt in formatos if fmt in ferramentas.opcoes_conversao(arquivo)]
+        return _json({"arquivos": [Path(p).name for p in self._arquivos_conversao], "formatos": formatos})
+
+    @Slot(str)
+    def converter_imagens(self, formato):
+        formato = str(formato).casefold().lstrip(".")
+        if formato not in ferramentas.FORMATOS_IMAGEM or not self._arquivos_conversao:
+            self.ferramentas_prontas.emit(_json({"tipo": "conversao", "ok": False,
+                                                 "erro": "Escolha imagens e um formato de destino."}))
+            return
+        arquivos = tuple(self._arquivos_conversao)
+        self._thread(self._converter_imagens, arquivos, formato)
+
+    def _converter_imagens(self, arquivos, formato):
+        feitos, falhas = [], []
+        for arquivo in arquivos:
+            try:
+                feitos.append(str(ferramentas.converter_arquivo(arquivo, formato)))
+            except Exception as erro:
+                falhas.append(f"{Path(arquivo).name}: {erro}")
+        self.ferramentas_prontas.emit(_json({"tipo": "conversao", "ok": bool(feitos),
+                                             "arquivos": feitos, "falhas": falhas}))
+
+    @Slot()
+    def abrir_pasta_capturas(self):
+        pasta = self._memoria / "capturas"
+        pasta.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(pasta)))
+
+    @Slot()
+    def pedir_notificacoes(self):
+        self._thread(self._emitir_notificacoes, notificacoes_windows.listar)
+
+    @Slot(str)
+    def dispensar_notificacao(self, identificador):
+        self._thread(self._emitir_notificacoes, notificacoes_windows.dispensar, identificador)
+
+    @Slot()
+    def limpar_notificacoes(self):
+        self._thread(self._emitir_notificacoes, notificacoes_windows.limpar)
+
+    def _emitir_notificacoes(self, operacao, *args):
+        resultado = operacao(*args)
+        self.notificacoes_prontas.emit(_json(resultado))
 
     def _abrir_url(self, url):
         QDesktopServices.openUrl(QUrl(url))

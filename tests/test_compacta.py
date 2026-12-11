@@ -118,6 +118,32 @@ def test_tarefas_nao_encerra_o_proprio_app_nem_o_sistema():
     assert "processos" in tarefas.listar()
 
 
+def test_conversor_separa_formatos_e_nunca_reutiliza_o_nome_existente(tmp_path):
+    from pestinha.compacta.ferramentas import caminho_livre, formatos_destino, opcoes_conversao
+
+    original = tmp_path / "foto.png"
+    original.write_bytes(b"orig")
+    (tmp_path / "foto.jpg").write_bytes(b"existente")
+    assert "png" not in formatos_destino(original)
+    assert caminho_livre(tmp_path, "foto", "jpg").name == "foto (2).jpg"
+    assert original.read_bytes() == b"orig"
+    assert opcoes_conversao(original) == formatos_destino(original, opcoes_conversao(original))
+
+
+def test_conversor_real_mantem_original_e_cria_a_imagem_de_destino(tmp_path):
+    from PySide6.QtGui import QImage
+    from pestinha.compacta.ferramentas import converter_imagem
+
+    original = tmp_path / "foto.png"
+    imagem = QImage(8, 8, QImage.Format.Format_RGB32)
+    imagem.fill(0xFF336699)
+    assert imagem.save(str(original), "PNG")
+    bytes_originais = original.read_bytes()
+    destino = converter_imagem(original, "jpg")
+    assert destino.suffix == ".jpg" and destino.is_file()
+    assert original.read_bytes() == bytes_originais
+
+
 def test_wallpapers_urls_livres_e_wallpaper_engine_local(tmp_path):
     assert wallpapers.url_picsum("ps-1015", 1920, 1080) == "https://picsum.photos/id/1015/1920/1080"
     assert wallpapers.url_picsum("diario", 800, 600, date(2026, 12, 10)).endswith("/seed/pestinha-2026-12-10/800/600")
@@ -175,7 +201,13 @@ def test_ilha_compacta_abre_pequena_e_mostra_as_abas(tmp_path):
         abas: document.querySelectorAll('.cp-abas button[data-aba]').length,
         dock: getComputedStyle(document.querySelector('#dock')).display,
         musica: !document.querySelector('.cp-painel[data-aba="musica"]').hidden })"""))
-    assert dados["vista"] == "compacto" and dados["abas"] == 11 and dados["musica"]
+    assert dados["vista"] == "compacto" and dados["abas"] == 13 and dados["musica"]
+    assert _js_pagina(ilha, """(() => {
+      window.nucleoCompacta.abrirBusca();
+      return document.querySelector('#nucleo').dataset.vista === 'compacto'
+        && document.querySelector('.cp-painel[data-aba="busca"]').hidden === false
+        && window.nucleoCompacta.aba() === 'busca';
+    })()""") is True
     assert dados["largura"] < 480 and dados["dock"] == "none"
     _js_pagina(ilha, "window.nucleoCompacta.mostrarAba('calendario'); 1")
     dias = _js_pagina(ilha, "document.querySelectorAll('#cp-cal-grade button').length")

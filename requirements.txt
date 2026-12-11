@@ -24,6 +24,9 @@ pywin32>=305; sys_platform == "win32"
 # Windows: música tocando (sessão de mídia do sistema, cartão da ilha); versão publicada em 2025-06-06
 winrt-Windows.Media.Control[all]==3.2.1; sys_platform == "win32"
 winrt-Windows.Storage.Streams[all]==3.2.1; sys_platform == "win32"
+# UserNotificationListener para notificações recebidas (só funciona com identidade MSIX).
+winrt-Windows.UI.Notifications[all]==3.2.1; sys_platform == "win32"
+winrt-Windows.UI.Notifications.Management[all]==3.2.1; sys_platform == "win32"
 # Volume por aplicativo (Spotify/Chrome), sem alterar o volume mestre do Windows
 pycaw>=20240210; sys_platform == "win32"
 # macOS: janelas (Quartz), programa em primeiro plano (AppKit) e atalho teclado

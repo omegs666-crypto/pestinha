@@ -7,6 +7,7 @@ Só envia título, artista, álbum e duração ao lrclib.net, uma vez por faixa,
 """
 
 import re
+import unicodedata
 
 import requests
 
@@ -85,6 +86,52 @@ def _sincronizada(item):
     return linhas or None
 
 
+def _normalizar_comparacao(texto):
+    texto = unicodedata.normalize("NFKD", str(texto or "").casefold())
+    texto = "".join(c for c in texto if not unicodedata.combining(c))
+    return " ".join(re.sub(r"[^\w]+", " ", texto).split())
+
+
+def _titulo_compativel(escolhido, retornado, artista):
+    alvo = {_normalizar_comparacao(escolhido),
+            _normalizar_comparacao(limpar_termos(escolhido, artista)[0])}
+    titulo, _ = limpar_termos(retornado, artista)
+    return bool(alvo & {_normalizar_comparacao(retornado), _normalizar_comparacao(titulo)})
+
+
+def _artista_compativel(escolhido, retornado):
+    escolhido = _normalizar_comparacao(escolhido)
+    retornado = _normalizar_comparacao(retornado)
+    if not escolhido or not retornado:
+        return False
+    if escolhido == retornado:
+        return True
+    # LRCLIB may append guest artists that Spotify lists separately.
+    base = re.split(r"\b(?:feat|ft|featuring)\b", retornado, maxsplit=1)[0].strip()
+    return escolhido == base
+
+
+def _corresponde_faixa(item, titulo, artista, duracao_s):
+    if not isinstance(item, dict):
+        return False
+    titulo_lrc = str(item.get("trackName") or "").strip()
+    artista_lrc = str(item.get("artistName") or "").strip()
+    if not titulo_lrc or not artista_lrc:
+        return False
+    if not _titulo_compativel(titulo, titulo_lrc, artista):
+        return False
+    if not _artista_compativel(artista, artista_lrc):
+        return False
+    if duracao_s:
+        try:
+            duracao_lrc = float(item.get("duration"))
+        except (TypeError, ValueError):
+            return False
+        if abs(duracao_lrc - float(duracao_s)) > FOLGA_DURACAO_S:
+            return False
+    return True
+
+
 def _json(sessao, url, params):
     resposta = sessao.get(url, params=params, timeout=TIMEOUT_S)
     if resposta.status_code == 404:
@@ -96,8 +143,7 @@ def _json(sessao, url, params):
 def _buscar(sessao, titulo, artista, duracao_s):
     itens = _json(sessao, f"{BASE}/search", {"artist_name": artista, "track_name": titulo}) or []
     for item in itens if isinstance(itens, list) else []:
-        d = float(item.get("duration") or 0)
-        if duracao_s and abs(d - duracao_s) > FOLGA_DURACAO_S:
+        if not _corresponde_faixa(item, titulo, artista, duracao_s):
             continue
         linhas = _sincronizada(item)
         if linhas:
@@ -114,7 +160,7 @@ def buscar_letras(titulo, artista, album="", duracao_s=0.0, sessao=None):
     sessao.headers.setdefault("User-Agent", USER_AGENT)
     exata = _json(sessao, f"{BASE}/get", {"artist_name": artista, "track_name": titulo,
                                           "album_name": album or "", "duration": int(duracao_s or 0)})
-    linhas = _sincronizada(exata) if isinstance(exata, dict) else None
+    linhas = _sincronizada(exata) if _corresponde_faixa(exata, titulo, artista, duracao_s) else None
     if linhas:
         return linhas
     linhas = _buscar(sessao, titulo, artista, duracao_s)

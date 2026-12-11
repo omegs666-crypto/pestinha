@@ -83,7 +83,7 @@ from .sense import senses
 from .sense.timeline import TimelineRecorder
 from .ui.float_manager import FloatManager
 from .ui.web_island import criar_ilha
-from .ui.ui import PanicHotkey, Tray
+from .ui.ui import PanicHotkey, SearchHotkey, Tray
 from .world.mischief import MischiefEngine
 
 MAX_DT = 2.0          # s: um atraso maior que isso (suspensão) não vira tempo de rede
@@ -224,6 +224,11 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
                     "dormindo": False, "fugas": self.castigo.vitorias["fugir"],
                     "emocao": None}
         self.ilha = criar_ilha(self)                # ilha no topo: WebEngine (Coucou) ou nativa como fallback
+        self.busca_hotkey = None
+        abrir_busca = getattr(self.ilha, "abrir_busca", None)
+        if callable(abrir_busca):
+            self.busca_hotkey = SearchHotkey()
+            self.busca_hotkey.pressed.connect(abrir_busca)
 
         # ----- modo um-persona-só: ele mora na ilha e sai quando você arrasta -----
         self._solo_livre = False    # False = descansando na ilha (só o mascote aparece)
@@ -277,6 +282,8 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
             problems.append(f"sem permissão para gravar em {self.paths.memory}: o que ele aprender será perdido ao fechar")
         if not self.hotkey.ok:
             problems.append(f"atalho de pânico {config.PANIC_HOTKEY_TEXT} já está em uso por outro programa")
+        if self.busca_hotkey is not None and not self.busca_hotkey.ok:
+            problems.append("Alt+Espaço não foi registrado; outro atalho pode estar usando essa combinação")
         if problems:
             self.tray.icon.showMessage(config.APP_NOME,"\n".join(problems), QSystemTrayIcon.Warning, 6000)
         if self.perms["ativo"]:

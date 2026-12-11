@@ -51,7 +51,7 @@ def test_hub_so_altera_chaves_permitidas(tmp_path, monkeypatch):
     ponte.hub_definir("executar_algo", "true")                   # fora da lista: ignorado
     assert "executar_algo" not in app.perms
     assert {"ilha_musica_auto", "letras_online", "jorge_visao"} <= HUB_CHAVES
-    assert len(ABAS_COMPACTA) == 11
+    assert len(ABAS_COMPACTA) == 13
     assert {"monitor", "calendario", "tarefas"} <= set(ATALHOS_INICIO)
     assert "home_atalhos" in HUB_CHAVES
     ponte.shutdown()

@@ -10,7 +10,7 @@ import os
 
 import psutil
 
-from ._comum import atalho_pynput, rodar
+from ._comum import atalho_pynput, atalho_pynput_busca, rodar
 
 LARGURA_MINIMA, ALTURA_MINIMA = 120, 60
 
@@ -108,3 +108,8 @@ def com_foco_nativo(janela_id):
 def iniciar_atalho(callback):
     """Registra Ctrl+Alt+Shift+B pelo pynput; devolve True se conseguiu."""
     return atalho_pynput(callback)
+
+
+def iniciar_atalho_busca(callback):
+    """Registra Alt+Space pelo pynput; requer permissão global do servidor gráfico."""
+    return atalho_pynput_busca(callback)

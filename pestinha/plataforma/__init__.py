@@ -40,6 +40,7 @@ janelas_visiveis = _backend.janelas_visiveis
 sem_foco_nativo = _backend.sem_foco_nativo
 com_foco_nativo = _backend.com_foco_nativo
 iniciar_atalho = _backend.iniciar_atalho
+iniciar_atalho_busca = getattr(_backend, "iniciar_atalho_busca", lambda callback: False)
 
 TEM_INICIO_AUTOMATICO = hasattr(_backend, "definir_inicio_com_sistema")
 inicia_com_sistema = getattr(_backend, "inicia_com_sistema", lambda: False)

@@ -29,3 +29,20 @@ def atalho_pynput(callback):
         log(f"[pânico] não deu para registrar o atalho: {error}")
         return False
     return True
+
+
+def atalho_pynput_busca(callback):
+    """Alt+Space global via pynput; devolve False quando o listener não está disponível."""
+    try:
+        from pynput import keyboard
+    except Exception as error:
+        log(f"[busca] pynput indisponível para Alt+Espaço: {type(error).__name__}")
+        return False
+    try:
+        listener = keyboard.GlobalHotKeys({"<alt>+<space>": callback})
+        listener.daemon = True
+        listener.start()
+    except Exception as error:
+        log(f"[busca] não deu para registrar Alt+Espaço: {type(error).__name__}")
+        return False
+    return True

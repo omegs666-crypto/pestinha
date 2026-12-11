@@ -173,13 +173,67 @@ def test_lrclib_busca_exata_e_cai_para_busca_pela_duracao():
             self.urls.append(url)
             if url.endswith("/get"):
                 return Resposta(404, None)
-            return Resposta(200, [{"duration": 300, "syncedLyrics": "[00:01.00]errada"},
-                                  {"duration": 196.5, "syncedLyrics": "[00:00.71]certa"}])
+            return Resposta(200, [
+                {"trackName": "\u52c7\u8005", "artistName": "YOASOBI", "duration": 300,
+                 "syncedLyrics": "[00:01.00]errada"},
+                {"trackName": "\u52c7\u8005", "artistName": "YOASOBI", "duration": 196.5,
+                 "syncedLyrics": "[00:00.71]certa"},
+            ])
 
     sessao = Sessao()
     assert lrc.buscar_letras("勇者", "YOASOBI", "", 196, sessao=sessao) == [(710, "certa")]
     assert sessao.urls[0].endswith("/get") and sessao.urls[1].endswith("/search")
     assert lrc.buscar_letras("", "x", sessao=sessao) == []
+
+
+def test_lrclib_descarta_resultados_com_metadados_de_outra_faixa():
+    from pestinha.sense import letras_lrclib as lrc
+
+    class Resposta:
+        status_code = 200
+
+        def __init__(self, dados):
+            self.dados = dados
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self.dados
+
+    class Sessao:
+        headers = {}
+
+        def get(self, url, params=None, timeout=None):
+            if url.endswith("/get"):
+                return Resposta({"trackName": "Outra", "artistName": "YOASOBI", "duration": 196,
+                                 "syncedLyrics": "[00:00.10]letra errada"})
+            return Resposta([
+                {"trackName": "Outra", "artistName": "YOASOBI", "duration": 196,
+                 "syncedLyrics": "[00:00.10]letra errada"},
+                {"trackName": "勇者", "artistName": "YOASOBI", "duration": 196.5,
+                 "syncedLyrics": "[00:00.71]letra certa"},
+            ])
+
+    assert lrc.buscar_letras("勇者", "YOASOBI", duracao_s=196, sessao=Sessao()) == [(710, "letra certa")]
+
+
+def test_identidade_da_midia_separa_edicoes_com_album_ou_duracao_diferentes():
+    from pestinha.ui.web_bridge import _identidade_midia
+
+    base = {"app": "Spotify", "titulo": "Faixa", "artista": "Artista", "album": "Ao vivo", "duracao": 180}
+    assert _identidade_midia(base) != _identidade_midia({**base, "album": "Estúdio"})
+    assert _identidade_midia(base) != _identidade_midia({**base, "duracao": 181})
+
+
+def test_notificacoes_informam_a_exigencia_de_msix_e_separam_titulo_do_corpo(monkeypatch):
+    from pestinha.sense import notificacoes_windows as notificacoes
+
+    monkeypatch.setattr(notificacoes, "tem_identidade_pacote", lambda: False)
+    assert notificacoes.listar() == {"estado": "requer_msix", "itens": []}
+    assert notificacoes.dividir_texto(["  Alerta  ", "", "Linha 1", "Linha 2"]) == (
+        "Alerta", "Linha 1\nLinha 2"
+    )
 
 
 def test_volume_midia_altera_so_a_sessao_do_app(monkeypatch):

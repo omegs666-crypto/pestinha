@@ -417,3 +417,13 @@ class PanicHotkey(QObject):
         """Registra o atalho de pânico pela plataforma; `ok` diz se o sistema aceitou o atalho."""
         super().__init__()
         self.ok = plataforma.iniciar_atalho(self.pressed.emit)
+
+
+class SearchHotkey(QObject):
+    """Registra Alt+Space pela plataforma e entrega o evento ao Qt por sinal."""
+
+    pressed = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self.ok = plataforma.iniciar_atalho_busca(self.pressed.emit)

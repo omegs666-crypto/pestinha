@@ -45,7 +45,14 @@ def travar_instancia(paths):
     trava.setStaleLockTime(0)       # enquanto a cópia estiver viva a trava vale
     if trava.tryLock(0):
         return trava
-    ok, pid, _host, _app = trava.getLockInfo()
+    info = trava.getLockInfo()
+    if len(info) == 4:
+        ok, pid, _host, _app = info
+    elif len(info) == 3:
+        pid, _host, _app = info
+        ok = bool(pid)
+    else:
+        return None
     if not ok or psutil.pid_exists(pid):
         return None
     QFile.remove(caminho)           # a cópia que criou a trava já caiu: recupera a trava

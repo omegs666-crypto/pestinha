@@ -30,6 +30,8 @@
   let G = null;          // ganchos do ilha.js
   let C = null;          // objeto `compacta` do QWebChannel
   let aba = 'musica';
+  let buscaPendente = false;
+  let notificacoesAtivas = false;
   const ativos = () => G && G.vista() === 'compacto';
 
   /* ======================= abas ======================= */
@@ -40,7 +42,8 @@
     const entrar = { busca: () => { $('#cp-busca').focus(); buscar(); }, calendario: pintarCalendario,
       notas: carregarNotas, prateleira: pedirPrateleira, wallpapers: () => pedirWallpapers(secaoWall, 1),
       clipboard: pedirClipboard, controles: pedirControles, tempo: pedirTempo, tarefas: pedirTarefas,
-      ia: pintarIAs, musica: pintarMusica };
+      ia: pintarIAs, musica: pintarMusica, ferramentas: () => {} };
+    entrar.notificacoes = pedirNotificacoes;
     if (entrar[nome]) entrar[nome]();
   }
   $$('.cp-abas button[data-aba]').forEach(b => b.addEventListener('click', () => mostrarAba(b.dataset.aba)));
@@ -447,9 +450,66 @@
   }
   setInterval(() => { if (ativos() && aba === 'tarefas') pedirTarefas(); }, 2500);
 
+  function ferramentasResposta(texto) {
+    const d = JSON.parse(texto || '{}');
+    if (d.tipo === 'arquivos') {
+      $('#cp-converter-arquivos').replaceChildren(...(d.arquivos || []).map(n => el('li', '', n)));
+      $('#cp-converter-formato').replaceChildren(...(d.formatos || []).map(f => {
+        const o = el('option', '', f.toUpperCase()); o.value = f; return o;
+      }));
+      $('#cp-converter-executar').disabled = !(d.arquivos || []).length || !(d.formatos || []).length;
+      $('#cp-ferramentas-estado').textContent = d.arquivos?.length
+        ? (d.formatos?.length ? `${d.arquivos.length} arquivo(s) selecionado(s).`
+          : 'Sem formato disponível; áudio/vídeo requer FFmpeg.')
+        : 'Selecione arquivos de imagem, áudio ou vídeo.';
+      return;
+    }
+    const nome = p => String(p || '').split(/[\\/]/).pop();
+    const feitos = (d.arquivos || []).map(nome).join(', ');
+    $('#cp-ferramentas-estado').textContent = d.tipo === 'captura'
+      ? (d.ok ? `Captura salva: ${nome(d.arquivo)}` : (d.erro || 'Captura falhou.'))
+      : (d.ok ? `Convertido: ${feitos}${d.falhas?.length ? ` · Falhas: ${d.falhas.join(' · ')}` : ''}`
+        : ((d.falhas || []).join(' · ') || d.erro || 'Conversão falhou.'));
+  }
+  $('#cp-capturar').addEventListener('click', () => C && C.capturar_tela());
+  $('#cp-capturas-pasta').addEventListener('click', () => C && C.abrir_pasta_capturas());
+  $('#cp-converter-escolher').addEventListener('click', () => C && C.escolher_arquivos_conversao(ferramentasResposta));
+  $('#cp-converter-executar').addEventListener('click', () => C && C.converter_imagens($('#cp-converter-formato').value));
+
+  function pedirNotificacoes() { if (C) C.pedir_notificacoes(); }
+  function pintarNotificacoes(texto) {
+    const d = JSON.parse(texto || '{}'), lista = $('#cp-notif-lista');
+    const mensagens = {
+      requer_msix: 'Para ler notificações recebidas, instale Pestinha como pacote MSIX com a capacidade necessária.',
+      sem_permissao: 'A permissão de notificações foi negada no Windows. Altere-a nas Configurações do sistema.',
+      componente_ausente: 'O componente WinRT de notificações não está instalado nesta distribuição.',
+      nao_windows: 'O leitor de notificações está disponível apenas no Windows.',
+      indisponivel: 'O Windows não conseguiu acessar as notificações agora.',
+      id_invalido: 'A notificação selecionada não é válida.',
+    };
+    notificacoesAtivas = d.estado === 'disponivel';
+    $('#cp-notif-estado').textContent = mensagens[d.estado] || `${(d.itens || []).length} notificação(ões).`;
+    $('#cp-notif-limpar').hidden = !notificacoesAtivas || !(d.itens || []).length;
+    lista.replaceChildren();
+    if (notificacoesAtivas && !(d.itens || []).length) lista.append(el('li', 'cp-vazio', 'Nenhuma notificação pendente.'));
+    (d.itens || []).forEach(item => {
+      const li = el('li', 'cp-notif-item');
+      const texto = el('span', 'cp-notif-texto');
+      texto.append(el('b', '', item.titulo), el('small', '', item.app), el('span', '', item.corpo));
+      const fechar = el('button', 'cp-x', '×');
+      fechar.type = 'button'; fechar.title = 'Dispensar notificação';
+      fechar.addEventListener('click', () => C && C.dispensar_notificacao(item.id));
+      li.append(texto, fechar); lista.append(li);
+    });
+  }
+  $('#cp-notif-atualizar').addEventListener('click', pedirNotificacoes);
+  $('#cp-notif-limpar').addEventListener('click', () => C && C.limpar_notificacoes());
+  setInterval(() => { if (ativos() && aba === 'notificacoes' && notificacoesAtivas) pedirNotificacoes(); }, 15000);
+
   /* ======================= ligação com o ilha.js ======================= */
   function conectar(objeto) {
     C = objeto;
+    if (buscaPendente) { buscaPendente = false; buscar(); }
     C.lembretes_mudaram.connect(t => { lembretes = JSON.parse(t || '[]'); if (aba === 'calendario') pintarCalendario(); });
     C.lembrete_aviso.connect(t => {
       const item = JSON.parse(t || '{}');
@@ -469,6 +529,9 @@
     C.wallpaper_estado.connect(t => { $('#cp-wall-estado').textContent = t; });
     C.controles_prontos.connect(pintarControles);
     C.tarefas_prontas.connect(pintarTarefas);
+    C.ferramentas_prontas.connect(ferramentasResposta);
+    C.notificacoes_prontas.connect(pintarNotificacoes);
+    if (aba === 'notificacoes') pedirNotificacoes();
     carregarLembretes();
   }
   // o hub decide quais abas aparecem; a aba aberta nunca fica escondida
@@ -480,5 +543,14 @@
     G = ganchos;
     mostrarAba('musica');
   }
-  window.nucleoCompacta = { conectar, iniciar, mostrarAba, abas, aba: () => aba };
+  function abrirBusca() {
+    if (!G) return false;
+    G.abrir(true);
+    G.mostrarVista('compacto');
+    mostrarAba('busca');
+    if (!C) buscaPendente = true;
+    setTimeout(() => { $('#cp-busca').focus(); $('#cp-busca').select(); }, 80);
+    return true;
+  }
+  window.nucleoCompacta = { conectar, iniciar, mostrarAba, abas, abrirBusca, aba: () => aba };
 })();

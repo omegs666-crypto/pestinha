@@ -21,6 +21,7 @@ SHELL_CLASSES = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"
 MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_NOREPEAT = 0x1, 0x2, 0x4, 0x4000
 WM_HOTKEY = 0x0312
 HOTKEY_ID = 0xB0DD
+HOTKEY_BUSCA_ID = 0xB0DE
 
 CHAVE_INICIO = r"Software\Microsoft\Windows\CurrentVersion\Run"
 VALOR_INICIO = "Pestinha"
@@ -229,5 +230,29 @@ def iniciar_atalho(callback):
                 callback()
 
     threading.Thread(target=laco, daemon=True).start()
+    pronto.wait(2.0)
+    return resultado["ok"]
+
+
+def iniciar_atalho_busca(callback):
+    """Registra Alt+Space numa fila própria; devolve False se o sistema recusar."""
+    pronto = threading.Event()
+    resultado = {"ok": False}
+
+    def laco():
+        user32 = ctypes.windll.user32
+        resultado["ok"] = bool(user32.RegisterHotKey(
+            None, HOTKEY_BUSCA_ID, MOD_ALT | MOD_NOREPEAT, 0x20
+        ))
+        pronto.set()
+        if not resultado["ok"]:
+            log("[busca] Alt+Espaço não foi registrado (atalho já reservado?)")
+            return
+        msg = wintypes.MSG()
+        while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            if msg.message == WM_HOTKEY and msg.wParam == HOTKEY_BUSCA_ID:
+                callback()
+
+    threading.Thread(target=laco, daemon=True, name="pestinha-busca-hotkey").start()
     pronto.wait(2.0)
     return resultado["ok"]

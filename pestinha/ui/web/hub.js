@@ -23,6 +23,8 @@
     ['controles', 'Controles rápidos', 'Volume, mudo, brilho e atalhos para as Configurações.'],
     ['tempo', 'Tempo de tela', 'Quanto tempo cada programa ficou em uso.'],
     ['tarefas', 'Tarefas', 'Processos que mais usam CPU e memória, com opção de encerrar.'],
+    ['ferramentas', 'Ferramentas', 'Capturas e conversão local de imagens; áudio/vídeo com FFmpeg.'],
+    ['notificacoes', 'Notificações', 'Notificações recebidas pelo Windows; exige identidade MSIX.'],
   ];
   const PAGINAS = [
     ['monitor', 'Monitor', 'Espectro, gráficos de atividade e narrador.', 'monitor'],

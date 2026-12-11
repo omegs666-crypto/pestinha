@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QApplication
 from quickmachotkey import quickHotKey, mask
 from quickmachotkey.constants import (
     kVK_ANSI_B,
+    kVK_Space,
     controlKey,
     optionKey,
     shiftKey,
@@ -23,6 +24,7 @@ LARGURA_MINIMA, ALTURA_MINIMA = 120, 60
 OPCOES_NA_TELA = (1 << 0) | (1 << 4)        # OnScreenOnly | ExcludeDesktopElements
 JANELA_NULA = 0
 _hotkey = None
+_hotkey_busca = None
 
 def _quartz():
     """Carrega o módulo Quartz (pyobjc); devolve None se não estiver instalado."""
@@ -174,5 +176,26 @@ def iniciar_atalho(callback):
         app.aboutToQuit.connect(_hotkey.unregister)
         return True
 
+    except Exception:
+        return False
+
+
+def iniciar_atalho_busca(callback):
+    """Registra Option+Space (o equivalente a Alt+Space) pelo QuickMacHotKey."""
+    global _hotkey_busca
+
+    if _hotkey_busca is not None:
+        return True
+    if threading.current_thread() is not threading.main_thread() or (
+        app := QApplication.instance()
+    ) is None:
+        return False
+    try:
+        _hotkey_busca = quickHotKey(
+            virtualKey=kVK_Space,
+            modifierMask=mask(optionKey),
+        )(lambda: callback())
+        app.aboutToQuit.connect(_hotkey_busca.unregister)
+        return True
     except Exception:
         return False

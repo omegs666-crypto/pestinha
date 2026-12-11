@@ -47,7 +47,7 @@ HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_his
               "ilha_relogio", "ilha_mascote", "ilha_ocultar_sozinha", "ilha_estilo", "compacta_abas",
               "home_atalhos"}
 ABAS_COMPACTA = ("musica", "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
-                 "controles", "tempo", "tarefas")
+                 "controles", "tempo", "tarefas", "ferramentas", "notificacoes")
 ATALHOS_INICIO = ("monitor", "som", "grade", "fluxos", "cerebro", "painel", "neural", "chat", "musica",
                   "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
                   "controles", "tempo", "tarefas")
@@ -61,6 +61,20 @@ def _percentual(valor):
         return round(min(1.0, max(0.0, float(valor))) * 100)
     except (TypeError, ValueError):
         return 0
+
+
+def _identidade_midia(dados):
+    campos = [str(dados.get(chave) or "").strip() for chave in ("app", "titulo", "artista")]
+    album = str(dados.get("album") or "").strip()
+    if album:
+        campos.append(album)
+    try:
+        duracao = round(float(dados.get("duracao") or 0), 2)
+    except (TypeError, ValueError):
+        duracao = 0
+    if duracao:
+        campos.append(str(duracao))
+    return "|".join(campos)
 
 
 class Ponte(QObject):
@@ -658,7 +672,7 @@ class Ponte(QObject):
             if not reemissao:
                 self._midia_falhas_leitura = 0
                 self._midia_dados = dict(dados)
-            identidade = "|".join(str(dados.get(chave) or "") for chave in ("app", "titulo", "artista"))
+            identidade = _identidade_midia(dados)
             if identidade != self._midia_identidade:
                 self._midia_identidade = identidade
                 self._letras_spotify_cache = None
@@ -942,7 +956,12 @@ class Ponte(QObject):
 
     def _abas_compacta(self):
         salvas = str(self.app.perms.get("compacta_abas", "") or "")
-        return [aba for aba in ABAS_COMPACTA if aba in salvas.split(",")]
+        escolhidas = salvas.split(",")
+        antigas = {"musica", "busca", "ia", "calendario", "notas", "prateleira", "wallpapers",
+                   "clipboard", "controles", "tempo", "tarefas"}
+        if set(escolhidas) == antigas:
+            escolhidas.extend(("ferramentas", "notificacoes"))
+        return [aba for aba in ABAS_COMPACTA if aba in escolhidas]
 
     def _atalhos_inicio(self):
         salvas = str(self.app.perms.get("home_atalhos", "") or "")

@@ -72,7 +72,7 @@ DEFAULT_PERMISSIONS = {
     "clipboard_historico": False,  # guarda o histórico do que você copia (só texto, na pasta memory/)
     "ilha_musica_auto": True,      # ao tocar música no Spotify, a ilha entra no modo música sozinha
     "jorge_visao": True,           # o Jorge analisa imagens anexadas no chat (modelo local com visão)
-    "compacta_abas": "musica,busca,ia,calendario,notas,prateleira,wallpapers,clipboard,controles,tempo,tarefas",
+    "compacta_abas": "musica,busca,ia,calendario,notas,prateleira,wallpapers,clipboard,controles,tempo,tarefas,ferramentas,notificacoes",
     "home_atalhos": "",            # atalhos escolhidos no Hub para a tela principal clássica
 }
 

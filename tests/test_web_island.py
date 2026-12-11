@@ -606,9 +606,11 @@ def test_letras_online_trazem_tempos_por_linha(tmp_path, monkeypatch):
     monkeypatch.setattr(ponte, "_sincronizar_captura", lambda: None)
     ponte.midia.connect(lambda t: emitidos.append(json.loads(t) if t else None))
     faixa = {"app": "Spotify", "titulo": "勇者", "artista": "YOASOBI", "tocando": True, "duracao": 196}
+    from pestinha.ui.web_bridge import _identidade_midia
+    identidade = _identidade_midia(faixa)
     ponte._midia_lida(dict(faixa))
-    assert pedidos == ["Spotify|勇者|YOASOBI"] and emitidos[-1]["letras_estado"] == "aguardando"
-    ponte._letras_online_resultados.put(("Spotify|勇者|YOASOBI", [(710, "まるで"), (3030, "終わり")]))
+    assert pedidos == [identidade] and emitidos[-1]["letras_estado"] == "aguardando"
+    ponte._letras_online_resultados.put((identidade, [(710, "まるで"), (3030, "終わり")]))
     ponte._reemitir_midia()
     ultimo = emitidos[-1]
     assert ultimo["letras"] == ["まるで", "終わり"] and ultimo["letras_tempos"] == [710, 3030]
