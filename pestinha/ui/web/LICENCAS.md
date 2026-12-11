@@ -11,3 +11,13 @@
 - O Moxen *Grabadora* serviu só de referência de layout para a aba Som (cronômetro, onda, medidor de
   LEDs, botão central e lista de marcas). O código do gravador foi escrito do zero; nada foi copiado.
 - O Moxen *Centro* (controles) foi removido: a aba Controles agora é nativa do Núcleo.
+- **Ilha compacta** (`compacta.js`, `compacta.css`, `pestinha/compacta/`): funcionalidades inspiradas no
+  **PixelPerch** (https://github.com/Rover1218/PixelPerch, licença MIT, © 2026 Rover1218). O código é
+  próprio, em Python/JS; a lógica de letras LRC (`pestinha/sense/letras_lrclib.py`) foi adaptada de
+  `src/music/lyrics.rs` do PixelPerch, com atribuição. A licença MIT completa do PixelPerch está em
+  `LICENSE-PixelPerch.txt` (nesta pasta, distribuído com o app).
+- **Logos de IA** (`marcas/*.svg`): Lobe Icons (MIT, © 2023 LobeHub), copiados do PixelPerch com a licença
+  em `marcas/LICENSE.txt`. As marcas pertencem aos seus donos (OpenAI, Anthropic, Google etc.) e são usadas só
+  para indicar o serviço que o botão abre.
+- **Wallpapers:** nenhuma imagem é distribuída com o app. As fotos vêm do Picsum (Unsplash License); Wallhaven,
+  Bing e seções de anime/Ghibli do PixelPerch **não** foram usados por causa de direitos de terceiros.

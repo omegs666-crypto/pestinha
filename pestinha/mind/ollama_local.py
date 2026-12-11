@@ -528,6 +528,14 @@ class OllamaLocal(QObject):
         with self._tasks_lock:
             self._tasks.discard(task)
 
+    def cancel_speech(self):
+        """Cancela as sínteses de voz em andamento (a parada forçada do áudio)."""
+        with self._tasks_lock:
+            tasks = tuple(self._tasks)
+        for task in tasks:
+            if task.operation == "speech":
+                task.cancel()
+
     def cancel_chat(self):
         """Cancela streams de chat ativos sem bloquear a thread da interface."""
         with self._tasks_lock:

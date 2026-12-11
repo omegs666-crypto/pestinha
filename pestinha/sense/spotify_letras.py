@@ -31,9 +31,28 @@ def _janela_spotify():
     return janelas[0] if janelas else None
 
 
+def _luminancia(cor):
+    """COLORREF do UIA (0x00BBGGRR) → brilho 0..255."""
+    r, g, b = cor & 0xFF, (cor >> 8) & 0xFF, (cor >> 16) & 0xFF
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
 def _indice_destaque(cores):
-    destacados = [i for i, cor in enumerate(cores) if cor is not None and cor >= 0xE0E0E0]
-    return destacados[0] if len(destacados) == 1 else -1
+    """Linha que o Spotify está cantando, pela cor do texto.
+
+    Na tela de letras, a linha atual é a mais clara; as já cantadas podem ficar claras também
+    e as próximas, escuras. Por isso vale a última linha do bloco claro, ou a mais clara de todas.
+    """
+    brilhos = [(_luminancia(c) if isinstance(c, int) and c >= 0 else None) for c in cores]
+    validos = [b for b in brilhos if b is not None]
+    if not validos or max(validos) < 200 or max(validos) - min(validos) < 24:
+        return -1
+    claros = [i for i, b in enumerate(brilhos) if b is not None and b >= max(validos) - 6]
+    if len(claros) == 1:
+        return claros[0]
+    if claros == list(range(claros[0], claros[-1] + 1)):
+        return claros[-1]
+    return -1
 
 
 def ler_letras_spotify():

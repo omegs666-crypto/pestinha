@@ -67,6 +67,9 @@ DEFAULT_PERMISSIONS = {
     "ilha_relogio": True,      # aparência da ilha: data e hora
     "ilha_midia": True,        # aparência da ilha: cartão de música (sessão de mídia do Windows)
     "ilha_ocultar_sozinha": True,  # sem uso por 5 min, a ilha vira a faixa do rodapé (passar o mouse espia)
+    "ilha_estilo": "classica",  # "classica" (painel completo) ou "compacta" (abas de ícones, estilo PixelPerch)
+    "letras_online": False,    # letras sincronizadas do LRCLIB (envia título/artista da faixa ao lrclib.net)
+    "clipboard_historico": False,  # guarda o histórico do que você copia (só texto, na pasta memory/)
 }
 
 # (chave, rótulo, descrição) na ordem da tela inicial

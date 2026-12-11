@@ -122,29 +122,12 @@ def _status_sessao(sessao):
 
 
 def selecionar_sessao(sessoes, atual=None, preferido=None):
-    """Permite escolher um player; sem escolha, prioriza Spotify e depois o ativo do Windows."""
+    """Só o Spotify é exibido no cartão; outros players (navegador etc.) são ignorados."""
     lista = list(sessoes or [])
     if atual is not None and all(sessao is not atual for sessao in lista):
         lista.append(atual)
-    entradas = [
-        (sessao, _status_sessao(sessao), str(getattr(sessao, "source_app_user_model_id", "") or "").casefold())
-        for sessao in lista
-    ]
-    if preferido:
-        sessao_escolhida = next(
-            (sessao for sessao, _status, app in entradas
-             if nome_aplicativo(app).casefold() == str(preferido).casefold()), None)
-        if sessao_escolhida is not None:
-            return sessao_escolhida
-    spotify = next((sessao for sessao, _status, app in entradas if "spotify" in app), None)
-    if spotify is not None:
-        return spotify
-    if atual is not None and _status_sessao(atual) == STATUS_TOCANDO:
-        return atual
-    outra_tocando = next((sessao for sessao, status, _app in entradas if status == STATUS_TOCANDO), None)
-    if outra_tocando is not None:
-        return outra_tocando
-    return atual or (lista[0] if lista else None)
+    return next((sessao for sessao in lista
+                 if "spotify" in str(getattr(sessao, "source_app_user_model_id", "") or "").casefold()), None)
 
 
 async def _ler_sessao(preferido=None):
@@ -182,10 +165,7 @@ async def _ler_sessao(preferido=None):
     seekavel = bool(getattr(controles, "is_playback_position_enabled", False))
     dados = montar(propriedades.title, propriedades.artist, propriedades.album_title,
                    info.playback_status, capa, sessao.source_app_user_model_id, timeline, seekavel)
-    dados["apps"] = list(dict.fromkeys(
-        nome_aplicativo(getattr(item, "source_app_user_model_id", ""))
-        for item in sessoes if getattr(item, "source_app_user_model_id", "")
-    ))
+    dados["apps"] = ["Spotify"]
     return dados
 
 

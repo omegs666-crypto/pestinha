@@ -4,7 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pestinha · Núcleo</title>
-<link rel="stylesheet" href="ilha.css?v=2026-12-10-personas-musica">
+<link rel="stylesheet" href="ilha.css?v=2026-12-11-compacta">
+<link rel="stylesheet" href="compacta.css?v=2026-12-11-compacta">
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 </head>
 <body>
@@ -45,7 +46,7 @@
             <div class="topo-midia">
               <img class="capa" id="midia-capa" alt="" hidden>
               <div class="texto-midia">
-                <button type="button" class="rotulo midia-fonte" id="midia-app" title="Alternar player">Música</button>
+                <button type="button" class="rotulo midia-fonte" id="midia-app" title="Spotify" disabled>Spotify</button>
                 <div class="titulo" id="midia-titulo">—</div>
                 <div class="sub" id="midia-artista"></div>
               </div>
@@ -67,7 +68,8 @@
               <small id="midia-volume-status"></small>
             </div>
             <div class="midia-letra-preview" id="midia-letra-preview" hidden>
-              <span id="midia-letra-atual"></span>
+              <span class="midia-letra-linhas"><span id="midia-letra-atual"></span><small id="midia-letra-proxima"></small></span>
+              <button type="button" class="pilula" id="midia-letra-online" aria-pressed="false">Online</button>
               <button type="button" class="pilula" id="midia-letra-abrir">Letra</button>
             </div>
           </article>
@@ -149,6 +151,118 @@
         </div>
       </section>
 
+      <!-- Ilha compacta: faixa de ícones e uma função por aba (estilo escolhido em Controles) -->
+      <section class="vista" data-vista="compacto">
+        <nav class="cp-abas" aria-label="Funções da ilha compacta">
+          <button type="button" data-aba="musica" title="Música"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button>
+          <button type="button" data-aba="busca" title="Busca"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+          <button type="button" data-aba="ia" title="IA"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5 13.8 11.3 12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></button>
+          <button type="button" data-aba="calendario" title="Calendário e lembretes"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>
+          <button type="button" data-aba="notas" title="Notas"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M9 11h6M9 15h6"/></svg></button>
+          <button type="button" data-aba="prateleira" title="Prateleira de arquivos e fotos"><svg viewBox="0 0 24 24"><path d="M4 7h16v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M2 7l3-4h14l3 4M10 11h4"/></svg></button>
+          <button type="button" data-aba="wallpapers" title="Papéis de parede"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg></button>
+          <button type="button" data-aba="clipboard" title="Clipboard"><svg viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V2.5h6V4M9 10h6M9 14h4"/></svg></button>
+          <button type="button" data-aba="controles" title="Controles rápidos"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+          <button type="button" data-aba="tempo" title="Tempo de tela"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg></button>
+          <button type="button" data-aba="tarefas" title="Gerenciador de tarefas"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></button>
+          <i class="cp-sep" aria-hidden="true"></i>
+          <button type="button" data-vista-classica="chat" title="Chat com o Jorge"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
+          <button type="button" data-vista-classica="segundaio" title="Mais: monitor, gravador, fluxos, cérebro e controles"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+        </nav>
+
+        <div class="cp-painel" data-aba="musica">
+          <p class="cp-vazio" id="cp-musica-vazia">Abra o Spotify e toque uma música.</p>
+          <div class="cp-musica" id="cp-musica-cheia" hidden>
+            <img class="cp-m-capa" id="cp-m-capa" alt="" hidden>
+            <div class="cp-m-texto"><b id="cp-m-titulo">—</b><span id="cp-m-artista"></span></div>
+            <div class="cp-m-ctl">
+              <button type="button" data-midia="anterior" aria-label="Anterior"><svg viewBox="0 0 16 16"><path d="M4 3v10M13 4v8l-6-4z" fill="currentColor"/></svg></button>
+              <button type="button" class="principal" id="cp-m-play" data-midia="tocar_pausar" aria-label="Tocar ou pausar"><svg class="icone-tocar" viewBox="0 0 16 16"><path d="M5 3v10l8-5z" fill="currentColor"/></svg><svg class="icone-pausar" viewBox="0 0 16 16"><path d="M5 3v10M11 3v10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+              <button type="button" data-midia="proxima" aria-label="Próxima"><svg viewBox="0 0 16 16"><path d="M12 3v10M3 4v8l6-4z" fill="currentColor"/></svg></button>
+            </div>
+            <label class="cp-m-vol" title="Volume do Spotify"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4z"/></svg><input type="range" id="cp-m-volume" min="0" max="100" value="100" aria-label="Volume do Spotify"></label>
+            <canvas class="cp-onda" id="cp-onda" title="Clique para ir até um ponto da música"></canvas>
+            <div class="cp-m-tempos"><span id="cp-m-pos">0:00</span><button type="button" class="pilula" id="cp-m-online" title="Letras com tempo por linha (LRCLIB)">Letras online</button><span id="cp-m-resta"></span></div>
+            <div class="cp-letra"><p id="cp-letra-atual"></p><p id="cp-letra-prox"></p></div>
+          </div>
+        </div>
+
+        <div class="cp-painel" data-aba="busca" hidden>
+          <input type="search" class="cp-campo" id="cp-busca" placeholder="Buscar apps, configurações e arquivos" autocomplete="off">
+          <div class="cp-linha-topo"><span id="cp-busca-rotulo">Recentes</span><button type="button" class="cp-link" id="cp-busca-limpar">Limpar</button></div>
+          <ul class="cp-lista cp-duas" id="cp-busca-lista"></ul>
+        </div>
+
+        <div class="cp-painel" data-aba="ia" hidden><div class="cp-ia-grade" id="cp-ia-grade"></div></div>
+
+        <div class="cp-painel cp-cal" data-aba="calendario" hidden>
+          <div class="cp-cal-esq">
+            <div class="cp-cal-cab"><b id="cp-cal-dia">1</b><span><strong id="cp-cal-semana">—</strong><small id="cp-cal-sub">Hoje</small></span></div>
+            <ul class="cp-lista" id="cp-lembretes"></ul>
+            <input type="text" class="cp-campo" id="cp-lembrete" placeholder="+ ligar pra mãe 18h" autocomplete="off">
+            <small class="cp-dica" id="cp-lembrete-dica">ex.: ligar pra mãe 18h · dentista amanhã 9:30</small>
+          </div>
+          <div class="cp-cal-dir">
+            <div class="cp-cal-nav"><b id="cp-cal-mes">—</b><span><button type="button" id="cp-cal-ant" aria-label="Mês anterior">‹</button><button type="button" id="cp-cal-prox" aria-label="Próximo mês">›</button></span></div>
+            <div class="cp-cal-grade" id="cp-cal-grade"></div>
+          </div>
+        </div>
+
+        <div class="cp-painel" data-aba="notas" hidden>
+          <textarea class="cp-notas" id="cp-notas" placeholder="Escreva aqui. Salva sozinho." spellcheck="true"></textarea>
+          <small class="cp-dica" id="cp-notas-estado">Salvo</small>
+        </div>
+
+        <div class="cp-painel" data-aba="prateleira" hidden>
+          <div class="cp-linha-topo">
+            <span class="cp-seg" id="cp-prat-modo"><button type="button" data-mover="0" class="ativo" title="Arrastar para fora copia o arquivo">Copiar</button><button type="button" data-mover="1" title="Arrastar para fora move o arquivo">Mover</button></span>
+            <button type="button" class="pilula" id="cp-prat-add">Adicionar…</button>
+          </div>
+          <ul class="cp-lista cp-prat" id="cp-prat-lista"></ul>
+        </div>
+
+        <div class="cp-painel" data-aba="wallpapers" hidden>
+          <div class="cp-linha-topo">
+            <span class="cp-chips" id="cp-wall-secoes"><button type="button" data-secao="fotos" class="ativo">Fotos</button><button type="button" data-secao="suas">Suas imagens</button><button type="button" data-secao="engine">Wallpaper Engine</button></span>
+            <label class="cp-switch" title="Uma foto nova por dia"><span>Diário</span><input type="checkbox" id="cp-wall-diario"></label>
+          </div>
+          <div class="cp-wall-grade" id="cp-wall-grade"></div>
+          <div class="cp-linha-base"><small class="cp-dica" id="cp-wall-estado">Fotos livres do Unsplash (via Picsum).</small><button type="button" class="cp-link" id="cp-wall-pasta" hidden>Escolher pasta…</button><button type="button" class="cp-link" id="cp-wall-mais">Mais fotos</button></div>
+        </div>
+
+        <div class="cp-painel" data-aba="clipboard" hidden>
+          <div class="cp-linha-topo">
+            <input type="search" class="cp-campo" id="cp-clip-busca" placeholder="Buscar no que você copiou">
+            <label class="cp-switch" title="Guardar o que você copia (só texto, no PC)"><span>Guardar</span><input type="checkbox" id="cp-clip-liga"></label>
+          </div>
+          <ul class="cp-lista" id="cp-clip-lista"></ul>
+          <div class="cp-linha-base"><small class="cp-dica" id="cp-clip-estado">Fixados (★) ficam mesmo ao limpar.</small><button type="button" class="cp-link" id="cp-clip-limpar">Limpar</button></div>
+        </div>
+
+        <div class="cp-painel" data-aba="controles" hidden>
+          <label class="cp-faixa"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4zm12-1a5 5 0 0 1 0 6"/></svg><input type="range" id="cp-ctl-volume" min="0" max="100" aria-label="Volume geral"><button type="button" class="pilula" id="cp-ctl-mudo">Mudo</button></label>
+          <label class="cp-faixa"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg><input type="range" id="cp-ctl-brilho" min="0" max="100" aria-label="Brilho"></label>
+          <div class="cp-tiles" id="cp-ctl-atalhos">
+            <button type="button" data-atalho="wifi">Wi-Fi ›</button><button type="button" data-atalho="bluetooth">Bluetooth ›</button>
+            <button type="button" data-atalho="luz_noturna">Luz noturna ›</button><button type="button" data-atalho="foco">Foco ›</button>
+            <button type="button" data-atalho="tela">Tela ›</button><button type="button" data-atalho="som">Som ›</button>
+            <button type="button" data-atalho="energia">Energia ›</button><button type="button" data-atalho="projetar">Projetar ›</button>
+            <button type="button" id="cp-ctl-bloquear">Bloquear</button>
+          </div>
+        </div>
+
+        <div class="cp-painel cp-tempo" data-aba="tempo" hidden>
+          <div class="cp-tempo-esq"><small>Hoje</small><b id="cp-tempo-hoje">0 min</b><div class="cp-tempo-semana" id="cp-tempo-semana"></div></div>
+          <ul class="cp-lista cp-barras" id="cp-tempo-apps"></ul>
+        </div>
+
+        <div class="cp-painel" data-aba="tarefas" hidden>
+          <div class="cp-linha-topo"><b id="cp-tar-resumo">—</b></div>
+          <ul class="cp-lista cp-tar" id="cp-tar-lista"></ul>
+          <small class="cp-dica" id="cp-tar-discos"></small>
+        </div>
+      </section>
+
       <!-- Segundaio: tudo que não é rápido vive aqui, fora do início -->
       <section class="vista" data-vista="segundaio">
         <div class="menu-mais">
@@ -210,9 +324,11 @@
           </article>
           <article class="ctl ctl-chaves">
             <span class="rotulo">Aparência da ilha</span>
+            <button type="button" class="chave" data-acao="ilha_compacta" aria-pressed="false"><span>Ilha compacta (abas de ícones)</span><i></i></button>
             <button type="button" class="chave" data-acao="ilha_mascote" aria-pressed="true"><span>Mostrar o rosto do pet</span><i></i></button>
             <button type="button" class="chave" data-acao="ilha_relogio" aria-pressed="true"><span>Mostrar data e hora</span><i></i></button>
             <button type="button" class="chave" data-acao="ilha_midia" aria-pressed="true"><span>Mostrar cartão de música</span><i></i></button>
+            <button type="button" class="chave" data-acao="letras_online" aria-pressed="false"><span>Letras online (LRCLIB)</span><i></i></button>
             <button type="button" class="chave" data-acao="ilha_ocultar_sozinha" aria-pressed="true"><span>Ocultar sozinha após 5 min</span><i></i></button>
             <button type="button" class="pilula" id="limpar-tela">Limpar tela</button>
           </article>
@@ -331,6 +447,7 @@
             <div class="composer">
               <textarea id="entrada" rows="1" placeholder="Fale com o Jorge…" title="Enter envia · Shift+Enter quebra a linha" aria-label="Mensagem para o Jorge"></textarea>
               <span class="onda" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              <button type="button" class="icone-entrada parar-voz" id="parar-voz" aria-label="Parar a voz do Jorge (Esc)" title="Parar a voz (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button>
               <button type="button" class="icone-entrada" id="ouvir" aria-label="Falar com o Jorge" title="Falar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
               <button type="button" class="icone-entrada parar" id="parar" aria-label="Parar a resposta" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg></button>
             </div>          </div>
@@ -375,6 +492,7 @@
     <i class="contagem" id="contagem" aria-hidden="true"></i>
   </div>
 </div>
-<script src="ilha.js?v=2026-12-10-personas-musica"></script>
+<script src="compacta.js?v=2026-12-11-compacta"></script>
+<script src="ilha.js?v=2026-12-11-compacta"></script>
 </body>
 </html>

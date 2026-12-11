@@ -110,6 +110,19 @@ os arquivos antigos e avisa no ícone da bandeja.
 
 ## Música e letras
 
-- O cartão lê metadados da sessão de mídia do Windows. Para o Spotify, pode ler as letras que o próprio aplicativo expõe pela acessibilidade do Windows; esse texto fica em memória, não é enviado a serviços externos nem gravado em arquivo. Se a interface do Spotify não expuser letras para uma faixa, o cartão informa que elas estão indisponíveis.
-- A aba Música não captura nem transcreve o áudio reproduzido. O Parakeet continua disponível para reconhecimento de voz pelo microfone e ditado, sem relação com o player.
-- O controle de volume atua somente nas sessões de áudio do Spotify ou Google Chrome, quando o Windows as disponibiliza; não altera o volume mestre do dispositivo.
+- O cartão mostra somente o Spotify, pela sessão de mídia do Windows (outros players, como o navegador, são ignorados).
+- Letras, por padrão, vêm da tela de letras do próprio Spotify (acessibilidade do Windows), só em memória.
+- **Letras online (desligado por padrão):** ao ligar, o título, o artista, o álbum e a duração da faixa são enviados ao **lrclib.net**, uma vez por faixa, para obter a letra com o tempo de cada linha. Nada sobre você é enviado. Desligue em Controles → Aparência da ilha ou no botão "Online" do cartão.
+- A aba Música não captura nem transcreve o áudio reproduzido. O Parakeet continua disponível para voz e ditado pelo microfone.
+- O volume do cartão atua só na sessão de áudio do Spotify; não altera o volume geral.
+
+## Ilha compacta
+
+Funções opcionais, abertas só quando você usa a aba correspondente:
+
+- **Calendário/lembretes** (`memory/lembretes.json`), **notas** (`memory/notas.md`), **recentes da busca** (`memory/busca_recentes.json`) e **prateleira** (`memory/prateleira.json`, só os caminhos; os arquivos não são copiados) ficam no PC.
+- **Tempo de tela** (`memory/tempo_tela.json`): nome do programa em primeiro plano e o tempo de uso por dia, guardados por 8 dias.
+- **Clipboard** (desligado por padrão): ao ligar, o texto que você copia é guardado em `memory/clipboard.json` (até 60 itens; fixados ficam). Não ligue se você copia senhas.
+- **Wallpapers:** as fotos vêm do picsum.photos (fotos do Unsplash, licença livre); as imagens baixadas ficam em `memory/wallpapers/`. "Suas imagens" e o Wallpaper Engine são lidos só no PC; os itens do Wallpaper Engine são abertos pelo próprio programa.
+- **IA:** os botões só abrem o site escolhido no seu navegador. **Busca** só abre o que ela listou.
+- **Gerenciador de tarefas:** encerrar um programa pede confirmação, e processos do sistema não podem ser encerrados por ali.

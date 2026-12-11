@@ -2,6 +2,8 @@
 
 ## Em desenvolvimento — 2026-12-04
 
+- Ilha compacta (opcional, Clássica continua padrão): 460 × 286, faixa de ícones e uma função por aba — Música, Busca, IA, Calendário com lembretes em linguagem natural, Notas, Prateleira de arquivos/fotos, Wallpapers (Unsplash, suas imagens, Wallpaper Engine local), Clipboard, Controles rápidos, Tempo de tela e Tarefas. Funcionalidades inspiradas no PixelPerch (MIT).
+- Música: só Spotify; letras com tempo por linha pelo LRCLIB (opcional) e linha atual/próxima calculadas pelo relógio da faixa; reserva pela tela de letras do Spotify relida a cada 2 s.
 - Mídia/áudio: parar a captura loopback não bloqueia mais a interface enquanto o WASAPI termina a leitura; níveis enviados à ilha limitados a 15 Hz para evitar sobrecarregar o WebEngine.
 - Ilha flutuante: corrigido o modo Música para os personas saltarem e desaparecerem somente enquanto uma mídia toca; ao pausar/parar, reaparecem com animação. Fora da reprodução, ficam visíveis normalmente.
 - Mídia Spotify: o relógio do progresso não é mais reiniciado por atualização de letra, volume ou capa; reancora somente quando a faixa, o estado de reprodução ou a posição informada pelo Windows muda.
@@ -40,6 +42,15 @@
 - Voz do Jorge (masculina/feminina) voltou ao menu ⋮, com o aviso de download da voz fixa (Kokoro). Agora é um controle segmentado no estilo da ilha, sem o seletor nativo do sistema.
 - Modelo do chat: o padrão continua sendo o lfm3-omni, mas a sua escolha salva passa a valer, e o seletor está ativo para trocar entre os modelos já baixados no Ollama.
 - Botão ⋮ alinhado ao padrão de botão circular da ilha, com ícone SVG centralizado.
+- Ao trocar de modo (encostada no topo, solta ou no rodapé), a máscara de cliques é liberada até a página informar a região nova, evitando o corte da cápsula ao sair de cima.
+- Arrastar a ilha para fora da faixa do rodapé mantém continuidade mesmo quando a página envia a região do modo livre antes do callback Python; o arraste captura o ponteiro para seguir recebendo movimentos após reposicionar a janela.
+- Ilha encostada no topo ou no rodapé agora tem os quatro cantos arredondados e fica recuada 6 px da borda, como os painéis do macOS.
+- A área clicável da ilha ficou próxima da cápsula (2 px de folga). Antes, uma margem de 18 px ao redor capturava o mouse e formava uma "caixa invisível".
+- Ícones da faixa recolhida maiores (rosto, orbe e Jorge), com a faixa em 280 × 40 px.
+- Voz das respostas: o áudio do próprio modelo (lfm3) passa a ser usado primeiro; o Kokoro fica como reserva, e a voz do sistema como último recurso.
+- Respostas longas são lidas só até 900 caracteres, para não gerar minutos de áudio.
+- Parada forçada da voz: botão vermelho que aparece no campo enquanto o Jorge fala, e a tecla Esc. Corta a fala na hora e cancela a síntese em andamento.
+- "Ler respostas" passa a valer por resposta: a marca de "veio pela voz" é zerada depois de cada resposta.
 - O Jorge só se mexe com som: enquanto a voz dele toca, ou enquanto o seu microfone capta. A onda do campo de texto segue o volume real do microfone.
 - Um único indicador do Jorge. O mini-Jorge do cabeçalho foi removido. Ao abrir o chat, o Jorge da barra se transfere para o cabeçalho, no mesmo tamanho, e acorda; ao sair do chat, volta para a ilha e dorme.
 - Voz: o microfone do chat passou a ser aberto pelo `sounddevice` 0.5.6 (o `soundcard` falhava com o formato atual do Windows). O áudio fica só na memória e nada é gravado em disco. A transcrição continua sendo feita pelo Parakeet, que precisa ser baixado uma vez pela ilha.

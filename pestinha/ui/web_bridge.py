@@ -39,7 +39,11 @@ FALA_IA_MS = 75_000           # verifica se vale pedir uma fala do pet ao Ollama
 INTERVALO_FALA_IA_S = 240.0   # no mínimo 4 min entre falas de IA do pet
 NIVEIS_MIN_INTERVALO_S = 1 / 15  # limita eventos para a página sem afetar a vibração visual
 PAINEIS = {"neural", "greve"}
-APARENCIA_ILHA = {"ilha_mascote", "ilha_relogio", "ilha_midia", "ilha_ocultar_sozinha"}
+VOZ_MAX_CHARS = 900          # o áudio de uma resposta é gerado frase a frase; acima disso demora demais
+APARENCIA_ILHA = {"ilha_mascote", "ilha_relogio", "ilha_midia", "ilha_ocultar_sozinha",
+                  "letras_online", "clipboard_historico"}
+ESTILOS_ILHA = {"classica", "compacta"}
+LETRAS_UIA_INTERVALO_S = 2.0   # releitura da tela de letras do Spotify (só quando não há letra online)
 LIMITE_REGIAO = 4_000
 
 
@@ -83,6 +87,7 @@ class Ponte(QObject):
     emocao = Signal(str)            # a emoção mudou AGORA (o snapshot de 500 ms chegaria atrasado)
     solo_livre = Signal(bool)       # modo um-persona-só: True = ele saiu da ilha (o mascote some)
     midia = Signal(str)             # música do Windows (JSON), ou "" quando não há sessão de mídia
+    _letras_online_prontas = Signal()   # interno: a busca LRCLIB terminou numa thread
     midia_seek_resultado = Signal(str, bool)
     midia_volume_resultado = Signal(str, bool)
     ocultar = Signal()              # "limpar tela": a ilha vira a faixa do rodapé (a janela decide)
@@ -112,7 +117,7 @@ class Ponte(QObject):
         self._ollama.response_limited.connect(lambda: self.erro("Resposta longa demais: o texto foi limitado."))
         self._ollama.speech_ready.connect(self._envelope_fala)      # antes de tocar: a vibração começa junto com o som
         self._ollama.speech_ready.connect(self._voz.play_wav)
-        self._ollama.speech_failed.connect(self._voz_do_sistema)
+        self._ollama.speech_failed.connect(self._voz_de_reserva)
         self._ollama.pull_progress.connect(
             lambda d: self.modelo_pull.emit(json.dumps(d)))
         self._ollama.pull_finished.connect(self._modelo_baixado)
@@ -159,6 +164,11 @@ class Ponte(QObject):
         self._letras_spotify_resultados = SimpleQueue()
         self._leitor_letras_spotify = None
         self._letras_spotify_proxima = 0.0
+        self._midia_dados = None
+        self._letras_online_cache = None          # (identidade, [(ms, linha)]) da faixa atual
+        self._letras_online_resultados = SimpleQueue()
+        self._letras_online_pedida = ""
+        self._letras_online_prontas.connect(self._reemitir_midia)
         self._buscadores_midia = []
         self._comandos_midia = []
         self._ajustadores_volume = []
@@ -559,7 +569,7 @@ class Ponte(QObject):
             return
         if self._leitor_letras_spotify is not None and self._leitor_letras_spotify.is_alive():
             return
-        self._letras_spotify_proxima = agora + 5.0
+        self._letras_spotify_proxima = agora + LETRAS_UIA_INTERVALO_S
         self._leitor_letras_spotify = threading.Thread(
             target=self._ler_letras_spotify, args=(identidade,), daemon=True, name="spotify-lyrics")
         self._leitor_letras_spotify.start()
@@ -583,6 +593,37 @@ class Ponte(QObject):
                     pass
         self._letras_spotify_resultados.put((identidade, resultado))
 
+    def _pedir_letras_online(self, identidade, dados):
+        if self._letras_online_pedida == identidade:
+            return
+        self._letras_online_pedida = identidade
+        args = (identidade, dados.get("titulo"), dados.get("artista"), dados.get("album"), dados.get("duracao"))
+        threading.Thread(target=self._ler_letras_online, args=args, daemon=True, name="lrclib").start()
+
+    def _ler_letras_online(self, identidade, titulo, artista, album, duracao):
+        try:
+            from ..sense.letras_lrclib import buscar_letras
+            linhas = buscar_letras(titulo, artista, album or "", float(duracao or 0))
+        except Exception as erro:
+            log_module.log(f"[midia] LRCLIB indisponível: {type(erro).__name__}")
+            linhas = None
+        self._letras_online_resultados.put((identidade, linhas))
+        if not self._fechando:
+            self._letras_online_prontas.emit()
+
+    def _coletar_letras_online(self):
+        while True:
+            try:
+                identidade, linhas = self._letras_online_resultados.get_nowait()
+            except Empty:
+                return
+            if identidade == self._midia_identidade:
+                self._letras_online_cache = (identidade, linhas)
+
+    def _reemitir_midia(self):
+        if self._midia_dados:
+            self._midia_lida(dict(self._midia_dados), reemissao=True)
+
     def _coletar_letras_spotify(self):
         while True:
             try:
@@ -592,30 +633,33 @@ class Ponte(QObject):
             if identidade == self._midia_identidade:
                 self._letras_spotify_cache = resultado
 
-    def _midia_lida(self, dados):
+    def _midia_lida(self, dados, reemissao=False):
         if not dados:
             self._midia_falhas_leitura += 1
             if self._midia_falhas_leitura < 2:
                 return
             self._midia_identidade = ""
+            self._midia_dados = None
             self._letras_spotify_cache = None
+            self._letras_online_cache = None
             self._midia_visualizando = False
             self._sincronizar_captura()
             texto = ""
         else:
-            self._midia_falhas_leitura = 0
+            if not reemissao:
+                self._midia_falhas_leitura = 0
+                self._midia_dados = dict(dados)
             identidade = "|".join(str(dados.get(chave) or "") for chave in ("app", "titulo", "artista"))
             if identidade != self._midia_identidade:
                 self._midia_identidade = identidade
                 self._letras_spotify_cache = None
+                self._letras_online_cache = None
+                self._letras_online_pedida = ""
                 self._letras_spotify_proxima = time.monotonic() + 1.0
+            self._coletar_letras_online()
             self._coletar_letras_spotify()
             if dados.get("app") == "Spotify":
-                if self._letras_spotify_cache is not None:
-                    dados.update(self._letras_spotify_cache)
-                else:
-                    dados.update({"letras": [], "letra_atual": -1, "letras_estado": "aguardando"})
-                self._iniciar_leitura_letras_spotify(identidade)
+                self._aplicar_letras(identidade, dados)
             else:
                 self._letras_spotify_cache = None
             self._midia_visualizando = bool(dados.get("tocando"))
@@ -624,6 +668,29 @@ class Ponte(QObject):
         if texto != self._midia_ultima:
             self._midia_ultima = texto
             self.midia.emit(texto)
+
+    def _aplicar_letras(self, identidade, dados):
+        """Letra com tempo por linha (LRCLIB, se ligado) ou a tela de letras do próprio Spotify."""
+        online = bool(self.app.perms.get("letras_online", False))
+        dados["letras_online"] = online
+        if online:
+            cache = self._letras_online_cache
+            if cache is None:
+                self._pedir_letras_online(identidade, dados)
+            elif cache[1]:
+                linhas = cache[1][:400]
+                dados.update({"letras": [texto for _ms, texto in linhas],
+                              "letras_tempos": [ms for ms, _texto in linhas],
+                              "letra_atual": -1, "letras_estado": "disponiveis", "letras_fonte": "lrclib"})
+                return
+        if self._letras_spotify_cache is not None:
+            dados.update(self._letras_spotify_cache)
+            dados["letras_fonte"] = "spotify"
+        else:
+            dados.update({"letras": [], "letra_atual": -1, "letras_estado": "aguardando"})
+        if online and self._letras_online_cache is None and not dados.get("letras"):
+            dados["letras_estado"] = "aguardando"
+        self._iniciar_leitura_letras_spotify(identidade)
 
     def _captura_conectada_slot(self):
         if self._audio_monitorando:
@@ -708,11 +775,10 @@ class Ponte(QObject):
 
     @Slot(str)
     def midia_selecionar(self, app):
-        """Seleciona Spotify ou Chrome quando os dois publicam uma sessão de mídia."""
-        if app not in {"Spotify", "Google Chrome"}:
-            return
-        self._midia_app_preferido = app
-        self._pedir_midia()
+        """O cartão mostra só o Spotify; o seletor de player foi removido."""
+        if app == "Spotify":
+            self._midia_app_preferido = app
+            self._pedir_midia()
 
     @Slot(str, float, str)
     def midia_volume(self, app, valor, pedido):
@@ -723,7 +789,7 @@ class Ponte(QObject):
         except (TypeError, ValueError):
             self.midia_volume_resultado.emit(pedido, False)
             return
-        if app not in {"Spotify", "Google Chrome"} or not math.isfinite(valor) or not 0 <= valor <= 1:
+        if app != "Spotify" or not math.isfinite(valor) or not 0 <= valor <= 1:
             self.midia_volume_resultado.emit(pedido, False)
             return
         worker = AjustadorVolume(app, valor, pedido, self)
@@ -788,6 +854,10 @@ class Ponte(QObject):
             "ilha_relogio": bool(self.app.perms.get("ilha_relogio", True)),
             "ilha_midia": bool(self.app.perms.get("ilha_midia", True)),
             "ilha_ocultar_sozinha": bool(self.app.perms.get("ilha_ocultar_sozinha", True)),
+            "ilha_estilo": self.app.perms.get("ilha_estilo", "classica")
+                           if self.app.perms.get("ilha_estilo") in ESTILOS_ILHA else "classica",
+            "letras_online": bool(self.app.perms.get("letras_online", False)),
+            "clipboard_historico": bool(self.app.perms.get("clipboard_historico", False)),
             "mente": str((getattr(self.app, "mente", None) or {}).get("nome") or "")[:40]
                      if self.app.perms.get("mente_llm", True) else "",
             "mente_llm": bool(self.app.perms.get("mente_llm", True)),
@@ -839,6 +909,12 @@ class Ponte(QObject):
             self.app.apply_perms({"ilha_solo": not self.app.perms.get("ilha_solo")})
         elif nome in APARENCIA_ILHA:
             self.app.apply_perms({nome: bool(valor)})
+            if nome == "letras_online":
+                self._letras_online_pedida = ""
+                self._letras_online_cache = None
+                self._reemitir_midia()
+        elif nome == "ilha_compacta":
+            self.app.apply_perms({"ilha_estilo": "compacta" if valor else "classica"})
         elif nome == "limpar_tela":
             self.ocultar.emit()
         elif nome == "mente":
@@ -973,15 +1049,29 @@ class Ponte(QObject):
 
     @Slot(str, str)
     def falar_resposta(self, modelo, texto):
-        """Voz fixa (Kokoro) primeiro; sem ela, /v1/audio/speech do LLM; sem as duas, voz do sistema."""
-        self._ultimo_texto = str(texto)[:2_000]
-        if falar_mod.disponivel() and falar_mod.pronto() and self._falar_fixa(self._ultimo_texto):
-            return
+        """Voz do próprio modelo (lfm3) primeiro; se ele não falar, Kokoro; por último, voz do sistema."""
+        self._ultimo_texto = str(texto)[:VOZ_MAX_CHARS]          # resposta longa: lê o começo, não minutos de áudio
         candidatos = [m for m in self._modelos if m != modelo]   # outro modelo instalado pode ter voz (ex.: lfm3-omni)
         if modelo or candidatos:
             self._ollama.speak_async(modelo or candidatos[0], self._ultimo_texto, candidatos)
-        else:
+        elif not (falar_mod.disponivel() and falar_mod.pronto() and self._falar_fixa(self._ultimo_texto)):
             self._voz.speak(self._ultimo_texto)
+
+    def _voz_de_reserva(self, _mensagem):
+        """O modelo não conseguiu falar: tenta o Kokoro (se instalado) e, sem ele, a voz do sistema."""
+        if falar_mod.disponivel() and falar_mod.pronto() and self._falar_fixa(self._ultimo_texto):
+            return
+        self._voz_do_sistema(_mensagem)
+
+    @Slot()
+    def parar_audio(self):
+        """Parada forçada: corta a fala na hora e cancela o que ainda estiver sendo sintetizado."""
+        self._ollama.cancel_speech()
+        self._voz.cancel()
+        sintetizador = getattr(self, "_sintetizador", None)
+        if sintetizador is not None and sintetizador.isRunning():
+            sintetizador.blockSignals(True)                      # o áudio que ainda chegar não toca
+            sintetizador.requestInterruption()
 
     def _falar_fixa(self, texto):
         """Sintetiza com o Kokoro num worker; segue a mesma trilha (envelope + play_wav)."""

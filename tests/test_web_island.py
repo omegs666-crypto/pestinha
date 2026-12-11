@@ -384,22 +384,23 @@ def test_pilula_comeca_no_topo_e_desgruda_e_encaixa(tmp_path):
     ilha.ao_soltar()
     assert ilha.modo == "livre"                    # longe do topo: fica onde foi solta
     ilha.close()
+
+
 @pytest.mark.skipif(not web_island.WEB_OK, reason="sem QtWebEngine")
 def test_desgrudar_do_rodape_preserva_posicao_visivel_apos_regiao_mudar(tmp_path):
-    """A regiao livre pode chegar antes do callback de desgrudar; a capsula nao deve saltar ao meio."""
+    """A região livre pode chegar antes do callback de desgrudar; a cápsula não deve saltar ao meio."""
     QApplication.instance() or QApplication([])
     ilha = web_island.WebIlha(FakeApp(tmp_path))
     ilha._encaixar_rodape(ilha.screen().availableGeometry())
     antes = ilha.y() + ilha.height() - web_island.RODAPE_ALTURA - web_island.RODAPE_RECUO
 
-    # Simula a pagina enviando a regiao do modo livre antes do slot de desgrudar.
+    # Simula a página enviando a região do modo livre antes do slot de desgrudar.
     ilha.aplicar_regiao(378, 4, 284, 44)
     ilha.desgrudar()
     depois = ilha.y() + web_island.TOPO_LIVRE
 
     assert depois == antes
     ilha.close()
-
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="sem QtWebEngine")
@@ -577,18 +578,44 @@ def test_aparencia_da_ilha_esta_nas_configuracoes():
     assert "ilha_legendas" not in listados
 
 
-def test_player_midia_pode_ser_trocado_sem_comando_de_reproducao(tmp_path, monkeypatch):
+def test_player_midia_e_somente_spotify(tmp_path, monkeypatch):
     _qt()
     ponte = Ponte(FakeApp(tmp_path))
     leituras = []
     monkeypatch.setattr(ponte, "_pedir_midia", lambda: leituras.append(True))
 
     ponte.midia_selecionar("Google Chrome")
-    assert ponte._midia_app_preferido == "Google Chrome"
-    assert leituras == [True]
-    ponte.midia_selecionar("Outro")
-    assert ponte._midia_app_preferido == "Google Chrome"
-    assert leituras == [True]
+    assert ponte._midia_app_preferido is None and leituras == []
+    ponte.midia_selecionar("Spotify")
+    assert ponte._midia_app_preferido == "Spotify" and leituras == [True]
+    resultados = []
+    ponte.midia_volume_resultado.connect(lambda pedido, ok: resultados.append(ok))
+    ponte.midia_volume("Google Chrome", .5, "1")
+    assert resultados == [False]
+    ponte.shutdown()
+
+
+def test_letras_online_trazem_tempos_por_linha(tmp_path, monkeypatch):
+    _qt()
+    app = FakeApp(tmp_path)
+    app.perms["letras_online"] = True
+    ponte = Ponte(app)
+    pedidos, emitidos = [], []
+    monkeypatch.setattr(ponte, "_pedir_letras_online", lambda ident, dados: pedidos.append(ident))
+    monkeypatch.setattr(ponte, "_iniciar_leitura_letras_spotify", lambda ident: None)
+    monkeypatch.setattr(ponte, "_sincronizar_captura", lambda: None)
+    ponte.midia.connect(lambda t: emitidos.append(json.loads(t) if t else None))
+    faixa = {"app": "Spotify", "titulo": "勇者", "artista": "YOASOBI", "tocando": True, "duracao": 196}
+    ponte._midia_lida(dict(faixa))
+    assert pedidos == ["Spotify|勇者|YOASOBI"] and emitidos[-1]["letras_estado"] == "aguardando"
+    ponte._letras_online_resultados.put(("Spotify|勇者|YOASOBI", [(710, "まるで"), (3030, "終わり")]))
+    ponte._reemitir_midia()
+    ultimo = emitidos[-1]
+    assert ultimo["letras"] == ["まるで", "終わり"] and ultimo["letras_tempos"] == [710, 3030]
+    assert ultimo["letras_fonte"] == "lrclib"
+    ponte._letras_online_resultados.put(("Spotify|Outra|X", [(1, "velha")]))
+    ponte._reemitir_midia()
+    assert emitidos[-1]["letras"] == ["まるで", "終わり"]           # resultado de outra faixa é ignorado
     ponte.shutdown()
 
 
@@ -599,7 +626,8 @@ def test_cartao_midia_tem_letras_spotify_volume_e_fundo_por_capa():
     cartao = html.split('<article class="card c-foco">', 1)[0]
     assert 'data-acao="ilha_legendas"' not in html
     assert 'id="midia-volume"' in html and 'id="midia-letra-modal"' in html
-    assert 'id="midia-app"' in html and "midia_selecionar" in js
+    assert 'id="midia-app"' in html and "Google Chrome" not in js
+    assert 'id="midia-letra-online"' in html and "letras_tempos" in js and "indiceLetra" in js
     assert "ilha_legendas" not in js and "Parakeet" not in cartao
     assert "TranscritorLocal" not in (ROOT / "pestinha" / "ui" / "web_bridge.py").read_text(encoding="utf-8")
     assert "def transcrever" in (ROOT / "pestinha" / "sense" / "ouvir.py").read_text(encoding="utf-8")
@@ -628,7 +656,7 @@ def test_faixa_aparece_no_balao_da_ilha_e_volta_apos_os_comentarios():
     assert "balao.classList.add('ativo', 'midia')" in js
     assert "if (!item) { balaoOcupado = false; mostrarMidiaNoBalao(); return; }" in js
     assert "texto: [titulo, artista].filter(Boolean).join(' · ').slice(0, 150)" in js
-    assert "m.letras[m.letra_atual]" in js and "balao-letra" in html
+    assert "m.letras[indice]" in js and "indiceLetra(m)" in js and "balao-letra" in html
     assert "sincronizarPersonasMusica(!!(musicaNoBalao && musicaNoBalao.tocando))" in js
     assert ".nucleo.midia-ativa #mascote" in css and ".nucleo.midia-ativa #jorge-slot-ilha" in css
     assert "personas-pulam-somem" in css and "personas-ocultas" in css
@@ -885,6 +913,29 @@ def test_voz_segmentada_e_escolha_de_modelo_no_menu(tmp_path):
     assert dados == {"botoes": ["masculina", "feminina"], "selOculto": True, "modeloHabilitado": True}
     ilha.shutdown()
     ilha.close()
+
+
+def test_falar_resposta_usa_a_voz_do_modelo_antes_do_kokoro(tmp_path, monkeypatch):
+    """A resposta é falada pelo modelo (lfm3) primeiro; o texto lido é limitado para não virar minutos de áudio."""
+    _qt()
+    ponte = Ponte(FakeApp(tmp_path))
+    chamadas = []
+    monkeypatch.setattr(ponte._ollama, "speak_async", lambda m, t, c=(): chamadas.append(("modelo", m, t)))
+    monkeypatch.setattr(ponte, "_falar_fixa", lambda t: chamadas.append(("kokoro", t)) or True)
+    ponte.falar_resposta("lfm3-omni:latest", "x" * 2000)
+    assert chamadas == [("modelo", "lfm3-omni:latest", "x" * web_bridge_mod.VOZ_MAX_CHARS)]
+    ponte.shutdown()
+
+
+def test_parar_audio_corta_a_voz_do_modelo_e_do_sistema(tmp_path, monkeypatch):
+    _qt()
+    ponte = Ponte(FakeApp(tmp_path))
+    cancelados = []
+    monkeypatch.setattr(ponte._ollama, "cancel_speech", lambda: cancelados.append("modelo"))
+    monkeypatch.setattr(ponte._voz, "cancel", lambda: cancelados.append("sistema"))
+    ponte.parar_audio()
+    assert cancelados == ["modelo", "sistema"]
+    ponte.shutdown()
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")

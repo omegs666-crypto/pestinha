@@ -1,0 +1,173 @@
+/* Ilha compacta: 460 × 286, faixa de ícones no topo e uma função por aba.
+   Segue o grafite do Núcleo (--vidro-2, --fio, --texto) com um acento quente só na música. */
+:root { --cp-acento: #f6a26b; }
+
+/* sem o dock lateral: o painel compacto ocupa a largura inteira */
+.nucleo.aberto[data-vista="compacto"] .dock { display: none; }
+.nucleo.aberto[data-vista="compacto"] .corpo { left: 12px; right: 12px; top: 46px; bottom: 12px; cursor: default; }
+.nucleo.aberto[data-vista="compacto"] .barra { height: 42px; }
+.vista[data-vista="compacto"] { display: none; flex-direction: column; gap: 8px; }
+.vista[data-vista="compacto"].ativa { display: flex; animation: none; }
+
+.cp-abas { flex: none; display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none;
+  padding: 2px; border-radius: 12px; background: rgba(255, 255, 255, .035); }
+.cp-abas::-webkit-scrollbar { display: none; }
+.cp-abas button { flex: none; width: 28px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 8px;
+  background: transparent; color: var(--apagado); cursor: pointer; transition: background .15s, color .15s; }
+.cp-abas button:hover { color: var(--texto); background: rgba(255, 255, 255, .06); }
+.cp-abas button.ativo { color: var(--texto); background: rgba(255, 255, 255, .11); }
+.cp-abas svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cp-sep { flex: none; width: 1px; height: 16px; margin: 0 4px; background: var(--fio); }
+
+.cp-painel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.cp-vazio { margin: auto; color: var(--apagado); text-align: center; font-size: 11px; list-style: none; padding: 10px; }
+.cp-dica { color: var(--apagado); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-campo { width: 100%; padding: 8px 12px; border: 0; border-radius: 12px; outline: none;
+  background: rgba(255, 255, 255, .06); color: var(--texto); box-shadow: inset 0 0 0 1px var(--fio); }
+.cp-campo:focus { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
+.cp-linha-topo, .cp-linha-base { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  color: var(--suave); font-size: 11px; }
+.cp-linha-topo .cp-campo { flex: 1; }
+.cp-link { border: 0; background: none; color: var(--suave); cursor: pointer; font-size: 11px; padding: 2px 4px; }
+.cp-link:hover { color: var(--texto); }
+.cp-x { flex: none; border: 0; border-radius: 6px; min-width: 20px; height: 20px; padding: 0 5px; background: transparent;
+  color: var(--apagado); cursor: pointer; font-size: 12px; }
+.cp-x:hover:not(:disabled) { color: var(--texto); background: rgba(255, 255, 255, .08); }
+.cp-x:disabled { opacity: .3; cursor: default; }
+.cp-lista { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; display: flex; flex-direction: column;
+  gap: 2px; scrollbar-width: thin; }
+.cp-lista > li:not(.cp-vazio) { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 4px 8px; border-radius: 9px;
+  cursor: pointer; }
+.cp-lista > li:not(.cp-vazio):hover, .cp-lista > li.sel { background: rgba(255, 255, 255, .06); }
+.cp-lista > li > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cp-duas { display: grid; grid-template-columns: 1fr 1fr; align-content: start; }
+.cp-duas .cp-vazio { grid-column: 1 / -1; }
+.cp-lista i[class^="cp-ico-"] { flex: none; width: 14px; height: 16px; border-radius: 3px; background: rgba(255, 255, 255, .14); }
+.cp-ico-app { background: color-mix(in srgb, var(--a1) 45%, transparent) !important; border-radius: 5px !important; }
+.cp-ico-config { background: rgba(255, 255, 255, .3) !important; border-radius: 50% !important; }
+.cp-switch { display: inline-flex; align-items: center; gap: 6px; color: var(--suave); cursor: pointer; font-size: 11px; }
+.cp-switch input { appearance: none; width: 30px; height: 17px; margin: 0; border-radius: 999px; background: rgba(255, 255, 255, .16);
+  position: relative; cursor: pointer; transition: background .2s; }
+.cp-switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: #fff;
+  transition: transform .2s; }
+.cp-switch input:checked { background: var(--a1); }
+.cp-switch input:checked::after { transform: translateX(13px); }
+.cp-seg, .cp-chips { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgba(255, 255, 255, .05); }
+.cp-seg button, .cp-chips button { border: 0; border-radius: 999px; padding: 4px 10px; background: transparent; color: var(--suave);
+  cursor: pointer; font-size: 11px; }
+.cp-seg button.ativo, .cp-chips button.ativo { background: var(--texto); color: #0a0b12; }
+
+/* ----- música ----- */
+.cp-musica { flex: 1; display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; grid-template-rows: auto auto auto auto 1fr;
+  column-gap: 12px; row-gap: 2px; align-items: center; }
+.cp-m-capa { grid-row: 1 / 3; width: 74px; height: 74px; border-radius: 14px; object-fit: cover; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
+.cp-musica .cp-m-capa[hidden] + .cp-m-texto { grid-column: 1 / 3; }
+.cp-m-texto { min-width: 0; display: grid; gap: 2px; align-self: end; }
+.cp-m-texto b { font: 650 16px/1.2 var(--fonte-num); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cp-m-texto span { color: var(--cp-acento); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cp-m-ctl { display: flex; align-items: center; gap: 2px; align-self: end; }
+.cp-m-ctl button { width: 32px; height: 32px; border: 0; border-radius: 50%; display: grid; place-items: center; background: transparent;
+  color: var(--texto); cursor: pointer; }
+.cp-m-ctl button:hover { background: rgba(255, 255, 255, .08); }
+.cp-m-ctl button svg { width: 16px; height: 16px; }
+.cp-m-ctl .principal svg { width: 20px; height: 20px; }
+.cp-m-ctl .principal .icone-pausar, .cp-m-ctl .principal.tocando .icone-tocar { display: none; }
+.cp-m-ctl .principal.tocando .icone-pausar { display: block; }
+.cp-m-vol { grid-column: 2 / 4; display: flex; align-items: center; gap: 6px; justify-self: end; width: 150px; color: var(--apagado); }
+.cp-m-vol svg { width: 13px; height: 13px; fill: currentColor; flex: none; }
+.cp-m-vol input { flex: 1; height: 14px; accent-color: var(--cp-acento); }
+.cp-onda { grid-column: 1 / -1; width: 100%; height: 24px; margin-top: 6px; cursor: pointer; }
+.cp-m-tempos { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; color: var(--suave);
+  font: 600 11px/1 var(--fonte-num); font-variant-numeric: tabular-nums; }
+.cp-m-tempos .pilula { padding: 3px 9px; font-size: 10px; }
+.cp-letra { grid-column: 1 / -1; align-self: start; text-align: center; min-height: 36px; padding-top: 4px; }
+.cp-letra p { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#cp-letra-atual { font: 650 13px/1.35 var(--fonte-num); color: var(--texto); animation: cp-linha .35s ease; }
+#cp-letra-prox { color: var(--apagado); font-size: 11px; }
+@keyframes cp-linha { from { opacity: .3; transform: translateY(4px); } }
+
+/* ----- IA ----- */
+.cp-ia-grade { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-content: center; }
+.cp-ia { display: grid; justify-items: center; gap: 4px; padding: 7px 2px 6px; border: 0; border-radius: 12px; cursor: pointer;
+  background: rgba(255, 255, 255, .045); color: var(--suave); transition: background .15s, transform .15s; }
+.cp-ia:hover { background: rgba(255, 255, 255, .1); color: var(--texto); transform: translateY(-1px); }
+.cp-ia-logo { width: 26px; height: 26px; display: grid; place-items: center; font-weight: 700; color: var(--texto); }
+.cp-ia-logo img, .cp-ia-logo svg { width: 26px; height: 26px; object-fit: contain; color: var(--texto); }
+.cp-ia small { font-size: 9.5px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* ----- calendário ----- */
+.cp-cal { flex-direction: row; gap: 12px; }
+.cp-cal-esq { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.cp-cal-cab { display: flex; align-items: center; gap: 10px; }
+.cp-cal-cab b { font: 600 34px/1 var(--fonte-num); }
+.cp-cal-cab span { display: grid; }
+.cp-cal-cab strong { color: var(--a1); font: 650 14px/1.2 var(--fonte-num); }
+.cp-cal-cab small { color: var(--suave); }
+#cp-lembretes li time { flex: none; color: var(--a1); font: 600 11px/1 var(--fonte-num); }
+#cp-lembretes li.feito span { color: var(--apagado); text-decoration: line-through; }
+.cp-cal-dir { flex: none; width: 200px; display: flex; flex-direction: column; gap: 2px; }
+.cp-cal-nav { display: flex; justify-content: space-between; align-items: center; }
+.cp-cal-nav button { border: 0; background: none; color: var(--suave); cursor: pointer; font-size: 16px; width: 22px; }
+.cp-cal-grade { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; text-align: center; }
+.cp-cal-grade b { color: var(--apagado); font-size: 9.5px; font-weight: 600; line-height: 14px; }
+.cp-cal-grade button { position: relative; height: 21px; border: 0; border-radius: 50%; background: transparent; color: var(--texto);
+  cursor: pointer; font: 500 11px/1 var(--fonte-num); }
+.cp-cal-grade button:hover { background: rgba(255, 255, 255, .07); }
+.cp-cal-grade button.fora { color: var(--apagado); opacity: .5; }
+.cp-cal-grade button.hoje { color: var(--a1); font-weight: 700; }
+.cp-cal-grade button.sel { background: var(--a1); color: #0a0b12; }
+.cp-cal-grade button.ponto::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 3px; height: 3px; margin-left: -1.5px;
+  border-radius: 50%; background: var(--a1); }
+.cp-cal-grade button.sel.ponto::after { background: #0a0b12; }
+
+/* ----- notas ----- */
+.cp-notas { flex: 1; resize: none; border: 0; outline: none; border-radius: 12px; padding: 10px 12px; color: var(--texto);
+  background: rgba(255, 255, 255, .045); box-shadow: inset 0 0 0 1px var(--fio); font: 500 12.5px/1.5 var(--fonte); user-select: text; }
+
+/* ----- prateleira ----- */
+.cp-prat { display: grid; grid-template-columns: 1fr 1fr; align-content: start; }
+.cp-prat .cp-vazio { grid-column: 1 / -1; }
+.cp-prat-item { user-select: none; }
+.cp-prat-mini { flex: none; width: 30px; height: 30px; border-radius: 7px; overflow: hidden; display: grid; place-items: center;
+  background: rgba(255, 255, 255, .06); font-size: 14px; }
+.cp-prat-mini img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.cp-prat-nome { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* ----- wallpapers ----- */
+.cp-wall-grade { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+  align-content: start; scrollbar-width: thin; }
+.cp-wall-grade .cp-vazio { grid-column: 1 / -1; }
+.cp-wall { position: relative; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; cursor: pointer; overflow: hidden;
+  background: #1b1c21 center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--fio); transition: transform .15s, box-shadow .15s; }
+.cp-wall:hover { transform: translateY(-1px); box-shadow: inset 0 0 0 2px var(--a1); }
+.cp-wall span { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 6px 3px; font-size: 9.5px; text-align: left; color: #fff;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .7)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-wall.hoje { background: linear-gradient(135deg, color-mix(in srgb, var(--a1) 40%, #222), color-mix(in srgb, var(--a2) 40%, #111)); }
+
+/* ----- controles rápidos ----- */
+.cp-faixa { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 12px; background: rgba(255, 255, 255, .045); }
+.cp-faixa svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--suave); stroke-width: 1.8; stroke-linecap: round; }
+.cp-faixa input { flex: 1; accent-color: var(--a1); }
+.cp-faixa input:disabled { opacity: .35; }
+.cp-faixa .pilula { padding: 4px 10px; }
+.cp-tiles { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; align-content: start; }
+.cp-tiles button { border: 0; border-radius: 10px; padding: 8px 6px; background: rgba(255, 255, 255, .055); color: var(--texto);
+  cursor: pointer; font-size: 11px; text-align: left; }
+.cp-tiles button:hover { background: rgba(255, 255, 255, .11); }
+
+/* ----- tempo de tela ----- */
+.cp-tempo { flex-direction: row; gap: 12px; }
+.cp-tempo-esq { flex: none; width: 130px; display: flex; flex-direction: column; gap: 2px; color: var(--suave); }
+.cp-tempo-esq b { font: 600 24px/1.1 var(--fonte-num); color: var(--texto); }
+.cp-tempo-semana { margin-top: auto; height: 80px; display: flex; align-items: flex-end; gap: 6px; }
+.cp-tempo-semana span { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; }
+.cp-tempo-semana i { width: 100%; height: calc(var(--p, 0) * 62px + 2px); border-radius: 3px; background: color-mix(in srgb, var(--a1) 70%, transparent); }
+.cp-tempo-semana small { font-size: 9px; }
+.cp-barras > li { display: grid !important; grid-template-columns: 90px 1fr auto; cursor: default !important; }
+.cp-barras > li > i { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .08); position: relative; overflow: hidden; }
+.cp-barras > li > i::after { content: ""; position: absolute; inset: 0; width: calc(var(--p, 0) * 100%); border-radius: 3px; background: var(--a1); }
+.cp-barras small { color: var(--suave); font-variant-numeric: tabular-nums; }
+
+/* ----- tarefas ----- */
+.cp-tar > li { cursor: default !important; }
+.cp-tar small { flex: none; width: 54px; text-align: right; color: var(--suave); font-variant-numeric: tabular-nums; }

@@ -23,6 +23,7 @@
     rodape: { w: 280, h: 40, r: 20 },        // modo escondido: mini-faixa no rodapé (como o Coucou)
     home: { w: 1000, h: 480, r: 30 },
     grande: { w: 1000, h: 594, r: 30 },
+    mini: { w: 460, h: 286, r: 26 },          // ilha compacta: uma função por aba
   };
   const VISTAS_GRANDES = new Set(['som', 'painel', 'grade', 'fluxos', 'chat', 'cerebro']);
   const HUMORES = {
@@ -144,7 +145,7 @@
   }
 
   function tamanhoAtual() {
-    if (aberta) return VISTAS_GRANDES.has(vista) ? TAM.grande : TAM.home;
+    if (aberta) return vista === 'compacto' ? TAM.mini : VISTAS_GRANDES.has(vista) ? TAM.grande : TAM.home;
     const base = modoRodape ? TAM.rodape : TAM.compacta;
     const balao = $('#balao');
     if (balao.classList.contains('ativo')) {
@@ -159,6 +160,7 @@
     aberta = valor;
     nucleo.classList.toggle('aberto', valor);
     if (!valor) cancelarContagem();
+    if (valor) ajustarVistaAoEstilo();
     moverPara(tamanhoAtual());
     if (valor) setTimeout(redimensionarCanvases, 60);
     levarJorge(valor && vista === 'chat');
@@ -227,8 +229,8 @@
     '.trilho, .mensagens, .composer, .falas, .escolha-lista, .reacoes-lista, .regra, .gv-lista';
   nucleo.addEventListener('pointerdown', e => {
     if (e.button !== 0 || arraste || e.target.closest(SEM_ARRASTE)) return;
-    // Mantem os eventos enquanto a janela acompanha o cursor e sai da posicao inicial.
-    try { nucleo.setPointerCapture(e.pointerId); } catch (_) { /* captura indisponivel no WebEngine */ }
+    // Mantém os eventos enquanto a janela acompanha o cursor e sai da posição inicial.
+    try { nucleo.setPointerCapture(e.pointerId); } catch (_) { /* captura indisponível no WebEngine */ }
     arraste = { x: e.screenX, y: e.screenY, sx: e.screenX, sy: e.screenY };
     arrastou = false;
   });
@@ -861,12 +863,9 @@
     const titulo = String(m && m.titulo || '').trim();
     const artista = String(m && (m.artista || m.album) || '').trim();
     const spotify = !!m && /spotify/i.test(String(m.app || ''));
-    let letra = m && Array.isArray(m.letras) && Number.isInteger(m.letra_atual)
-      ? String(m.letras[m.letra_atual] || '') : '';
-    if (spotify && !letra) {
-      letra = m.letras_estado === 'aguardando' ? 'Lendo letras…'
-        : m.letras_estado === 'disponiveis' ? 'Aguardando a próxima linha…' : 'Letras indisponíveis';
-    }
+    const indice = indiceLetra(m);
+    let letra = m && Array.isArray(m.letras) && indice >= 0 ? String(m.letras[indice] || '') : '';
+    if (spotify && !letra) letra = textoSemLetra(m);
     musicaNoBalao = titulo ? {
       origem: spotify ? 'SPOTIFY' : 'MÍDIA',
       texto: [titulo, artista].filter(Boolean).join(' · ').slice(0, 150),
@@ -949,8 +948,16 @@
 
   // as abas de baixo são só três; o que mora dentro do menu Segundaio acende a aba "+"
   const NO_SEGUNDAIO = new Set(['segundaio', 'monitor', 'som', 'grade', 'fluxos', 'cerebro', 'painel']);
+  const estiloCompacta = () => estado.ilha_estilo === 'compacta';
+  // Clássica abre no Início; Compacta abre nas abas de ícones (o resto das vistas continua igual)
+  function ajustarVistaAoEstilo() {
+    if (estiloCompacta() && vista === 'home') mostrarVista('compacto');
+    else if (!estiloCompacta() && vista === 'compacto') mostrarVista('home');
+  }
   function mostrarVista(nome) {
+    if (nome === 'home' && estiloCompacta()) nome = 'compacto';
     vista = nome;
+    nucleo.dataset.vista = nome;
     levarJorge(aberta && nome === 'chat');
     const aba = NO_SEGUNDAIO.has(nome) ? 'segundaio' : nome;
     $$('.dock [data-vista]').forEach(b => b.classList.toggle('ativo', b.dataset.vista === aba));
@@ -996,6 +1003,7 @@
       ilha_mascote: estado.ilha_mascote !== false, ilha_relogio: estado.ilha_relogio !== false,
       ilha_midia: estado.ilha_midia !== false,
       ilha_ocultar_sozinha: estado.ilha_ocultar_sozinha !== false,
+      ilha_compacta: estiloCompacta(), letras_online: !!estado.letras_online,
       mente: !!estado.mente_llm, arquivos: estado.ia_arquivos !== false };
     jorgito.visivel(!!estado.mente);
     jorgeIlha.visivel(!!estado.mente);
@@ -1081,6 +1089,8 @@
     $('#mascote').hidden = estado.ilha_mascote === false;
     $('#data').hidden = estado.ilha_relogio === false;
     $('#hora').hidden = estado.ilha_relogio === false;
+    nucleo.classList.toggle('estilo-compacta', estiloCompacta());
+    if (aberta) ajustarVistaAoEstilo();
     pintarMidia();
   }
 
@@ -2041,6 +2051,7 @@
     if (bolhaAtual && textoAtual) {
       historico.push({ role: 'assistant', content: textoAtual });
       historico = historico.slice(-MAX_HISTORICO);
+      // lê só esta resposta: por "Ler respostas" ligado, ou porque a pergunta veio pela sua voz
       if (($('#ler').checked || veioDeVoz) && ponte) {
         ponte.falar_resposta($('#modelo').value, textoParaVoz(textoAtual) || 'Te mandei um arquivo — dá uma olhada no chat.');
       }
@@ -2051,8 +2062,17 @@
     atualizarFicha();
     // pergunta por voz que chegou enquanto ele respondia: envia agora que terminou
     if (pendenteVoz) { pendenteVoz = false; enviarPelaCaixa(); }
-    else veioDeVoz = false;
+    else veioDeVoz = false;                 // a marca da voz vale só para a resposta a que ela deu origem
   }
+
+  // parada forçada: corta a fala do Jorge na hora (botão no campo e a tecla Esc)
+  function pararVoz() {
+    if (ponte) ponte.parar_audio();
+    nivelFalaAte = 0;
+    $('.composer').classList.remove('falando');
+  }
+  $('#parar-voz').addEventListener('click', pararVoz);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && nivelFalaAte > performance.now()) pararVoz(); });
 
   function aoErro(texto) {
     mostrarErro(texto, /desconectad/i.test(texto));
@@ -2277,6 +2297,7 @@
   if (window.QWebChannel && window.qt) {
     new QWebChannel(qt.webChannelTransport, canal => {
       ponte = canal.objects.ponte;
+      if (window.nucleoCompacta && canal.objects.compacta) window.nucleoCompacta.conectar(canal.objects.compacta);
       ponte.grafo_mudou.connect((nome, origem, dados) => {
         $$('iframe[data-quadro]').forEach(q => {
           if (q.dataset.quadro === nome || (nome === 'automacao_apps' && q.dataset.quadro === 'automacao'))
@@ -2305,6 +2326,10 @@
         const d = JSON.parse(s);
         vibra.falar(d, 'modelo'); fichaFalando();
         nivelFalaAte = performance.now() + (Number(d.duracao) || 1500);   // o Jorge se mexe enquanto a voz toca
+        const comp = $('.composer');
+        comp.classList.add('falando');
+        clearTimeout(comp._fimFala);
+        comp._fimFala = setTimeout(() => comp.classList.remove('falando'), Number(d.duracao) || 1500);
       });
       // onda do campo de texto: segue o volume do seu microfone, como o visualizador de áudio
       const barrasOnda = [...document.querySelectorAll('.onda i')];
@@ -2413,6 +2438,41 @@
     else { seekPendente = false; seekFalhou = true; pintarProgressoMidia(); }
   });
   setInterval(pintarProgressoMidia, 200);
+  // posição real agora: a última leitura do Windows + o tempo que passou tocando
+  function posicaoMidiaAgora(m) {
+    if (!m) return 0;
+    const base = Math.max(0, Number(m.posicao) || 0), duracao = Number(m.duracao) || Infinity;
+    return Math.min(duracao, base + (m.tocando ? (performance.now() - midiaAtualizadaEm) / 1000 : 0));
+  }
+  // linha cantada: com tempos (LRCLIB) é calculada aqui, pelo relógio; sem tempos, vem da tela do Spotify
+  function indiceLetra(m) {
+    if (!m || !Array.isArray(m.letras) || !m.letras.length) return -1;
+    const tempos = m.letras_tempos;
+    if (Array.isArray(tempos) && tempos.length === m.letras.length) {
+      const ms = posicaoMidiaAgora(m) * 1000;
+      let i = -1;
+      for (let k = 0; k < tempos.length && tempos[k] <= ms; k++) i = k;
+      return i;
+    }
+    return Number.isInteger(m.letra_atual) ? m.letra_atual : -1;
+  }
+  function textoSemLetra(m) {
+    if (Array.isArray(m.letras) && m.letras.length) return '♪';
+    if (m.letras_estado === 'aguardando') return 'Procurando a letra…';
+    return m.letras_online ? 'Sem letra sincronizada para esta faixa'
+      : 'Abra a letra no Spotify ou ligue "Letras online"';
+  }
+  let ultimoIndiceLetra = -2;
+  function acompanharLetra() {
+    const m = midiaAtual;
+    if (!m || !Array.isArray(m.letras_tempos)) return;
+    const i = indiceLetra(m);
+    if (i === ultimoIndiceLetra) return;
+    ultimoIndiceLetra = i;
+    atualizarLetras(m);
+    atualizarBalaoMidia(m);
+  }
+  setInterval(acompanharLetra, 120);
   function atualizarLetras(m) {
     const spotify = !!m && /spotify/i.test(String(m.app || ''));
     const linhas = spotify && Array.isArray(m.letras) ? m.letras : [];
@@ -2423,11 +2483,15 @@
       letraIdentidade = '';
       return;
     }
-    const ativa = Number.isInteger(m.letra_atual) ? m.letra_atual : -1;
-    $('#midia-letra-atual').textContent = linhas.length
-      ? (linhas[ativa] || 'Letras disponíveis')
-      : m.letras_estado === 'aguardando' ? 'Lendo letras do Spotify…' : 'Letras indisponíveis no Spotify';
+    const ativa = indiceLetra(m);
+    $('#midia-letra-atual').textContent = linhas.length ? (linhas[ativa] || '♪') : textoSemLetra(m);
+    $('#midia-letra-proxima').textContent = linhas.length ? String(linhas[ativa + 1] || '') : '';
     $('#midia-letra-abrir').hidden = !linhas.length;
+    const online = $('#midia-letra-online');
+    online.classList.toggle('ligada', !!m.letras_online);
+    online.setAttribute('aria-pressed', String(!!m.letras_online));
+    online.title = m.letras_fonte === 'lrclib' ? 'Letra com tempo por linha (LRCLIB)'
+      : 'Buscar letra sincronizada no LRCLIB (envia título e artista)';
     const identidade = `${m.titulo}|${m.artista}|${linhas.length}`;
     if (identidade === letraIdentidade) {
       const elementos = $('#midia-letra-lista').children;
@@ -2446,7 +2510,7 @@
     });
   }
   function atualizarVolume(m) {
-    const suportado = !!m && ['Spotify', 'Google Chrome'].includes(m.app);
+    const suportado = !!m && m.app === 'Spotify';
     const controle = $('#midia-volume'), volume = m && m.volume != null ? Number(m.volume) : NaN;
     $('#midia-volume-wrap').hidden = !suportado;
     controle.disabled = !suportado || !Number.isFinite(volume);
@@ -2507,6 +2571,7 @@
     const estadoMudou = !!anterior && tocavaAntes !== tocaAgora;
     // Letras, volume e capa podem chegar em ciclos diferentes; não reinicie o relógio por metadados.
     if (faixaMudou || !anterior || estadoMudou || posicaoMudou) midiaAtualizadaEm = agora;
+    ultimoIndiceLetra = -2;
     pintarMidia();
   }
   function pintarMidia() {
@@ -2526,10 +2591,8 @@
     $('#midia-titulo').textContent = m.titulo || 'Sem título';
     $('#midia-artista').textContent = m.artista || m.album || '';
     $('#midia-app').textContent = m.app || 'Música';
-    const opcoesPlayer = (Array.isArray(m.apps) ? m.apps : [m.app])
-      .filter(app => ['Spotify', 'Google Chrome'].includes(app));
-    $('#midia-app').disabled = opcoesPlayer.length < 2;
-    $('#midia-app').title = opcoesPlayer.length > 1 ? 'Alternar entre Spotify e Google Chrome' : (m.app || 'Player');
+    $('#midia-app').disabled = true;
+    $('#midia-app').title = 'Spotify';
     atualizarLetras(m);
     atualizarVolume(m);
     const capa = $('#midia-capa');
@@ -2549,12 +2612,8 @@
   $('#midia').querySelectorAll('[data-midia]').forEach(botao => botao.addEventListener('click', () => {
     if (ponte) ponte.midia_comando(botao.dataset.midia);
   }));
-  $('#midia-app').addEventListener('click', () => {
-    if (!ponte || !midiaAtual) return;
-    const opcoes = [...new Set((midiaAtual.apps || []).filter(app => ['Spotify', 'Google Chrome'].includes(app)))];
-    if (opcoes.length < 2) return;
-    const atual = opcoes.indexOf(midiaAtual.app);
-    ponte.midia_selecionar(opcoes[(atual + 1) % opcoes.length]);
+  $('#midia-letra-online').addEventListener('click', () => {
+    if (ponte && midiaAtual) ponte.acao('letras_online', !midiaAtual.letras_online);
   });
   $('#midia-volume').addEventListener('pointerdown', () => { volumeArrastando = true; });
   $('#midia-volume').addEventListener('input', e => { $('#midia-volume-status').textContent = `${e.target.value}%`; });
@@ -2576,5 +2635,10 @@
   });
 
   mostrarFluxo('persona');
+  if (window.nucleoCompacta) window.nucleoCompacta.iniciar({
+    vista: () => vista, mostrarVista, abrir, compacta: estiloCompacta, ponte: () => ponte,
+    midia: () => midiaAtual, posicaoMidia: posicaoMidiaAgora, indiceLetra, textoSemLetra,
+    bipe: () => bipe(880, 160, .05),
+  });
   window.nucleoDebug = { abrir, mostrarVista, falar, niveis: aoReceberNiveis, audio: aoEstadoAudio, modelos: aoModelos, agendar: agendarRecolher, controles: atualizarControles, marcar: () => $("#estudio").dispatchEvent(new MouseEvent("click")), cerebro, jorgeIlha };   // testes e capturas
 })();

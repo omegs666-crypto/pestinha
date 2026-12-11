@@ -17,11 +17,12 @@ Sem PySide6-WebEngine instalado, `criar_ilha` devolve a ilha nativa (`ui/ilha.py
 import json
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, QRect, Qt, QUrl
+from PySide6.QtCore import QEvent, QPoint, QRect, Qt, QUrl
 from PySide6.QtGui import QColor, QGuiApplication, QRegion
 from PySide6.QtWidgets import QMainWindow, QVBoxLayout, QWidget
 
 from .ilha import Ilha
+from .compacta_bridge import Compacta
 from .web_bridge import Ponte
 
 try:
@@ -38,9 +39,9 @@ JANELA = (1040, 620)            # área máxima usada pela interface expandida
 REGIAO_INICIAL = (330, 0, 380, 52)
 ARQUIVO_POSICAO = "web_posicao.json"
 ENCAIXE_PX = 24                 # solta a até esta distância do topo: volta a encostar
-RODAPE_ALTURA = 40              # altura da faixa CSS no modo rodape
-RODAPE_RECUO = 6                # distancia da capsula ate a borda inferior
-TOPO_LIVRE = 6                  # solta, a capsula fica 6 px abaixo do topo da janela
+RODAPE_ALTURA = 40              # altura da faixa CSS no modo rodapé
+RODAPE_RECUO = 6                # distância da cápsula até a borda inferior
+TOPO_LIVRE = 6                  # solta, a cápsula fica 6 px abaixo do topo da janela (.nucleo.livre)
 
 
 def posicao_topo(tela, largura):
@@ -93,7 +94,11 @@ class WebIlha(QWidget):
         self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
         canal = QWebChannel(self.view.page())
         canal.registerObject("ponte", self.ponte)
+        self.compacta = Compacta(app, self.ponte, self)
+        canal.registerObject("compacta", self.compacta)
+        self.compacta.iniciar()
         self.view.page().setWebChannel(canal)
+        self._filtro_soltar = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.view)
@@ -152,9 +157,10 @@ class WebIlha(QWidget):
         """Puxada para fora da borda: a cápsula solta e passa a acompanhar o mouse."""
         if self.modo == "livre":
             return
-        self.clearMask()
+        self.clearMask()            # a máscara antiga (do modo encostado) não pode cortar a cápsula durante a troca
         if self.modo == "rodape":
-            # A pagina pode ja ter enviado a regiao livre. Use a geometria fixa da faixa inferior.
+            # A página já pode ter enviado a região do modo livre. Use a geometria estável da faixa
+            # para compensar a âncora inferior e manter o núcleo no mesmo ponto da tela.
             deslocamento = self.height() - RODAPE_ALTURA - RODAPE_RECUO - TOPO_LIVRE
             self.move(self.x(), self.y() + deslocamento)
         self.modo = "livre"
@@ -241,6 +247,25 @@ class WebIlha(QWidget):
     def showEvent(self, event):
         self.ponte.iniciar()
         super().showEvent(event)
+        alvo = self.view.focusProxy()
+        if alvo is not None and alvo is not self._filtro_soltar:
+            alvo.installEventFilter(self)          # arquivos soltos na ilha vão para a prateleira
+            self._filtro_soltar = alvo
+
+    def eventFilter(self, objeto, evento):
+        tipo = evento.type()
+        if tipo in (QEvent.Type.DragEnter, QEvent.Type.DragMove, QEvent.Type.Drop):
+            dados = evento.mimeData()
+            caminhos = [u.toLocalFile() for u in dados.urls() if u.isLocalFile()] if dados.hasUrls() else []
+            if caminhos:
+                evento.setDropAction(Qt.DropAction.CopyAction)
+                evento.accept()
+                if tipo == QEvent.Type.DragEnter:
+                    self.compacta.arquivos_chegando.emit()
+                elif tipo == QEvent.Type.Drop:
+                    self.compacta.adicionar_arquivos(caminhos)
+                return True
+        return super().eventFilter(objeto, evento)
 
     def hideEvent(self, event):
         self.ponte.parar()
@@ -252,6 +277,7 @@ class WebIlha(QWidget):
 
     def shutdown(self):
         """Para estado, narrador, áudio, Ollama e voz; chamado ao sair do app."""
+        self.compacta.parar()
         self.ponte.shutdown()
 
     def closeEvent(self, event):

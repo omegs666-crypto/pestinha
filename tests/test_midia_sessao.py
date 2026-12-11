@@ -35,7 +35,7 @@ def test_nome_aplicativo_normaliza_identificadores_do_windows():
     assert midia_sessao.nome_aplicativo("chrome.exe") == "Google Chrome"
 
 
-def test_selecionar_sessao_prioriza_spotify_mesmo_quando_chrome_toca():
+def test_selecionar_sessao_mostra_somente_o_spotify():
     def sessao(app, status):
         return SimpleNamespace(
             source_app_user_model_id=app,
@@ -44,15 +44,11 @@ def test_selecionar_sessao_prioriza_spotify_mesmo_quando_chrome_toca():
 
     chrome = sessao("Chrome", midia_sessao.STATUS_TOCANDO)
     spotify_pausado = sessao("SpotifyAB.SpotifyMusic!Spotify", 5)
-    spotify_tocando = sessao("SpotifyAB.SpotifyMusic!Spotify", midia_sessao.STATUS_TOCANDO)
 
     assert midia_sessao.selecionar_sessao([chrome, spotify_pausado], chrome) is spotify_pausado
-    assert midia_sessao.selecionar_sessao([chrome, spotify_pausado], None) is spotify_pausado
-    assert midia_sessao.selecionar_sessao(
-        [chrome, spotify_pausado], spotify_pausado, "Google Chrome") is chrome
-    chrome_pausado = sessao("Chrome", 5)
-    assert midia_sessao.selecionar_sessao([chrome_pausado, spotify_pausado], chrome_pausado) is spotify_pausado
-    assert midia_sessao.selecionar_sessao([chrome, spotify_tocando], chrome) is spotify_tocando
+    assert midia_sessao.selecionar_sessao([chrome, spotify_pausado], None, "Google Chrome") is spotify_pausado
+    assert midia_sessao.selecionar_sessao([chrome], chrome) is None
+    assert midia_sessao.selecionar_sessao([], None) is None
 
 
 def test_montar_aceita_campos_faltando_sem_quebrar():
@@ -130,12 +126,60 @@ def test_erro_inesperado_do_player_nao_derruba_a_ilha(monkeypatch):
     assert midia_sessao.ler_midia() is None
 
 
-def test_spotify_destaca_apenas_a_linha_com_cor_ativa():
+def test_spotify_destaca_a_linha_cantada_pela_cor():
     from pestinha.sense.spotify_letras import _indice_destaque
 
-    assert _indice_destaque([0x808080, 0xFFFFFF, 0x808080]) == 1
-    assert _indice_destaque([0x808080, 0x808080]) == -1
-    assert _indice_destaque([0xFFFFFF, 0xFFFFFF]) == -1
+    cinza, branco, escuro = 0x808080, 0xFFFFFF, 0x303030
+    assert _indice_destaque([cinza, branco, cinza]) == 1
+    assert _indice_destaque([branco, branco, branco, escuro, escuro]) == 2   # já cantadas também claras
+    assert _indice_destaque([cinza, cinza]) == -1                            # nada destacado
+    assert _indice_destaque([branco, branco]) == -1                          # sem contraste: não dá para saber
+    assert _indice_destaque([branco, escuro, branco]) == -1                  # ambíguo
+    assert _indice_destaque([None, branco, escuro]) == 1
+
+
+def test_lrclib_le_carimbos_e_acha_a_linha_atual():
+    from pestinha.sense import letras_lrclib as lrc
+
+    linhas = lrc.parse_lrc("\n".join(["[ar:x]", "[00:12.50][01:02]Refrão", "[00:05.1] Verso ",
+                                      "sem carimbo", "[00:01.250]a"]))
+    assert linhas == [(1250, "a"), (5100, "Verso"), (12500, "Refrão"), (62000, "Refrão")]
+    tempos = [ms for ms, _ in linhas]
+    assert lrc.linha_atual(tempos, 1000) == -1
+    assert lrc.linha_atual(tempos, 5100) == 1
+    assert lrc.linha_atual(tempos, 99_000) == 3
+    assert lrc.limpar_termos("Ariana Grande - 7 rings (Official Video)", "ArianaGrandeVevo") == ("7 rings", "Ariana Grande")
+    assert lrc.limpar_termos("Blinding Lights [Official Audio]", "The Weeknd - Topic") == ("Blinding Lights", "The Weeknd")
+
+
+def test_lrclib_busca_exata_e_cai_para_busca_pela_duracao():
+    from pestinha.sense import letras_lrclib as lrc
+
+    class Resposta:
+        def __init__(self, status, dados):
+            self.status_code, self._dados = status, dados
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self._dados
+
+    class Sessao:
+        def __init__(self):
+            self.headers, self.urls = {}, []
+
+        def get(self, url, params=None, timeout=None):
+            self.urls.append(url)
+            if url.endswith("/get"):
+                return Resposta(404, None)
+            return Resposta(200, [{"duration": 300, "syncedLyrics": "[00:01.00]errada"},
+                                  {"duration": 196.5, "syncedLyrics": "[00:00.71]certa"}])
+
+    sessao = Sessao()
+    assert lrc.buscar_letras("勇者", "YOASOBI", "", 196, sessao=sessao) == [(710, "certa")]
+    assert sessao.urls[0].endswith("/get") and sessao.urls[1].endswith("/search")
+    assert lrc.buscar_letras("", "x", sessao=sessao) == []
 
 
 def test_volume_midia_altera_so_a_sessao_do_app(monkeypatch):
