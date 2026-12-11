@@ -2,6 +2,7 @@
 
 ## Em desenvolvimento — 2026-12-04
 
+- Ilha compacta: corrigida a inversão do valor do interruptor no Hub; ativar agora grava `compacta`, muda da página Hub para as abas e redimensiona a ilha imediatamente. Desativar volta ao Início clássico.
 - Música: ao tocar no Spotify, a ilha entra no modo música sozinha (cápsula com nota, título e linha da letra); o painel tem capa, tempo, controles, CC (letras LRCLIB) e ⤢ para a letra ao lado.
 - Hub da ilha (estilo Coucou): grupos Música, Ilha, Jorge, Abas da compacta e Outras, com descrição e estado de cada função.
 - Jorge analisa imagens: anexar, colar ou soltar no chat; envio ao modelo local com visão (opção Analisar imagens no Hub).

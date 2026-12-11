@@ -121,7 +121,7 @@
   }
 
   function valorNovo(item, ligadoAgora) {
-    if (item.chave === 'ilha_estilo') return ligadoAgora ? item.valorLigado : item.valorDesligado;
+    if (item.chave === 'ilha_estilo') return ligadoAgora ? item.valorDesligado : item.valorLigado;
     if (item.chave.startsWith('aba:')) {
       const aba = item.chave.slice(4);
       const atuais = new Set(estado.compacta_abas || []);

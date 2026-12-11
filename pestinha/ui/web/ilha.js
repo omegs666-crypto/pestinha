@@ -967,9 +967,10 @@
   const NO_HUB = new Set(['hub', 'monitor', 'som', 'grade', 'fluxos', 'cerebro', 'painel']);
   const estiloCompacta = () => estado.ilha_estilo === 'compacta';
   // Clássica abre no Início; Compacta abre nas abas de ícones (o resto das vistas continua igual)
-  function ajustarVistaAoEstilo() {
-    if (estiloCompacta() && vista === 'home') mostrarVista('compacto');
-    else if (!estiloCompacta() && vista === 'compacto') mostrarVista('home');
+  function ajustarVistaAoEstilo(forcarSaidaDoHub = false) {
+    const hubAberto = forcarSaidaDoHub && vista === 'hub';
+    if (estiloCompacta() && (vista === 'home' || vista === 'compacto' || hubAberto)) mostrarVista('compacto');
+    else if (!estiloCompacta() && (vista === 'compacto' || hubAberto)) mostrarVista('home');
   }
   function mostrarVista(nome) {
     if (nome === 'segundaio') nome = 'hub';
@@ -1125,6 +1126,9 @@
     mascote.definirCarinho(estado.carinho);
     mascote.definirFora(estado.solo && estado.solo_livre);   // um-persona-só: fora da ilha, o mascote some
     aplicarAparencia();
+    if (aberta && antes.ilha_estilo != null && antes.ilha_estilo !== estado.ilha_estilo && vista === 'hub') {
+      ajustarVistaAoEstilo(true);
+    }
     pintarVoz();
     $('#st-energia').textContent = (estado.energia ?? 0) + '%';
     $('#st-estimulo').textContent = (estado.estimulacao ?? 0) + '%';
@@ -2784,5 +2788,8 @@
     midia: () => midiaAtual, posicaoMidia: posicaoMidiaAgora, indiceLetra, textoSemLetra,
     bipe: () => bipe(880, 160, .05),
   });
-  window.nucleoDebug = { abrir, mostrarVista, falar, niveis: aoReceberNiveis, audio: aoEstadoAudio, modelos: aoModelos, agendar: agendarRecolher, controles: atualizarControles, marcar: () => $("#estudio").dispatchEvent(new MouseEvent("click")), cerebro, jorgeIlha };   // testes e capturas
+  window.nucleoDebug = { abrir, mostrarVista, pontePronta: () => !!ponte,
+    falar, niveis: aoReceberNiveis, audio: aoEstadoAudio, modelos: aoModelos, agendar: agendarRecolher,
+    controles: atualizarControles, marcar: () => $("#estudio").dispatchEvent(new MouseEvent("click")),
+    cerebro, jorgeIlha };   // testes e capturas
 })();

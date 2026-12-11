@@ -89,6 +89,62 @@ def test_clique_no_interruptor_do_hub_aplica_a_permissao_e_atualiza_estado(tmp_p
     ilha.close()
 
 
+@pytest.mark.skipif(not web_island.WEB_OK, reason="sem QtWebEngine")
+def test_ativar_ilha_compacta_no_hub_abre_a_vista_compacta(tmp_path):
+    from tests.test_web_island import FakeApp, _js, _js_pagina
+    _qt()
+    app = FakeApp(tmp_path)
+    app.perms["ilha_estilo"] = "classica"
+    ilha = web_island.WebIlha(app)
+    ilha.ponte._pedir_midia = lambda: None
+    ilha.ponte._timer_midia.stop()
+    ilha.show()
+    _js(ilha, "1")
+    for _ in range(30):
+        if _js_pagina(ilha, "window.nucleoDebug.pontePronta()"):
+            break
+        espera_canal = QEventLoop()
+        QTimer.singleShot(100, espera_canal.quit)
+        espera_canal.exec()
+    assert _js_pagina(ilha, "window.nucleoDebug.pontePronta()")
+    ilha.ponte._emitir_estado()
+    espera_estado = QEventLoop()
+    QTimer.singleShot(100, espera_estado.quit)
+    espera_estado.exec()
+    clique = _js_pagina(ilha, """(() => {
+      window.nucleoDebug.abrir(true);
+      window.nucleoDebug.mostrarVista('hub');
+      const grupo = [...document.querySelectorAll('#hub-lateral button')].find(b => b.textContent.includes('Ilha'));
+      if (!grupo) return 'sem grupo Ilha';
+      grupo.click();
+      const item = [...document.querySelectorAll('.hub-item')].find(b => b.textContent.includes('Ilha compacta'));
+      if (!item) return 'sem item compacta: ' + document.querySelector('#hub-titulo').textContent;
+      const chave = item.querySelector('.hub-chave');
+      if (!chave) return 'sem interruptor';
+      const antes = chave.getAttribute('aria-checked');
+      window.__compactaClique = 0;
+      chave.addEventListener('click', () => window.__compactaClique++);
+      chave.click();
+      return JSON.stringify({checked: [...document.querySelectorAll('.hub-item')]
+        .find(b => b.textContent.includes('Ilha compacta')).querySelector('.hub-chave').getAttribute('aria-checked'),
+        antes, eventos: window.__compactaClique, connected: chave.isConnected,
+        vista: document.querySelector('#nucleo').dataset.vista});
+    })()""")
+    assert '"antes":"false"' in clique and '"checked":"true"' in clique, clique
+    espera = QEventLoop()
+    QTimer.singleShot(900, espera.quit)
+    espera.exec()
+    estado_ui = _js_pagina(ilha, """JSON.stringify({
+      vista: document.querySelector('#nucleo').dataset.vista,
+      largura: document.querySelector('#nucleo').getBoundingClientRect().width
+    })""")
+    assert app.perms["ilha_estilo"] == "compacta", clique
+    dados = json.loads(estado_ui)
+    assert dados["vista"] == "compacto"
+    assert dados["largura"] < 480
+    ilha.close()
+
+
 def test_jorge_nao_recebe_imagens_quando_a_visao_esta_desligada(tmp_path, monkeypatch):
     from tests.test_web_island import FakeApp
     _qt()
