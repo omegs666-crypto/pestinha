@@ -31,6 +31,7 @@
   let C = null;          // objeto `compacta` do QWebChannel
   let aba = 'musica';
   let buscaPendente = false;
+  let ondaLoop = false;  // quadro da onda da música ativo
   let notificacoesAtivas = false;
   const ativos = () => G && G.vista() === 'compacto';
 
@@ -42,7 +43,7 @@
     const entrar = { busca: () => { $('#cp-busca').focus(); buscar(); }, calendario: pintarCalendario,
       notas: carregarNotas, prateleira: pedirPrateleira, wallpapers: () => pedirWallpapers(secaoWall, 1),
       clipboard: pedirClipboard, controles: pedirControles, tempo: pedirTempo, tarefas: pedirTarefas,
-      ia: pintarIAs, musica: pintarMusica, ferramentas: () => {} };
+      ia: pintarIAs, musica: () => { pintarMusica(); ligarOnda(); }, ferramentas: () => {} };
     entrar.notificacoes = pedirNotificacoes;
     if (entrar[nome]) entrar[nome]();
   }
@@ -114,8 +115,15 @@
     const m = G && G.midia();
     if (m && G.ponte()) G.ponte().acao('letras_online', !m.letras_online);
   });
-  setInterval(() => { if (ativos() && aba === 'musica') { pintarMusica(); } }, 250);
-  (function laco() { desenharOnda(); requestAnimationFrame(laco); })();
+  // a onda só redesenha enquanto a aba Música está visível (antes rodava a cada quadro, sempre)
+  function loopOnda() {
+    if (!ondaLoop) return;
+    if (!(ativos() && aba === 'musica')) { ondaLoop = false; return; }
+    desenharOnda();
+    requestAnimationFrame(loopOnda);
+  }
+  function ligarOnda() { if (!ondaLoop && ativos() && aba === 'musica') { ondaLoop = true; requestAnimationFrame(loopOnda); } }
+  setInterval(() => { if (ativos() && aba === 'musica') { pintarMusica(); ligarOnda(); } }, 250);
 
   /* ======================= busca ======================= */
   let resultados = [], selecionado = 0, buscaTimer = 0;

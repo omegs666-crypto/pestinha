@@ -280,7 +280,15 @@
     caixa.append(cab, lista);
   }
 
+  // o que o Hub desenha depende só destes valores; se nada mudou, não recria os nós
+  let assinaturaHub = '';
+  function assinatura() {
+    return GRUPOS.flatMap(g => g.itens.map(i => (i.ligado(estado) ? 1 : 0))).join('')
+      + '|' + (estado.home_atalhos || []).join(',');
+  }
+
   function pintar() {
+    assinaturaHub = assinatura();
     pintarLateral();
     pintarPagina();
   }
@@ -288,11 +296,11 @@
   window.nucleoHub = {
     iniciar(ganchos) { G = ganchos; },
     conectou: enviarPendentes,
-    mostrar() { pintar(); },
+    mostrar() { if (assinatura() !== assinaturaHub || !$('#hub-lateral').childElementCount) pintar(); },
     atualizar(novo) {
       estado = { ...estado, ...(novo || {}) };
       pintarInicio();
-      if (G && G.vista() === 'hub') pintar();
+      if (G && G.vista() === 'hub' && assinatura() !== assinaturaHub) pintar();
     },
   };
 })();

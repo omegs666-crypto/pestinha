@@ -122,9 +122,9 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .mensagens, .composer textarea, .fluxo input, .regra input { cursor: text; }
 .reacoes-lista, .gv-lista, .marca, .faixa, .espera { cursor: auto; }
 .vista { position: absolute; inset: 0; display: none; }
-.vista.ativa { display: block; animation: entrar .42s cubic-bezier(.2, .9, .2, 1.15); }
+.vista.ativa { display: block; animation: entrar .2s ease-out; }
 .vista[data-vista="home"].ativa { display: flex; flex-direction: column; gap: 8px; }
-@keyframes entrar { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+@keyframes entrar { from { opacity: 0; transform: translateY(6px); } }
 .vista iframe { width: 100%; height: 100%; border: 0; border-radius: 18px; background: transparent; display: block; }
 
 /* trilho de cards, estilo widgets de celular: arrasta para os lados */
