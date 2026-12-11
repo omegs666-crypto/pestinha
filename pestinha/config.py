@@ -70,6 +70,10 @@ DEFAULT_PERMISSIONS = {
     "ilha_estilo": "classica",  # "classica" (painel completo) ou "compacta" (abas de ícones, estilo PixelPerch)
     "letras_online": False,    # letras sincronizadas do LRCLIB (envia título/artista da faixa ao lrclib.net)
     "clipboard_historico": False,  # guarda o histórico do que você copia (só texto, na pasta memory/)
+    "ilha_musica_auto": True,      # ao tocar música no Spotify, a ilha entra no modo música sozinha
+    "jorge_visao": True,           # o Jorge analisa imagens anexadas no chat (modelo local com visão)
+    "compacta_abas": "musica,busca,ia,calendario,notas,prateleira,wallpapers,clipboard,controles,tempo,tarefas",
+    "home_atalhos": "",            # atalhos escolhidos no Hub para a tela principal clássica
 }
 
 # (chave, rótulo, descrição) na ordem da tela inicial

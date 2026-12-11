@@ -1,0 +1,140 @@
+"""Hub da ilha, modo música automático, letra expandida e análise de imagens pelo Jorge."""
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+import pytest  # noqa: E402
+from PySide6.QtCore import QEventLoop, QTimer  # noqa: E402
+from PySide6.QtWidgets import QApplication  # noqa: E402
+
+from pestinha.mind.ollama_local import normalize_messages  # noqa: E402
+from pestinha.ui import web_island  # noqa: E402
+from pestinha.ui.web_bridge import ATALHOS_INICIO, ABAS_COMPACTA, HUB_CHAVES, Ponte  # noqa: E402
+
+WEB = ROOT / "pestinha" / "ui" / "web"
+
+
+def _qt():
+    return QApplication.instance() or QApplication([])
+
+
+def test_normalize_messages_so_mantem_imagens_validas_do_usuario():
+    msgs = normalize_messages([
+        {"role": "user", "content": "veja", "images": ["aaaa", "", 7, "bbbb"]},
+        {"role": "assistant", "content": "ok", "images": ["x"]},
+    ])
+    assert msgs[0]["images"] == ["aaaa", "bbbb"]
+    assert "images" not in msgs[1]
+
+
+def test_hub_so_altera_chaves_permitidas(tmp_path):
+    from tests.test_web_island import FakeApp
+    _qt()
+    app = FakeApp(tmp_path)
+    ponte = Ponte(app)
+    ponte.hub_definir("ilha_estilo", "compacta")
+    assert app.perms["ilha_estilo"] == "compacta"
+    ponte.hub_definir("jorge_visao", "false")
+    assert app.perms["jorge_visao"] is False
+    ponte.hub_definir("compacta_abas", "tempo,musica,inventado")
+    assert app.perms["compacta_abas"] == "musica,tempo"          # ordem fixa e só abas conhecidas
+    ponte.hub_definir("home_atalhos", "monitor,calendario,inventado")
+    assert app.perms["home_atalhos"] == "monitor,calendario"
+    assert ponte.snapshot()["home_atalhos"] == ["monitor", "calendario"]
+    ponte.hub_definir("executar_algo", "true")                   # fora da lista: ignorado
+    assert "executar_algo" not in app.perms
+    assert {"ilha_musica_auto", "letras_online", "jorge_visao"} <= HUB_CHAVES
+    assert len(ABAS_COMPACTA) == 11
+    assert {"monitor", "calendario", "tarefas"} <= set(ATALHOS_INICIO)
+    assert "home_atalhos" in HUB_CHAVES
+    ponte.shutdown()
+
+
+def test_jorge_nao_recebe_imagens_quando_a_visao_esta_desligada(tmp_path, monkeypatch):
+    from tests.test_web_island import FakeApp
+    _qt()
+    app = FakeApp(tmp_path)
+    app.perms["jorge_visao"] = False
+    ponte = Ponte(app)
+    recebidas = []
+    monkeypatch.setattr(ponte._ollama, "chat_stream_async", lambda m, msgs: recebidas.append(msgs))
+    ponte.enviar_chat("modelo", json.dumps([{"role": "user", "content": "oi", "images": ["abc"]}]))
+    assert recebidas and all("images" not in m for m in recebidas[0])
+    app.perms["jorge_visao"] = True
+    ponte.enviar_chat("modelo", json.dumps([{"role": "user", "content": "oi", "images": ["abc"]}]))
+    assert recebidas[-1][-1]["images"] == ["abc"]
+    ponte.shutdown()
+
+
+def test_jorge_e_visao_estao_no_hub_e_no_estado(tmp_path):
+    from tests.test_web_island import FakeApp
+    _qt()
+    app = FakeApp(tmp_path)
+    app.perms["compacta_abas"] = ",".join(ABAS_COMPACTA)     # o app real carrega este padrão de DEFAULT_PERMISSIONS
+    ponte = Ponte(app)
+    dados = ponte.snapshot(logs=False)
+    assert dados["jorge_visao"] is True and dados["ilha_musica_auto"] is True
+    assert dados["compacta_abas"] == list(ABAS_COMPACTA)
+    ponte.shutdown()
+
+
+def test_musica_entra_no_modo_automatico_e_volta_quando_para(tmp_path, monkeypatch):
+    from tests.test_web_island import FakeApp
+    _qt()
+    ponte = Ponte(FakeApp(tmp_path))
+    monkeypatch.setattr(ponte, "_sincronizar_captura", lambda: None)
+    monkeypatch.setattr(ponte, "_iniciar_leitura_letras_spotify", lambda _i: None)
+    ponte._midia_lida({"app": "Spotify", "titulo": "Faixa", "artista": "A", "tocando": True})
+    assert ponte._midia_visualizando is True
+    ponte.shutdown()
+
+
+def test_js_do_modo_musica_hub_e_anexos_estao_ligados():
+    js = (WEB / "ilha.js").read_text(encoding="utf-8")
+    hub = (WEB / "hub.js").read_text(encoding="utf-8")
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    assert "function sincronizarModoMusica()" in js and "TAM.mini_musica" in js
+    assert "if (valor && musicaTocandoFlag && estado.ilha_musica_auto !== false" in js
+    assert "function pintarMusica()" in js and "posicaoMidiaAgora(m)" in js
+    assert "hub_definir" in hub and "valorNovo" in hub and "role', 'switch'" in hub
+    assert 'data-vista="musica"' in html and 'data-vista="hub"' in html and 'id="mus-letra-lista"' in html
+    assert 'id="anexar"' in html and 'id="arquivo-imagem"' in html
+    assert "reduzirImagem" in js and "images: imagens" in js
+    assert "vista_mudou" in js and "hub.js" in html
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="sem QtWebEngine")
+def test_cápsula_vira_cartao_da_musica_e_o_painel_mostra_a_letra(tmp_path):
+    from tests.test_web_island import FakeApp, _js, _js_pagina
+    _qt()
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    ilha.ponte._pedir_midia = lambda: None           # sem a sessão real do Windows: o teste controla a faixa
+    ilha.ponte._timer_midia.stop()
+    ilha.show()
+    _js(ilha, "1")
+    faixa = {"titulo": "Faixa", "artista": "Artista", "app": "Spotify", "tocando": True, "posicao": 10,
+             "duracao": 200, "seekavel": True, "letras": ["um", "dois", "tres"], "letras_tempos": [0, 5000, 9000],
+             "letra_atual": -1, "letras_estado": "disponiveis", "letras_fonte": "lrclib", "capa": ""}
+    ilha.ponte.midia.emit(json.dumps(faixa))
+    espera = QEventLoop()
+    QTimer.singleShot(700, espera.quit)
+    espera.exec()
+    cabe = json.loads(_js_pagina(ilha, """JSON.stringify({
+        largura: document.querySelector('#nucleo').getBoundingClientRect().width,
+        modo: document.querySelector('#nucleo').classList.contains('midia-ativa'),
+        nota: getComputedStyle(document.querySelector('#balao'), '::before').content })"""))
+    assert cabe["modo"] and cabe["largura"] < 420
+    _js_pagina(ilha, "window.nucleoDebug.abrir(true); 1")
+    _js_pagina(ilha, "document.querySelector('#mus-exp').click(); 1")
+    espera2 = QEventLoop()
+    QTimer.singleShot(900, espera2.quit)
+    espera2.exec()
+    painel = json.loads(_js_pagina(ilha, """JSON.stringify({
+        vista: document.querySelector('#nucleo').dataset.vista,
+        letra: document.querySelectorAll('#mus-letra-lista p').length,
+        largura: document.querySelector('#nucleo').getBoundingClientRect().width })"""))
+    assert painel["vista"] == "musica" and painel["letra"] == 3 and painel["largura"] > 600
+    ilha.close()

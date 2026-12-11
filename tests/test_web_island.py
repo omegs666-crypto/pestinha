@@ -793,8 +793,8 @@ def test_linha_do_tempo_midia_formata_progresso_e_clampa_busca():
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
-def test_navegacao_tem_tres_abas_e_inicio_leve(tmp_path):
-    """Só três abas rápidas; o início mantém só cartões leves; o resto fica no menu Segundaio."""
+def test_navegacao_tem_hub_direto_e_inicio_leve(tmp_path):
+    """O antigo menu separado some; suas páginas são acessadas pelo Hub."""
     _qt()
     ilha = web_island.WebIlha(FakeApp(tmp_path))
     ilha.show()
@@ -802,19 +802,22 @@ def test_navegacao_tem_tres_abas_e_inicio_leve(tmp_path):
         const abas = [...document.querySelectorAll('.dock button[data-vista]')].map(b => b.dataset.vista);
         const inicio = [...document.querySelectorAll('.vista[data-vista="home"] .card')].map(c => c.className.split(' ').pop());
         const monitor = [...document.querySelectorAll('.vista[data-vista="monitor"] .card')].map(c => c.className.split(' ').pop());
-        document.querySelector('.dock button[data-vista="segundaio"]').click();
+        document.querySelector('.dock button[data-vista="hub"]').click();
         const aba1 = document.querySelector('.dock button.ativo').dataset.vista;
-        document.querySelector('.vista[data-vista="segundaio"] button[data-vista="monitor"]').click();
+        const cards = document.querySelectorAll('.hub-page-card').length;
+        document.querySelector('.hub-page-card button.principal').click();
+        const atalhos = document.querySelectorAll('#home-atalhos .home-atalho').length;
         const aba2 = document.querySelector('.dock button.ativo').dataset.vista;
-        const monitorAtiva = document.querySelector('.vista[data-vista="monitor"]').classList.contains('ativa');
-        return JSON.stringify({ abas, inicio, monitor, aba1, aba2, monitorAtiva });
+        const temSegundaio = !!document.querySelector('.vista[data-vista="segundaio"]');
+        return JSON.stringify({ abas, inicio, monitor, aba1, aba2, cards, atalhos, temSegundaio });
     })()"""
     dados = json.loads(_js(ilha, codigo))
-    assert dados["abas"] == ["home", "chat", "segundaio"]
+    assert dados["abas"] == ["home", "chat", "hub"]
     assert dados["inicio"] == ["c-pet", "c-midia", "c-foco", "c-monitor", "c-gravador", "c-fluxos", "c-memoria"]
     assert set(dados["monitor"]) == {"c-som", "c-neural", "c-narrador"}
-    assert dados["aba1"] == "segundaio"                       # o menu acende a aba "+"
-    assert dados["aba2"] == "segundaio" and dados["monitorAtiva"] is True   # e a subtela continua nela
+    assert dados["aba1"] == "hub" and dados["aba2"] == "hub"
+    assert dados["cards"] >= 19 and dados["atalhos"] == 1
+    assert dados["temSegundaio"] is False
     ilha.shutdown()
     ilha.close()
 

@@ -254,6 +254,8 @@ class WebIlha(QWidget):
 
     def eventFilter(self, objeto, evento):
         tipo = evento.type()
+        if self.ponte.vista_atual != "compacto":
+            return super().eventFilter(objeto, evento)
         if tipo in (QEvent.Type.DragEnter, QEvent.Type.DragMove, QEvent.Type.Drop):
             dados = evento.mimeData()
             caminhos = [u.toLocalFile() for u in dados.urls() if u.isLocalFile()] if dados.hasUrls() else []

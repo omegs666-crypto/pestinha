@@ -43,6 +43,14 @@ VOZ_MAX_CHARS = 900          # o áudio de uma resposta é gerado frase a frase;
 APARENCIA_ILHA = {"ilha_mascote", "ilha_relogio", "ilha_midia", "ilha_ocultar_sozinha",
                   "letras_online", "clipboard_historico"}
 ESTILOS_ILHA = {"classica", "compacta"}
+HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_historico", "ilha_midia",
+              "ilha_relogio", "ilha_mascote", "ilha_ocultar_sozinha", "ilha_estilo", "compacta_abas",
+              "home_atalhos"}
+ABAS_COMPACTA = ("musica", "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
+                 "controles", "tempo", "tarefas")
+ATALHOS_INICIO = ("monitor", "som", "grade", "fluxos", "cerebro", "painel", "neural", "chat", "musica",
+                  "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
+                  "controles", "tempo", "tarefas")
 LETRAS_UIA_INTERVALO_S = 2.0   # releitura da tela de letras do Spotify (só quando não há letra online)
 LIMITE_REGIAO = 4_000
 
@@ -107,6 +115,7 @@ class Ponte(QObject):
         self._captura_conectada = False
         self._ultimo_nivel_emitido = 0.0
         self._fechando = False
+        self.vista_atual = "home"
         self._timer = QTimer(self)
         self._timer.setInterval(ESTADO_MS)
         self._timer.timeout.connect(self._emitir_estado)
@@ -857,6 +866,10 @@ class Ponte(QObject):
             "ilha_estilo": self.app.perms.get("ilha_estilo", "classica")
                            if self.app.perms.get("ilha_estilo") in ESTILOS_ILHA else "classica",
             "letras_online": bool(self.app.perms.get("letras_online", False)),
+            "ilha_musica_auto": bool(self.app.perms.get("ilha_musica_auto", True)),
+            "jorge_visao": bool(self.app.perms.get("jorge_visao", True)),
+            "compacta_abas": self._abas_compacta(),
+            "home_atalhos": self._atalhos_inicio(),
             "clipboard_historico": bool(self.app.perms.get("clipboard_historico", False)),
             "mente": str((getattr(self.app, "mente", None) or {}).get("nome") or "")[:40]
                      if self.app.perms.get("mente_llm", True) else "",
@@ -926,6 +939,36 @@ class Ponte(QObject):
             if self.offline:
                 self._ollama.cancel_chat()
         self._emitir_estado()
+
+    def _abas_compacta(self):
+        salvas = str(self.app.perms.get("compacta_abas", "") or "")
+        return [aba for aba in ABAS_COMPACTA if aba in salvas.split(",")]
+
+    def _atalhos_inicio(self):
+        salvas = str(self.app.perms.get("home_atalhos", "") or "")
+        return [atalho for atalho in ATALHOS_INICIO if atalho in salvas.split(",")]
+
+    @Slot(str, str)
+    def hub_definir(self, chave, valor):
+        """Liga/desliga uma função pelo painel-hub; só as chaves de HUB_CHAVES são aceitas."""
+        if chave not in HUB_CHAVES:
+            return
+        if chave == "compacta_abas":
+            escolhidas = [aba for aba in ABAS_COMPACTA if aba in str(valor).split(",")]
+            self.app.apply_perms({"compacta_abas": ",".join(escolhidas)})
+        elif chave == "home_atalhos":
+            escolhidos = [atalho for atalho in ATALHOS_INICIO if atalho in str(valor).split(",")]
+            self.app.apply_perms({"home_atalhos": ",".join(escolhidos)})
+        elif chave == "ilha_estilo":
+            self.app.apply_perms({"ilha_estilo": "compacta" if str(valor) == "compacta" else "classica"})
+        else:
+            self.app.apply_perms({chave: str(valor).lower() in {"1", "true", "sim"}})
+        self._emitir_estado()
+
+    @Slot(str)
+    def vista_mudou(self, vista):
+        """A página avisa a vista aberta; a prateleira de arquivos só recebe arrastes na ilha compacta."""
+        self.vista_atual = str(vista)[:20]
 
     @Slot(str)
     def painel(self, chave):
@@ -1020,6 +1063,8 @@ class Ponte(QObject):
             return
         if not isinstance(lista, list):
             lista = []
+        if not self.app.perms.get("jorge_visao", True):
+            lista = [{k: v for k, v in m.items() if k != "images"} if isinstance(m, dict) else m for m in lista]
         # a mente responde: system com a persona dela entra aqui, no servidor —
         # o JS não precisa saber da persona e nunca a duplica
         mente = getattr(self.app, "mente", None) or {}

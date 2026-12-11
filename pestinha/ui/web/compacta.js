@@ -471,9 +471,14 @@
     C.tarefas_prontas.connect(pintarTarefas);
     carregarLembretes();
   }
+  // o hub decide quais abas aparecem; a aba aberta nunca fica escondida
+  function abas(lista) {
+    $$('.cp-abas button[data-aba]').forEach(b => { b.hidden = !lista.includes(b.dataset.aba); });
+    if (!lista.includes(aba) && lista.length) mostrarAba(lista[0]);
+  }
   function iniciar(ganchos) {
     G = ganchos;
     mostrarAba('musica');
   }
-  window.nucleoCompacta = { conectar, iniciar, mostrarAba, aba: () => aba };
+  window.nucleoCompacta = { conectar, iniciar, mostrarAba, abas, aba: () => aba };
 })();

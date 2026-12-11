@@ -14,7 +14,8 @@ import argparse
 import hashlib
 import sys
 
-from PySide6.QtCore import QDir, QLockFile, QTimer
+import psutil
+from PySide6.QtCore import QDir, QFile, QLockFile, QTimer
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
 from pestinha import config, store
@@ -39,8 +40,17 @@ def travar_instancia(paths):
     Quem recebe precisa guardar a trava enquanto o programa roda.
     """
     marca = hashlib.sha256(str(paths.memory).encode("utf-8")).hexdigest()[:16]
-    trava = QLockFile(f"{QDir.tempPath()}/pestinha-{marca}.lock")
-    trava.setStaleLockTime(0)       # enquanto a cópia estiver viva a trava vale; se ela caiu, a trava é recuperada
+    caminho = f"{QDir.tempPath()}/pestinha-{marca}.lock"
+    trava = QLockFile(caminho)
+    trava.setStaleLockTime(0)       # enquanto a cópia estiver viva a trava vale
+    if trava.tryLock(0):
+        return trava
+    ok, pid, _host, _app = trava.getLockInfo()
+    if not ok or psutil.pid_exists(pid):
+        return None
+    QFile.remove(caminho)           # a cópia que criou a trava já caiu: recupera a trava
+    trava = QLockFile(caminho)
+    trava.setStaleLockTime(0)
     return trava if trava.tryLock(0) else None
 
 

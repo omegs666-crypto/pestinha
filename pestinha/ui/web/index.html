@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pestinha · Núcleo</title>
-<link rel="stylesheet" href="ilha.css?v=2026-12-11-compacta">
+<link rel="stylesheet" href="ilha.css?v=2026-12-11-hub-v2">
 <link rel="stylesheet" href="compacta.css?v=2026-12-11-compacta">
+<link rel="stylesheet" href="hub.css?v=2026-12-11-hub-v2">
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 </head>
 <body>
@@ -115,6 +116,7 @@
           </button>
 
         </div>
+        <section class="home-atalhos" id="home-atalhos" aria-label="Atalhos escolhidos no Hub" hidden></section>
       </section>
 
       <!-- Monitor: espectro, gráfico e narrador ficam fora do início, para o início ser leve -->
@@ -151,6 +153,46 @@
         </div>
       </section>
 
+      <!-- Música: cartão grande (capa, tempo, controles); o botão ⤢ abre a letra ao lado -->
+      <section class="vista" data-vista="musica">
+        <div class="mus" id="mus">
+          <div class="mus-painel">
+            <div class="mus-topo">
+              <img class="mus-capa" id="mus-capa" alt="" hidden>
+              <div class="mus-texto"><b id="mus-titulo">—</b><span id="mus-artista"></span></div>
+              <div class="mus-acoes">
+                <button type="button" class="mus-cc" id="mus-cc" aria-pressed="false" title="Letras com tempo (LRCLIB)">CC</button>
+                <button type="button" class="mus-exp" id="mus-exp" aria-pressed="false" aria-label="Mostrar a letra" title="Mostrar a letra"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5M7 14H2V9M14 2 9 7M2 14l5-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              </div>
+            </div>
+            <div class="mus-tempo">
+              <input type="range" id="mus-seek" min="0" max="1000" step="1" value="0" aria-label="Buscar na faixa">
+              <div class="mus-tempos"><span id="mus-pos">0:00</span><span id="mus-resta"></span></div>
+            </div>
+            <div class="mus-ctl">
+              <button type="button" data-midia="anterior" aria-label="Faixa anterior"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3v10M13 4v8l-6-4z" fill="currentColor"/></svg></button>
+              <button type="button" class="principal" id="mus-play" data-midia="tocar_pausar" aria-label="Tocar ou pausar"><svg class="icone-tocar" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z" fill="currentColor"/></svg><svg class="icone-pausar" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M11 3v10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+              <button type="button" data-midia="proxima" aria-label="Próxima faixa"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12 3v10M3 4v8l6-4z" fill="currentColor"/></svg></button>
+            </div>
+          </div>
+          <div class="mus-letra" id="mus-letra-painel">
+            <div class="mus-letra-lista" id="mus-letra-lista"></div>
+            <small class="mus-fonte" id="mus-fonte"></small>
+          </div>
+        </div>
+      </section>
+
+      <!-- Hub: o que está ativo na ilha, com a descrição de cada função (estilo do hub do Coucou) -->
+      <section class="vista" data-vista="hub">
+        <div class="hub">
+          <nav class="hub-lateral" id="hub-lateral" aria-label="Grupos do hub"></nav>
+          <div class="hub-pagina">
+            <header class="hub-cab"><b id="hub-titulo">Música</b><small id="hub-sub"></small></header>
+            <div class="hub-lista" id="hub-lista"></div>
+          </div>
+        </div>
+      </section>
+
       <!-- Ilha compacta: faixa de ícones e uma função por aba (estilo escolhido em Controles) -->
       <section class="vista" data-vista="compacto">
         <nav class="cp-abas" aria-label="Funções da ilha compacta">
@@ -166,8 +208,9 @@
           <button type="button" data-aba="tempo" title="Tempo de tela"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg></button>
           <button type="button" data-aba="tarefas" title="Gerenciador de tarefas"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></button>
           <i class="cp-sep" aria-hidden="true"></i>
+          <button type="button" data-vista-classica="hub" title="Hub: o que está ligado e como funciona"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
           <button type="button" data-vista-classica="chat" title="Chat com o Jorge"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
-          <button type="button" data-vista-classica="segundaio" title="Mais: monitor, gravador, fluxos, cérebro e controles"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+          <button type="button" data-vista-classica="hub" title="Hub: páginas, funções e prévias"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><path d="M17 14v6m-3-3h6"/></svg></button>
         </nav>
 
         <div class="cp-painel" data-aba="musica">
@@ -263,18 +306,6 @@
         </div>
       </section>
 
-      <!-- Segundaio: tudo que não é rápido vive aqui, fora do início -->
-      <section class="vista" data-vista="segundaio">
-        <div class="menu-mais">
-          <button type="button" data-vista="monitor"><b>Monitor</b><small>espectro, gráfico e narrador</small></button>
-          <button type="button" data-vista="som"><b>Gravador</b><small>som do sistema e marcas</small></button>
-          <button type="button" data-vista="grade"><b>Widgets</b><small>grade de cartões</small></button>
-          <button type="button" data-vista="fluxos"><b>Fluxos</b><small>ditado e automações</small></button>
-          <button type="button" data-vista="cerebro"><b>Cérebro</b><small>memória em grafo</small></button>
-          <button type="button" data-vista="painel"><b>Controles</b><small>pet, interruptores e aparência</small></button>
-          <button type="button" data-painel="neural"><b>Monitor neural</b><small>janela flutuante</small></button>
-        </div>
-      </section>
       <!-- Som do sistema: gravador no estilo da Grabadora (cronômetro, onda, LEDs, marcas em lista) -->
       <section class="vista" data-vista="som">
         <div class="gravador">
@@ -337,6 +368,7 @@
             <label class="faixa">Recolher após sair <b id="ctl-recolher-v">3 s</b>
               <input type="range" id="ctl-recolher" min="1" max="10" step="1" value="3"></label>
             <button type="button" class="pilula" id="ctl-fixar">Fixar aberta</button>
+            <button type="button" class="pilula ligada" data-vista="hub">Hub de funções</button>
             <div class="ctl-paineis">
               <button type="button" class="pilula" data-painel="neural">Monitor neural</button>
               <button type="button" class="pilula" data-painel="greve">Painel de protesto</button>
@@ -444,10 +476,13 @@
               </div>
             </div>
             <div class="mensagens" id="mensagens"></div>
+            <div class="anexos" id="anexos" hidden></div>
             <div class="composer">
+              <input type="file" id="arquivo-imagem" accept="image/*" multiple hidden>
               <textarea id="entrada" rows="1" placeholder="Fale com o Jorge…" title="Enter envia · Shift+Enter quebra a linha" aria-label="Mensagem para o Jorge"></textarea>
               <span class="onda" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
               <button type="button" class="icone-entrada parar-voz" id="parar-voz" aria-label="Parar a voz do Jorge (Esc)" title="Parar a voz (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button>
+              <button type="button" class="icone-entrada" id="anexar" aria-label="Anexar imagem para o Jorge analisar" title="Anexar imagem (ou cole / solte aqui)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5 12.5 20a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg></button>
               <button type="button" class="icone-entrada" id="ouvir" aria-label="Falar com o Jorge" title="Falar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
               <button type="button" class="icone-entrada parar" id="parar" aria-label="Parar a resposta" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg></button>
             </div>          </div>
@@ -484,7 +519,7 @@
     <nav class="dock" id="dock" aria-label="Navegação">
       <button type="button" data-vista="home" class="avatar ativo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.2 12 4l8 7.2M6 9.6V20h4.5v-5h3v5H18V9.6"/></svg><span class="dica">Início</span></button>
       <button type="button" data-vista="chat"><svg viewBox="0 0 24 24"><path d="M5 5h14v10H9l-4 4z"/></svg><span class="dica">Chat local</span></button>
-      <button type="button" data-vista="segundaio"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span class="dica">Segundaio</span></button>
+      <button type="button" data-vista="hub"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><path d="M17 14v6m-3-3h6"/></svg><span class="dica">Hub</span></button>
       <i class="sep"></i>      <button type="button" id="fixar"><svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></svg><span class="dica">Fixar aberta</span></button>
       <button type="button" id="recolher"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg><span class="dica">Recolher</span></button>
       <i class="alca" id="alca-dock" title="Arrastar a ilha"></i>
@@ -493,6 +528,7 @@
   </div>
 </div>
 <script src="compacta.js?v=2026-12-11-compacta"></script>
-<script src="ilha.js?v=2026-12-11-compacta"></script>
+<script src="hub.js?v=2026-12-11-hub-v2"></script>
+<script src="ilha.js?v=2026-12-11-hub-v2"></script>
 </body>
 </html>

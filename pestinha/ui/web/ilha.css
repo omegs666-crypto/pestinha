@@ -123,6 +123,7 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .reacoes-lista, .gv-lista, .marca, .faixa, .espera { cursor: auto; }
 .vista { position: absolute; inset: 0; display: none; }
 .vista.ativa { display: block; animation: entrar .42s cubic-bezier(.2, .9, .2, 1.15); }
+.vista[data-vista="home"].ativa { display: flex; flex-direction: column; gap: 8px; }
 @keyframes entrar { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 .vista iframe { width: 100%; height: 100%; border: 0; border-radius: 18px; background: transparent; display: block; }
 
@@ -132,11 +133,26 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .trilho::-webkit-scrollbar { display: none; }
 .trilho.arrastando { cursor: grabbing; scroll-snap-type: none; }
 .trilho.inicio-grid {
-  display: grid; grid-template-columns: minmax(180px, 1.1fr) minmax(150px, .9fr) repeat(3, minmax(0, 1fr));
+  flex: 1; min-height: 0; height: auto; width: 100%; display: grid; grid-template-columns: minmax(180px, 1.1fr) minmax(150px, .9fr) repeat(3, minmax(0, 1fr));
   grid-template-rows: minmax(0, 1.15fr) minmax(110px, .85fr);
   grid-template-areas: "pet foco midia midia midia" "pet monitor gravador fluxos memoria";
   gap: 10px; padding: 2px; overflow: hidden; cursor: default; scroll-snap-type: none;
 }
+.vista[data-vista="home"].com-atalhos .inicio-grid { flex: 0 0 70%; }
+.home-atalhos { flex: 1; min-height: 0; padding: 0 2px; display: flex; flex-direction: column; gap: 6px; }
+.home-atalhos[hidden] { display: none; }
+.home-atalhos-cab { display: flex; align-items: baseline; gap: 8px; }
+.home-atalhos-cab b { font: 650 10px/1 var(--fonte-num); color: var(--suave); text-transform: uppercase; letter-spacing: .08em; }
+.home-atalhos-cab small { color: var(--apagado); font-size: 9px; }
+.home-atalhos-lista { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: 4px; overflow-y: auto; scrollbar-width: thin; }
+.home-atalho { flex: none; display: flex; align-items: center; gap: 9px; min-height: 31px; width: 100%; padding: 4px 10px;
+  border: 0; border-radius: 9px; text-align: left; color: var(--texto); background: rgba(255,255,255,.045); cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--fio); transition: background .15s, transform .15s; }
+.home-atalho:hover { background: rgba(255,255,255,.09); transform: translateX(2px); }
+.home-atalho-ponto { width: 18px; height: 18px; flex: none; display: grid; place-items: center; border-radius: 6px; color: var(--a1); background: rgba(255,255,255,.07); }
+.home-atalho-txt { display: flex; min-width: 0; align-items: baseline; gap: 8px; }
+.home-atalho-txt b { font: 650 10px/1.1 var(--fonte-num); }
+.home-atalho-txt small { overflow: hidden; color: var(--suave); font-size: 9px; white-space: nowrap; text-overflow: ellipsis; }
 .trilho.inicio-grid:not(.tem-midia) {
   grid-template-areas: "pet foco foco foco foco" "pet monitor gravador fluxos memoria";
 }
@@ -255,17 +271,6 @@ button, select, textarea, input { font: inherit; color: inherit; }
     grid-template-areas: "pet foco" "pet midia" "monitor gravador" "fluxos memoria"; overflow-x: hidden; overflow-y: auto; }
   .trilho.inicio-grid:not(.tem-midia) { grid-template-areas: "pet foco" "pet foco" "monitor gravador" "fluxos memoria"; }
 }
-
-/* menu Segundaio (aba "+"): tudo que não é rápido, em cartões de um toque */
-.menu-mais { height: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-content: start;
-  padding: 4px; overflow-y: auto; scrollbar-width: none; }
-.menu-mais button { text-align: left; border: 0; border-radius: 16px; padding: 14px 16px; cursor: pointer;
-  background: var(--vidro-2); color: var(--texto); display: flex; flex-direction: column; gap: 5px;
-  box-shadow: 0 0 0 1px var(--fio) inset; transition: background .2s, transform .2s; }
-.menu-mais button:hover { background: #1c1d21; transform: translateY(-1px); }
-.menu-mais button:active { transform: scale(.98); }
-.menu-mais b { font: 600 13px/1.2 var(--fonte-num); }
-.menu-mais small { color: var(--suave); font-size: 11px; line-height: 1.3; }
 
 /* ilha recolhida: a borda animada para (era repintada a cada quadro sem ninguém ver) */
 .nucleo:not(.aberto) .aura { animation: none; opacity: .5; }

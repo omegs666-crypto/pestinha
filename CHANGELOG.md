@@ -2,6 +2,9 @@
 
 ## Em desenvolvimento — 2026-12-04
 
+- Música: ao tocar no Spotify, a ilha entra no modo música sozinha (cápsula com nota, título e linha da letra); o painel tem capa, tempo, controles, CC (letras LRCLIB) e ⤢ para a letra ao lado.
+- Hub da ilha (estilo Coucou): grupos Música, Ilha, Jorge, Abas da compacta e Outras, com descrição e estado de cada função.
+- Jorge analisa imagens: anexar, colar ou soltar no chat; envio ao modelo local com visão (opção Analisar imagens no Hub).
 - Ilha compacta (opcional, Clássica continua padrão): 460 × 286, faixa de ícones e uma função por aba — Música, Busca, IA, Calendário com lembretes em linguagem natural, Notas, Prateleira de arquivos/fotos, Wallpapers (Unsplash, suas imagens, Wallpaper Engine local), Clipboard, Controles rápidos, Tempo de tela e Tarefas. Funcionalidades inspiradas no PixelPerch (MIT).
 - Música: só Spotify; letras com tempo por linha pelo LRCLIB (opcional) e linha atual/próxima calculadas pelo relógio da faixa; reserva pela tela de letras do Spotify relida a cada 2 s.
 - Mídia/áudio: parar a captura loopback não bloqueia mais a interface enquanto o WASAPI termina a leitura; níveis enviados à ilha limitados a 15 Hz para evitar sobrecarregar o WebEngine.

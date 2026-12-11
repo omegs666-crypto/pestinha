@@ -1,0 +1,269 @@
+/* Hub da ilha: painel igual ao hub do Coucou (lateral com grupos, página à direita).
+   Cada função mostra o que faz e se está ativa ou desligada; ligar/desligar grava na permissão.
+   Inspirado na janela de configurações do Coucou (grupos Flow / Notch); código próprio. */
+(function () {
+  'use strict';
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const el = (tag, cls, texto) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (texto != null) n.textContent = texto;
+    return n;
+  };
+  const ABAS = [
+    ['musica', 'Música', 'Título, letra e controles do Spotify.'],
+    ['busca', 'Busca', 'Apps, configurações e arquivos recentes.'],
+    ['ia', 'IA', 'Atalhos para ChatGPT, Claude, Gemini e outros, no navegador.'],
+    ['calendario', 'Calendário', 'Mês e lembretes escritos em linguagem natural.'],
+    ['notas', 'Notas', 'Um bloco de texto que se salva sozinho.'],
+    ['prateleira', 'Prateleira', 'Solte fotos e arquivos na ilha e leve-os depois.'],
+    ['wallpapers', 'Wallpapers', 'Fotos livres, suas imagens e o Wallpaper Engine local.'],
+    ['clipboard', 'Clipboard', 'Histórico do que você copia (só texto).'],
+    ['controles', 'Controles rápidos', 'Volume, mudo, brilho e atalhos para as Configurações.'],
+    ['tempo', 'Tempo de tela', 'Quanto tempo cada programa ficou em uso.'],
+    ['tarefas', 'Tarefas', 'Processos que mais usam CPU e memória, com opção de encerrar.'],
+  ];
+  const PAGINAS = [
+    ['monitor', 'Monitor', 'Espectro, gráficos de atividade e narrador.', 'monitor'],
+    ['som', 'Gravador', 'Captura do som do sistema, cronômetro e marcas.', 'som'],
+    ['grade', 'Widgets', 'Grade de cartões e informações rápidas.', 'grade'],
+    ['fluxos', 'Fluxos', 'Ditado, regras e automações.', 'fluxos'],
+    ['cerebro', 'Cérebro', 'Memória visual em grafo.', 'cerebro'],
+    ['painel', 'Controles', 'Estado do pet, interruptores e aparência.', 'painel'],
+    ['neural', 'Monitor neural', 'Janela flutuante com atividade neural.', 'neural'],
+    ['chat', 'Chat com Jorge', 'Conversa local, voz e análise de imagens.', 'chat'],
+    ['musica', 'Música', 'Spotify, controles e letras sincronizadas.', 'musica'],
+    ['busca', 'Busca', 'Apps, configurações, arquivos e recentes.', 'busca'],
+    ['ia', 'Atalhos de IA', 'Acesso rápido aos serviços de IA.', 'ia'],
+    ['calendario', 'Calendário', 'Calendário e lembretes em linguagem natural.', 'calendario'],
+    ['notas', 'Notas', 'Bloco de notas local com salvamento automático.', 'notas'],
+    ['prateleira', 'Prateleira', 'Envie, organize e recupere fotos e arquivos.', 'prateleira'],
+    ['wallpapers', 'Wallpapers', 'Escolha de imagens e fundos locais.', 'wallpapers'],
+    ['clipboard', 'Clipboard', 'Histórico local de texto copiado.', 'clipboard'],
+    ['controles', 'Controles rápidos', 'Volume, brilho e atalhos do sistema.', 'controles'],
+    ['tempo', 'Tempo de tela', 'Resumo de uso dos aplicativos.', 'tempo'],
+    ['tarefas', 'Tarefas', 'Uso de CPU e memória por processo.', 'tarefas'],
+  ];
+  const PAGINAS_GRUPO = {
+    id: 'paginas', nome: 'Páginas', sub: 'Pré-visualize cada função e escolha quais ficam acessíveis no Início clássico.',
+    itens: PAGINAS.map(([id, titulo, desc]) => ({
+      id, titulo, desc, ligado: e => (e.home_atalhos || []).includes(id),
+    })),
+  };
+
+  const GRUPOS = [
+    {
+      id: 'musica', nome: 'Música', sub: 'Quando você toca uma música no Spotify, a ilha entra no modo música.',
+      itens: [
+        { chave: 'ilha_midia', titulo: 'Cartão de música', ligado: e => e.ilha_midia !== false,
+          desc: 'Mostra o Spotify na ilha: título, progresso, controles e volume. Desligado, a música some da ilha.' },
+        { chave: 'ilha_musica_auto', titulo: 'Modo música automático', ligado: e => e.ilha_musica_auto !== false,
+          desc: 'Ao dar play, a cápsula vira o cartão da música (nota, título e a linha atual da letra) sem precisar de botão.' },
+        { chave: 'letras_online', titulo: 'Letras com tempo (LRCLIB)', ligado: e => !!e.letras_online,
+          desc: 'Busca a letra de cada faixa com o tempo de cada linha. Envia título, artista e duração ao lrclib.net. Desligado, usa a letra que o próprio Spotify mostra.' },
+      ],
+    },
+    {
+      id: 'ilha', nome: 'Ilha', sub: 'A forma da cápsula e o que aparece nela.',
+      itens: [
+        { chave: 'ilha_estilo', titulo: 'Ilha compacta', ligado: e => e.ilha_estilo === 'compacta',
+          valorLigado: 'compacta', valorDesligado: 'classica',
+          desc: 'Faixa de ícones com uma função por aba (460 × 286). Desligada: o painel clássico, com Início e cards.' },
+        { chave: 'ilha_mascote', titulo: 'Rosto do pet', ligado: e => e.ilha_mascote !== false,
+          desc: 'O rosto do pet ao lado do núcleo. Durante a música ele some para dar espaço.' },
+        { chave: 'ilha_relogio', titulo: 'Data e hora', ligado: e => e.ilha_relogio !== false,
+          desc: 'Data e hora nas pontas da cápsula.' },
+        { chave: 'ilha_ocultar_sozinha', titulo: 'Ocultar sozinha', ligado: e => e.ilha_ocultar_sozinha !== false,
+          desc: 'Sem uso por 5 minutos, a ilha vira a faixa do rodapé. Passar o mouse nela espia.' },
+      ],
+    },
+    {
+      id: 'jorge', nome: 'Jorge', sub: 'O chat com o modelo local e o que ele consegue analisar.',
+      itens: [
+        { chave: 'jorge_visao', titulo: 'Analisar imagens', ligado: e => e.jorge_visao !== false,
+          desc: 'Anexe, cole ou solte uma imagem no chat e o Jorge analisa com o modelo local. Precisa de um modelo com visão (ex.: llava, qwen2.5vl ou gemma3).' },
+      ],
+    },
+    {
+      id: 'abas', nome: 'Abas da compacta', sub: 'Quais funções aparecem na faixa de ícones da ilha compacta.',
+      itens: ABAS.map(([aba, titulo, desc]) => ({
+        chave: 'aba:' + aba, titulo, desc, ligado: e => (e.compacta_abas || []).includes(aba),
+      })),
+    },
+    {
+      id: 'outras', nome: 'Outras', sub: 'Funções que guardam algo no seu PC.',
+      itens: [
+        { chave: 'clipboard_historico', titulo: 'Histórico do clipboard', ligado: e => !!e.clipboard_historico,
+          desc: 'Guarda o texto que você copia, até 60 itens, em memory/clipboard.json. Não ligue se copia senhas.' },
+      ],
+    },
+    PAGINAS_GRUPO,
+  ];
+
+  let G = null, grupo = 'paginas', estado = {}, inicioSig = null;
+
+  function valorNovo(item, ligadoAgora) {
+    if (item.chave === 'ilha_estilo') return ligadoAgora ? item.valorLigado : item.valorDesligado;
+    if (item.chave.startsWith('aba:')) {
+      const aba = item.chave.slice(4);
+      const atuais = new Set(estado.compacta_abas || []);
+      ligadoAgora ? atuais.delete(aba) : atuais.add(aba);
+      return ABAS.map(a => a[0]).filter(a => atuais.has(a)).join(',');
+    }
+    return String(!ligadoAgora);
+  }
+
+  function alternar(item) {
+    const ligado = item.ligado(estado);
+    const valor = valorNovo(item, ligado);
+    if (item.chave.startsWith('aba:')) estado = { ...estado, compacta_abas: valor.split(',').filter(Boolean) };
+    if (G && G.ponte()) G.ponte().hub_definir(item.chave.startsWith('aba:') ? 'compacta_abas' : item.chave, valor);
+  }
+
+  function alternarInicio(item) {
+    const atuais = new Set(estado.home_atalhos || []);
+    atuais.has(item.id) ? atuais.delete(item.id) : atuais.add(item.id);
+    estado = { ...estado, home_atalhos: PAGINAS.filter(p => atuais.has(p[0])).map(p => p[0]) };
+    if (G && G.ponte()) G.ponte().hub_definir('home_atalhos', estado.home_atalhos.join(','));
+    pintar();
+  }
+
+  function abrirPagina(item) {
+    if (!G) return;
+    const pagina = PAGINAS.find(p => p[0] === item.id);
+    if (!pagina) return;
+    const destino = pagina[3];
+    G.abrir(true);
+    if (['busca', 'ia', 'calendario', 'notas', 'prateleira', 'wallpapers', 'clipboard',
+      'controles', 'tempo', 'tarefas'].includes(destino)) {
+      G.mostrarVista('compacto');
+      if (window.nucleoCompacta) window.nucleoCompacta.mostrarAba(destino);
+    } else if (destino === 'neural') {
+      G.mostrarVista('hub');
+      if (G.ponte()) G.ponte().painel('neural');
+    } else {
+      G.mostrarVista(destino === 'chat' ? 'chat' : destino);
+    }
+  }
+
+  function montarPrevia(item) {
+    const mini = el('div', `hub-prev hub-prev-${item.id}`);
+    mini.setAttribute('aria-label', `Prévia visual de ${item.titulo}`);
+    const topo = el('div', 'hub-prev-top');
+    topo.append(el('i'), el('b', '', item.titulo), el('span', '', 'PRÉVIA'));
+    const corpo = el('div', 'hub-prev-corpo');
+    for (let i = 0; i < 5; i++) corpo.append(el('i', `linha linha-${i + 1}`));
+    mini.append(topo, corpo);
+    return mini;
+  }
+
+  function pintarPaginas(g) {
+    const lista = $('#hub-lista');
+    lista.classList.add('paginas');
+    lista.replaceChildren(...PAGINAS.map(([id, titulo, desc]) => {
+      const item = g.itens.find(x => x.id === id);
+      const incluida = item.ligado(estado);
+      const card = el('article', 'hub-page-card' + (incluida ? ' incluida' : ''));
+      const previa = montarPrevia(item);
+      const info = el('div', 'hub-page-info');
+      const heading = el('div', 'hub-item-titulo');
+      heading.append(el('b', '', titulo), el('span', `hub-estado${incluida ? ' on' : ''}`, incluida ? 'No Início' : 'Disponível'));
+      info.append(heading, el('small', '', desc));
+      const acoes = el('div', 'hub-page-acoes');
+      const abrir = el('button', 'hub-acao', 'Abrir');
+      abrir.type = 'button';
+      abrir.addEventListener('click', () => abrirPagina(item));
+      const adicionar = el('button', 'hub-acao principal', incluida ? 'Remover do Início' : 'Adicionar ao Início');
+      adicionar.type = 'button';
+      adicionar.setAttribute('aria-pressed', String(incluida));
+      adicionar.setAttribute('aria-label', `${incluida ? 'Remover' : 'Adicionar'} ${titulo} ${incluida ? 'do' : 'ao'} Início`);
+      adicionar.addEventListener('click', () => alternarInicio(item));
+      acoes.append(abrir, adicionar);
+      card.append(previa, info, acoes);
+      return card;
+    }));
+  }
+
+  function pintarLateral() {
+    const lateral = $('#hub-lateral');
+    lateral.replaceChildren(...GRUPOS.map(g => {
+      const ativas = g.itens.filter(i => i.ligado(estado)).length;
+      const b = el('button', grupo === g.id ? 'ativo' : '');
+      b.type = 'button';
+      b.append(el('b', '', g.nome), el('small', '', `${ativas}/${g.itens.length} ativas`));
+      b.addEventListener('click', () => { grupo = g.id; pintar(); });
+      return b;
+    }));
+  }
+
+  function pintarPagina() {
+    const g = GRUPOS.find(x => x.id === grupo) || GRUPOS[0];
+    $('#hub-titulo').textContent = g.nome;
+    $('#hub-sub').textContent = g.sub;
+    if (g.id === 'paginas') {
+      pintarPaginas(g);
+      pintarInicio();
+      return;
+    }
+    const lista = $('#hub-lista');
+    lista.classList.remove('paginas');
+    lista.replaceChildren(...g.itens.map(item => {
+      const ligado = item.ligado(estado);
+      const linha = el('div', 'hub-item' + (ligado ? ' ligado' : ''));
+      const texto = el('div', 'hub-item-texto');
+      const titulo = el('div', 'hub-item-titulo');
+      titulo.append(el('b', '', item.titulo), el('span', 'hub-estado' + (ligado ? ' on' : ''), ligado ? 'Ativa' : 'Desligada'));
+      texto.append(titulo, el('small', '', item.desc));
+      const chave = el('button', 'hub-chave');
+      chave.type = 'button';
+      chave.setAttribute('role', 'switch');
+      chave.setAttribute('aria-checked', String(ligado));
+      chave.setAttribute('aria-label', item.titulo);
+      chave.addEventListener('click', () => alternar(item));
+      linha.append(texto, chave);
+      return linha;
+    }));
+    pintarInicio();
+  }
+
+  function pintarInicio() {
+    const caixa = $('#home-atalhos');
+    if (!caixa) return;
+    const incluidos = PAGINAS.filter(p => (estado.home_atalhos || []).includes(p[0]));
+    const assinatura = incluidos.map(p => p[0]).join(',');
+    if (assinatura === inicioSig) return;
+    inicioSig = assinatura;
+    caixa.hidden = !incluidos.length;
+    caixa.closest('.vista')?.classList.toggle('com-atalhos', incluidos.length > 0);
+    caixa.replaceChildren();
+    if (!incluidos.length) return;
+    const cab = el('div', 'home-atalhos-cab');
+    cab.append(el('b', '', 'Seus atalhos'), el('small', '', 'Organizados em coluna · gerencie no Hub'));
+    const lista = el('div', 'home-atalhos-lista');
+    incluidos.forEach(([id, titulo, desc]) => {
+      const item = el('button', 'home-atalho');
+      item.type = 'button';
+      item.append(el('span', 'home-atalho-ponto', '›'), el('span', 'home-atalho-txt'));
+      item.querySelector('.home-atalho-txt').append(el('b', '', titulo), el('small', '', desc));
+      item.addEventListener('click', () => abrirPagina({ id }));
+      lista.append(item);
+    });
+    caixa.append(cab, lista);
+  }
+
+  function pintar() {
+    pintarLateral();
+    pintarPagina();
+  }
+
+  window.nucleoHub = {
+    iniciar(ganchos) { G = ganchos; },
+    mostrar() { pintar(); },
+    atualizar(novo) {
+      estado = { ...estado, ...(novo || {}) };
+      pintarInicio();
+      if (G && G.vista() === 'hub') pintar();
+    },
+  };
+})();

@@ -13,6 +13,8 @@ OLLAMA_HOST = "http://127.0.0.1:11434"
 MAX_RESPONSE_CHARS = 16_000
 MAX_MESSAGES = 22
 MAX_MESSAGE_CHARS = 24_000
+MAX_IMAGENS = 4                  # imagens por mensagem (o Jorge analisa, o modelo precisa de visão)
+MAX_IMAGEM_B64 = 8_000_000       # ~6 MB de imagem por anexo, já em base64
 STREAM_CHUNK_CHARS = 32
 STREAM_FLUSH_S = 0.04
 STREAM_READ_TIMEOUT_S = 30
@@ -65,7 +67,11 @@ def normalize_messages(messages):
         content = message.get("content")
         if role not in {"system", "user", "assistant"} or not isinstance(content, str):
             continue
-        clean.append({"role": role, "content": content[:MAX_MESSAGE_CHARS]})
+        item = {"role": role, "content": content[:MAX_MESSAGE_CHARS]}
+        imagens = message.get("images")
+        if role == "user" and isinstance(imagens, list):
+            item["images"] = [i for i in imagens if isinstance(i, str) and 0 < len(i) <= MAX_IMAGEM_B64][:MAX_IMAGENS]
+        clean.append(item)
     return clean
 
 

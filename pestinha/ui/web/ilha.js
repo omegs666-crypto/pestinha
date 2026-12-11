@@ -24,8 +24,11 @@
     home: { w: 1000, h: 480, r: 30 },
     grande: { w: 1000, h: 594, r: 30 },
     mini: { w: 460, h: 286, r: 26 },          // ilha compacta: uma função por aba
+    mini_musica: { w: 400, h: 40, r: 20 },    // tocando: a cápsula vira o cartão da música (nota, título, letra)
+    musica: { w: 400, h: 184, r: 26 },        // painel da música: capa, tempo, controles
+    musicaLetra: { w: 640, h: 184, r: 26 },   // o mesmo painel com a letra ao lado (botão ⤢)
   };
-  const VISTAS_GRANDES = new Set(['som', 'painel', 'grade', 'fluxos', 'chat', 'cerebro']);
+  const VISTAS_GRANDES = new Set(['som', 'painel', 'grade', 'fluxos', 'chat', 'cerebro', 'hub']);
   const HUMORES = {
     calmo: ['#45e6ff', '#7c6bff'],
     processando: ['#4dffb0', '#45a3ff'],
@@ -47,6 +50,7 @@
   let audioAtivo = false, bandas = new Array(24).fill(0), rms = 0, pico = 0;
   let pensandoNarrador = false, alertaAte = 0;
   let historico = [], modelos = [], respondendo = false, bolhaAtual = null, textoAtual = '';
+  let tocandoAntes = false, musicaLetraAberta = false, musicaTocandoFlag = false, anexos = [];
 
   /* ======================= mola física do corpo ======================= */
   const mola = { w: TAM.compacta.w, h: TAM.compacta.h, r: TAM.compacta.r, vw: 0, vh: 0, vr: 0, alvo: { ...TAM.compacta }, rodando: false };
@@ -145,6 +149,8 @@
   }
 
   function tamanhoAtual() {
+    if (!aberta && musicaTocandoFlag && estado.ilha_musica_auto !== false) return TAM.mini_musica;
+    if (aberta && vista === 'musica') return musicaLetraAberta ? TAM.musicaLetra : TAM.musica;
     if (aberta) return vista === 'compacto' ? TAM.mini : VISTAS_GRANDES.has(vista) ? TAM.grande : TAM.home;
     const base = modoRodape ? TAM.rodape : TAM.compacta;
     const balao = $('#balao');
@@ -157,6 +163,7 @@
 
   function abrir(valor) {
     if (valor === aberta) return;
+    if (valor && musicaTocandoFlag && estado.ilha_musica_auto !== false && (vista === 'home' || vista === 'compacto')) mostrarVista('musica');
     aberta = valor;
     nucleo.classList.toggle('aberto', valor);
     if (!valor) cancelarContagem();
@@ -859,6 +866,14 @@
     }
   }
 
+  // Modo música preferencial: ao começar a tocar, a cápsula vira o cartão da música sozinha.
+  function sincronizarModoMusica() {
+    if (musicaTocandoFlag === tocandoAntes) return;
+    tocandoAntes = musicaTocandoFlag;
+    if (musicaTocandoFlag && aberta && estado.ilha_musica_auto !== false && (vista === 'home' || vista === 'compacto')) mostrarVista('musica');
+    else if (!aberta) moverPara(tamanhoAtual());
+  }
+
   function atualizarBalaoMidia(m) {
     const titulo = String(m && m.titulo || '').trim();
     const artista = String(m && (m.artista || m.album) || '').trim();
@@ -873,6 +888,8 @@
       tocando: !!m.tocando,
     } : null;
     sincronizarPersonasMusica(!!(musicaNoBalao && musicaNoBalao.tocando));
+    musicaTocandoFlag = !!(musicaNoBalao && musicaNoBalao.tocando) && estado.ilha_midia !== false;
+    sincronizarModoMusica();
     if (!balaoOcupado) mostrarMidiaNoBalao();
   }
 
@@ -946,8 +963,8 @@
     quadro.src = quadro.dataset.src;
   }
 
-  // as abas de baixo são só três; o que mora dentro do menu Segundaio acende a aba "+"
-  const NO_SEGUNDAIO = new Set(['segundaio', 'monitor', 'som', 'grade', 'fluxos', 'cerebro', 'painel']);
+  // As páginas antigas do menu continuam existindo, mas agora são acessadas pelo Hub.
+  const NO_HUB = new Set(['hub', 'monitor', 'som', 'grade', 'fluxos', 'cerebro', 'painel']);
   const estiloCompacta = () => estado.ilha_estilo === 'compacta';
   // Clássica abre no Início; Compacta abre nas abas de ícones (o resto das vistas continua igual)
   function ajustarVistaAoEstilo() {
@@ -955,11 +972,14 @@
     else if (!estiloCompacta() && vista === 'compacto') mostrarVista('home');
   }
   function mostrarVista(nome) {
+    if (nome === 'segundaio') nome = 'hub';
     if (nome === 'home' && estiloCompacta()) nome = 'compacto';
     vista = nome;
     nucleo.dataset.vista = nome;
+    if (ponte && ponte.vista_mudou) ponte.vista_mudou(nome);
+    if (nome === 'hub' && window.nucleoHub) window.nucleoHub.mostrar();
     levarJorge(aberta && nome === 'chat');
-    const aba = NO_SEGUNDAIO.has(nome) ? 'segundaio' : nome;
+    const aba = NO_HUB.has(nome) ? 'hub' : nome;
     $$('.dock [data-vista]').forEach(b => b.classList.toggle('ativo', b.dataset.vista === aba));
     $$('.vista').forEach(s => s.classList.toggle('ativa', s.dataset.vista === nome));
     const quadro = $(`.vista[data-vista="${nome}"] iframe`);
@@ -1114,6 +1134,8 @@
     $('#bt-voz').classList.toggle('ligada', !!estado.voz);
     grafico.empurrar(estado);
     enviarMetricas();
+    if (window.nucleoHub) window.nucleoHub.atualizar(estado);
+    if (window.nucleoCompacta) window.nucleoCompacta.abas(estado.compacta_abas || []);
     if (antes.offline !== estado.offline && estado.offline) falar('Modo avião: o chat local ficou desligado.', 'sistema', 'calmo');
     atualizarControles();
   }
@@ -1875,7 +1897,9 @@
     const modelo = $('#modelo').value;
     if (!ponte || respondendo) return;
     if (!modelo) { mostrarErro('Nenhum modelo selecionado. Abra o Ollama e clique em Atualizar.'); return; }
-    bolha('usuario', exibido || texto);
+    const imagens = anexos.map(a => a.b64);
+    anexos = []; pintarAnexos();
+    bolha('usuario', (exibido || texto) + (imagens.length ? `  · ${imagens.length} imagem(ns)` : ''));
     historico.push({ role: 'user', content: texto });
     historico = historico.slice(-MAX_HISTORICO);
     bolhaAtual = bolha('assistente', '');
@@ -1886,10 +1910,66 @@
     atualizarFicha();
     bipe(520, 70, .025);
     jorgeIlha.acordar(9000);   // você chamou: ele acorda para responder
-    ponte.enviar_chat(modelo, JSON.stringify(historico));
+    const ultima = imagens.length ? { role: 'user', content: texto, images: imagens } : { role: 'user', content: texto };
+    ponte.enviar_chat(modelo, JSON.stringify([...historico.slice(0, -1), ultima]));
   }
 
-  function enviarPelaCaixa() { const t = entrada.value.trim(); if (!t) return; entrada.value = ''; enviarChat(t); }
+  /* anexos do chat: o Jorge analisa imagens com o modelo local (precisa de um modelo com visão) */
+  const anexosEl = $('#anexos'), arquivoImagem = $('#arquivo-imagem');
+  function pintarAnexos() {
+    anexosEl.hidden = !anexos.length;
+    anexosEl.replaceChildren(...anexos.map((a, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.title = 'Tirar esta imagem';
+      const img = document.createElement('img'); img.src = a.url; img.alt = '';
+      b.append(img);
+      b.addEventListener('click', () => { anexos.splice(i, 1); pintarAnexos(); });
+      return b;
+    }));
+  }
+  // reduz para no máximo 1024 px (JPEG): a mensagem fica leve e o modelo lê o essencial
+  function reduzirImagem(arquivo) {
+    return new Promise((ok, falha) => {
+      const url = URL.createObjectURL(arquivo), im = new Image();
+      im.onload = () => {
+        const f = Math.min(1, 1024 / Math.max(im.width, im.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(im.width * f); c.height = Math.round(im.height * f);
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        ok(c.toDataURL('image/jpeg', .85));
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); falha(new Error('imagem inválida')); };
+      im.src = url;
+    });
+  }
+  async function adicionarImagens(arquivos) {
+    if (estado.jorge_visao === false) { mostrarErro('A análise de imagens está desligada no Hub.'); return; }
+    for (const f of arquivos) {
+      if (!/^image\//.test(f.type) || anexos.length >= 4) continue;
+      try { const url = await reduzirImagem(f); anexos.push({ url, b64: url.slice(url.indexOf(',') + 1) }); } catch (_) { /* arquivo ignorado */ }
+    }
+    pintarAnexos();
+  }
+  $('#anexar').addEventListener('click', () => arquivoImagem.click());
+  arquivoImagem.addEventListener('change', () => { adicionarImagens([...arquivoImagem.files]); arquivoImagem.value = ''; });
+  entrada.addEventListener('paste', e => {
+    const arquivos = [...(e.clipboardData ? e.clipboardData.files : [])].filter(f => f.type.startsWith('image/'));
+    if (arquivos.length) { e.preventDefault(); adicionarImagens(arquivos); }
+  });
+  const composer = $('.composer');
+  composer.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+  composer.addEventListener('drop', e => { e.preventDefault(); adicionarImagens([...e.dataTransfer.files]); });
+
+  function enviarPelaCaixa() {
+    const t = entrada.value.trim();
+    if (!t && !anexos.length) return;
+    entrada.value = '';
+    enviarChat(t || 'Analise a(s) imagem(ns) e me diga o que vê.');
+  }
+
   entrada.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviarPelaCaixa(); } });
   $('#parar').addEventListener('click', () => { if (ponte) ponte.cancelar_chat(); });
   // itens do menu ⋮ que só repetem um botão da ficha (exportar, limpar)
@@ -2574,6 +2654,64 @@
     ultimoIndiceLetra = -2;
     pintarMidia();
   }
+  /* ----- painel da música (vista 'musica'): capa, tempo, controles e letra ao lado ----- */
+  let letraMusicaId = '', letraMusicaIdx = -2, musSeekArrastando = false;
+  const elemento = (tag, cls, texto) => { const n = document.createElement(tag); if (cls) n.className = cls; if (texto != null) n.textContent = texto; return n; };
+  function pintarMusica() {
+    const m = midiaAtual;
+    if (!m || !$('#mus')) return;
+    $('#mus-titulo').textContent = m.titulo || 'Sem título';
+    $('#mus-artista').textContent = m.artista || m.album || '';
+    const capa = $('#mus-capa');
+    capa.hidden = !m.capa;
+    if (m.capa && capa.getAttribute('src') !== m.capa) capa.src = m.capa;
+    $('#mus-play').classList.toggle('tocando', !!m.tocando);
+    const cc = $('#mus-cc');
+    cc.classList.toggle('ligada', !!m.letras_online);
+    cc.setAttribute('aria-pressed', String(!!m.letras_online));
+    cc.title = m.letras_online ? 'Letras com tempo (LRCLIB) ligadas' : 'Ligar letras com tempo (LRCLIB)';
+    $('#mus').classList.toggle('com-letra', musicaLetraAberta);
+    const dur = Number(m.duracao) || 0, pos = Math.min(dur || Infinity, posicaoMidiaAgora(m));
+    $('#mus-pos').textContent = formatarTempoMidia(pos);
+    $('#mus-resta').textContent = dur ? '-' + formatarTempoMidia(Math.max(0, dur - pos)) : '';
+    const seek = $('#mus-seek');
+    seek.disabled = !m.seekavel || !dur;
+    if (!musSeekArrastando) seek.value = dur ? String(Math.round(pos / dur * 1000)) : '0';
+    seek.style.setProperty('--mus-p', `${Number(seek.value) / 10}%`);
+    if (!musicaLetraAberta) return;
+    const linhas = Array.isArray(m.letras) ? m.letras : [], idx = indiceLetra(m);
+    const id = `${m.titulo}|${m.artista}|${linhas.length}`, lista = $('#mus-letra-lista');
+    $('#mus-fonte').textContent = m.letras_fonte === 'lrclib' ? 'LRCLIB · com tempo por linha'
+      : m.letras_fonte === 'spotify' ? 'Letra do Spotify' : '';
+    if (id !== letraMusicaId) {
+      letraMusicaId = id; letraMusicaIdx = -2; lista.replaceChildren();
+      if (!linhas.length) lista.append(elemento('p', 'mus-vazio', textoSemLetra(m)));
+      linhas.forEach(t => lista.append(elemento('p', '', String(t))));
+    }
+    if (!linhas.length || idx === letraMusicaIdx) return;
+    letraMusicaIdx = idx;
+    [...lista.children].forEach((p, i) => p.classList.toggle('atual', i === idx));
+    const atual = lista.children[idx];
+    if (atual) atual.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+  $('#mus-seek').addEventListener('input', () => { musSeekArrastando = true; });
+  $('#mus-seek').addEventListener('change', e => {
+    musSeekArrastando = false;
+    const m = midiaAtual;
+    if (!m || !m.seekavel || !ponte) return;
+    ponte.midia_buscar(Number(e.target.value) / 1000 * (Number(m.duracao) || 0), 'mus-' + Date.now());
+  });
+  $$('#mus [data-midia]').forEach(b => b.addEventListener('click', () => { if (ponte) ponte.midia_comando(b.dataset.midia); }));
+  $('#mus-cc').addEventListener('click', () => { if (ponte && midiaAtual) ponte.acao('letras_online', !midiaAtual.letras_online); });
+  $('#mus-exp').addEventListener('click', () => {
+    musicaLetraAberta = !musicaLetraAberta;
+    $('#mus-exp').setAttribute('aria-pressed', String(musicaLetraAberta));
+    letraMusicaId = '';
+    if (aberta) moverPara(tamanhoAtual());
+    pintarMusica();
+  });
+  setInterval(() => { if (vista === 'musica') pintarMusica(); }, 200);
+
   function pintarMidia() {
     const cartao = $('#midia');
     const m = midiaAtual;
@@ -2608,6 +2746,7 @@
     }
     $('#midia-play').classList.toggle('tocando', !!m.tocando);
     pintarProgressoMidia();
+    pintarMusica();
   }
   $('#midia').querySelectorAll('[data-midia]').forEach(botao => botao.addEventListener('click', () => {
     if (ponte) ponte.midia_comando(botao.dataset.midia);
@@ -2635,6 +2774,10 @@
   });
 
   mostrarFluxo('persona');
+  if (window.nucleoHub) window.nucleoHub.iniciar({
+    vista: () => vista, ponte: () => ponte, abrir,
+    mostrarVista, compacta: estiloCompacta,
+  });
   if (window.nucleoCompacta) window.nucleoCompacta.iniciar({
     vista: () => vista, mostrarVista, abrir, compacta: estiloCompacta, ponte: () => ponte,
     midia: () => midiaAtual, posicaoMidia: posicaoMidiaAgora, indiceLetra, textoSemLetra,
