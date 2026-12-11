@@ -961,6 +961,11 @@ class Ponte(QObject):
             self.app.apply_perms({"home_atalhos": ",".join(escolhidos)})
         elif chave == "ilha_estilo":
             self.app.apply_perms({"ilha_estilo": "compacta" if str(valor) == "compacta" else "classica"})
+        elif chave == "letras_online":
+            self.app.apply_perms({"letras_online": str(valor).lower() in {"1", "true", "sim"}})
+            self._letras_online_pedida = ""
+            self._letras_online_cache = None
+            self._reemitir_midia()
         else:
             self.app.apply_perms({chave: str(valor).lower() in {"1", "true", "sim"}})
         self._emitir_estado()

@@ -102,6 +102,23 @@
   ];
 
   let G = null, grupo = 'paginas', estado = {}, inicioSig = null;
+  const pendentes = new Map();
+
+  function enviarDefinicao(chave, valor) {
+    const ponte = G && G.ponte();
+    if (!ponte) {
+      pendentes.set(chave, valor);
+      return;
+    }
+    ponte.hub_definir(chave, valor);
+  }
+
+  function enviarPendentes() {
+    const ponte = G && G.ponte();
+    if (!ponte) return;
+    for (const [chave, valor] of pendentes) ponte.hub_definir(chave, valor);
+    pendentes.clear();
+  }
 
   function valorNovo(item, ligadoAgora) {
     if (item.chave === 'ilha_estilo') return ligadoAgora ? item.valorLigado : item.valorDesligado;
@@ -117,15 +134,24 @@
   function alternar(item) {
     const ligado = item.ligado(estado);
     const valor = valorNovo(item, ligado);
-    if (item.chave.startsWith('aba:')) estado = { ...estado, compacta_abas: valor.split(',').filter(Boolean) };
-    if (G && G.ponte()) G.ponte().hub_definir(item.chave.startsWith('aba:') ? 'compacta_abas' : item.chave, valor);
+    let chave = item.chave;
+    if (chave.startsWith('aba:')) {
+      chave = 'compacta_abas';
+      estado = { ...estado, compacta_abas: valor.split(',').filter(Boolean) };
+    } else if (chave === 'ilha_estilo') {
+      estado = { ...estado, ilha_estilo: valor };
+    } else {
+      estado = { ...estado, [chave]: valor === 'true' };
+    }
+    pintar();
+    enviarDefinicao(chave, valor);
   }
 
   function alternarInicio(item) {
     const atuais = new Set(estado.home_atalhos || []);
     atuais.has(item.id) ? atuais.delete(item.id) : atuais.add(item.id);
     estado = { ...estado, home_atalhos: PAGINAS.filter(p => atuais.has(p[0])).map(p => p[0]) };
-    if (G && G.ponte()) G.ponte().hub_definir('home_atalhos', estado.home_atalhos.join(','));
+    enviarDefinicao('home_atalhos', estado.home_atalhos.join(','));
     pintar();
   }
 
@@ -259,6 +285,7 @@
 
   window.nucleoHub = {
     iniciar(ganchos) { G = ganchos; },
+    conectou: enviarPendentes,
     mostrar() { pintar(); },
     atualizar(novo) {
       estado = { ...estado, ...(novo || {}) };

@@ -2457,6 +2457,7 @@
       });
       ponte.voz_download.connect(p => { $('#voz-progresso').textContent = p + '%'; });
       ponte.obter_estado(s => aplicarEstado(JSON.parse(s)));
+      if (window.nucleoHub) window.nucleoHub.conectou();
       ponte.mente_dados(s => jorgito.configurar(JSON.parse(s)));
       ponte.listar_modelos();
       informarRegiao(mola.w, mola.h);

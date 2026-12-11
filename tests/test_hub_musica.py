@@ -30,11 +30,13 @@ def test_normalize_messages_so_mantem_imagens_validas_do_usuario():
     assert "images" not in msgs[1]
 
 
-def test_hub_so_altera_chaves_permitidas(tmp_path):
+def test_hub_so_altera_chaves_permitidas(tmp_path, monkeypatch):
     from tests.test_web_island import FakeApp
     _qt()
     app = FakeApp(tmp_path)
     ponte = Ponte(app)
+    reemitidas = []
+    monkeypatch.setattr(ponte, "_reemitir_midia", lambda: reemitidas.append(True))
     ponte.hub_definir("ilha_estilo", "compacta")
     assert app.perms["ilha_estilo"] == "compacta"
     ponte.hub_definir("jorge_visao", "false")
@@ -44,6 +46,8 @@ def test_hub_so_altera_chaves_permitidas(tmp_path):
     ponte.hub_definir("home_atalhos", "monitor,calendario,inventado")
     assert app.perms["home_atalhos"] == "monitor,calendario"
     assert ponte.snapshot()["home_atalhos"] == ["monitor", "calendario"]
+    ponte.hub_definir("letras_online", "true")
+    assert app.perms["letras_online"] is True and reemitidas == [True]
     ponte.hub_definir("executar_algo", "true")                   # fora da lista: ignorado
     assert "executar_algo" not in app.perms
     assert {"ilha_musica_auto", "letras_online", "jorge_visao"} <= HUB_CHAVES
@@ -51,6 +55,38 @@ def test_hub_so_altera_chaves_permitidas(tmp_path):
     assert {"monitor", "calendario", "tarefas"} <= set(ATALHOS_INICIO)
     assert "home_atalhos" in HUB_CHAVES
     ponte.shutdown()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="sem QtWebEngine")
+def test_clique_no_interruptor_do_hub_aplica_a_permissao_e_atualiza_estado(tmp_path):
+    from tests.test_web_island import FakeApp, _js, _js_pagina
+    _qt()
+    app = FakeApp(tmp_path)
+    app.perms["ilha_musica_auto"] = True
+    ilha = web_island.WebIlha(app)
+    ilha.ponte._pedir_midia = lambda: None
+    ilha.ponte._timer_midia.stop()
+    ilha.show()
+    _js(ilha, "1")
+    imediato = _js_pagina(ilha, """(() => {
+      document.querySelector('.dock button[data-vista="hub"]').click();
+      [...document.querySelectorAll('#hub-lateral button')].find(b => b.textContent.includes('Música')).click();
+      [...document.querySelectorAll('.hub-item')].find(b => b.textContent.includes('Modo música automático'))
+        .querySelector('.hub-chave').click();
+      const item = [...document.querySelectorAll('.hub-item')].find(b => b.textContent.includes('Modo música automático'));
+      return item.querySelector('.hub-chave').getAttribute('aria-checked');
+    })()""")
+    assert imediato == "false"   # resposta visual imediata, sem esperar o próximo snapshot
+    espera = QEventLoop()
+    QTimer.singleShot(250, espera.quit)
+    espera.exec()
+    estado_ui = _js_pagina(ilha, """(() => {
+      const item = [...document.querySelectorAll('.hub-item')].find(b => b.textContent.includes('Modo música automático'));
+      return item.querySelector('.hub-chave').getAttribute('aria-checked');
+    })()""")
+    assert app.perms["ilha_musica_auto"] is False
+    assert estado_ui == "false"
+    ilha.close()
 
 
 def test_jorge_nao_recebe_imagens_quando_a_visao_esta_desligada(tmp_path, monkeypatch):
