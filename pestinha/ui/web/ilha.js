@@ -274,7 +274,13 @@
   document.addEventListener('pointerup', soltar);
   document.addEventListener('pointercancel', soltar);
   $('#orbe').addEventListener('click', () => { if (arrastou) return; orbe.explodir(); abrir(!aberta); });
-  $('#balao').addEventListener('click', () => { if (!arrastou) abrir(true); });
+  // o balão de música abre o painel com capa, tempo e controles, mesmo com a faixa pausada
+  $('#balao').addEventListener('click', () => {
+    if (arrastou) return;
+    const musica = $('#balao').classList.contains('midia') && !!musicaNoBalao && estado.ilha_midia !== false;
+    abrir(true);
+    if (musica) mostrarVista('musica');
+  });
   function fixarAberta(valor) {
     fixada = valor;
     $('#fixar').classList.toggle('ligado', fixada);
@@ -2636,7 +2642,6 @@
   function aoMidia(texto) {
     const anterior = midiaAtual;
     midiaAtual = texto ? JSON.parse(texto) : null;
-    atualizarBalaoMidia(midiaAtual);
     const identidade = midiaAtual ? `${midiaAtual.app}|${midiaAtual.titulo}|${midiaAtual.artista}` : '';
     const faixaMudou = identidade !== identidadeMidia;
     const agora = performance.now();
@@ -2657,6 +2662,7 @@
     // Letras, volume e capa podem chegar em ciclos diferentes; não reinicie o relógio por metadados.
     if (faixaMudou || !anterior || estadoMudou || posicaoMudou) midiaAtualizadaEm = agora;
     ultimoIndiceLetra = -2;
+    atualizarBalaoMidia(midiaAtual);     // depois de ancorar o relógio, senão a linha sai da posição velha
     pintarMidia();
   }
   /* ----- painel da música (vista 'musica'): capa, tempo, controles e letra ao lado ----- */

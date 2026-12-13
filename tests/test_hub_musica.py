@@ -178,7 +178,7 @@ def test_musica_entra_no_modo_automatico_e_volta_quando_para(tmp_path, monkeypat
     _qt()
     ponte = Ponte(FakeApp(tmp_path))
     monkeypatch.setattr(ponte, "_sincronizar_captura", lambda: None)
-    monkeypatch.setattr(ponte, "_iniciar_leitura_letras_spotify", lambda _i: None)
+    monkeypatch.setattr(ponte, "_iniciar_leitura_letras_spotify", lambda _i, _tocando=True: None)
     ponte._midia_lida({"app": "Spotify", "titulo": "Faixa", "artista": "A", "tocando": True})
     assert ponte._midia_visualizando is True
     ponte.shutdown()

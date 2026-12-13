@@ -602,7 +602,7 @@ def test_letras_online_trazem_tempos_por_linha(tmp_path, monkeypatch):
     ponte = Ponte(app)
     pedidos, emitidos = [], []
     monkeypatch.setattr(ponte, "_pedir_letras_online", lambda ident, dados: pedidos.append(ident))
-    monkeypatch.setattr(ponte, "_iniciar_leitura_letras_spotify", lambda ident: None)
+    monkeypatch.setattr(ponte, "_iniciar_leitura_letras_spotify", lambda ident, tocando=True: None)
     monkeypatch.setattr(ponte, "_sincronizar_captura", lambda: None)
     ponte.midia.connect(lambda t: emitidos.append(json.loads(t) if t else None))
     faixa = {"app": "Spotify", "titulo": "勇者", "artista": "YOASOBI", "tocando": True, "duracao": 196}
@@ -618,6 +618,37 @@ def test_letras_online_trazem_tempos_por_linha(tmp_path, monkeypatch):
     ponte._letras_online_resultados.put(("Spotify|Outra|X", [(1, "velha")]))
     ponte._reemitir_midia()
     assert emitidos[-1]["letras"] == ["まるで", "終わり"]           # resultado de outra faixa é ignorado
+    ponte.shutdown()
+
+
+def test_letra_da_tela_do_spotify_vence_o_lrclib_e_o_lrclib_fica_de_reserva(tmp_path, monkeypatch):
+    _qt()
+    app = FakeApp(tmp_path)
+    app.perms["letras_online"] = True
+    ponte = Ponte(app)
+    emitidos = []
+    monkeypatch.setattr(ponte, "_pedir_letras_online", lambda ident, dados: None)
+    monkeypatch.setattr(ponte, "_iniciar_leitura_letras_spotify", lambda ident, tocando=True: None)
+    monkeypatch.setattr(ponte, "_sincronizar_captura", lambda: None)
+    ponte.midia.connect(lambda t: emitidos.append(json.loads(t) if t else None))
+    faixa = {"app": "Spotify", "titulo": "Faixa", "artista": "Artista", "tocando": True, "duracao": 200}
+    from pestinha.ui.web_bridge import _identidade_midia
+    identidade = _identidade_midia(faixa)
+    ponte._midia_lida(dict(faixa))
+    ponte._letras_online_resultados.put((identidade, [(1000, "versao lrclib"), (5000, "outra")]))
+    ponte._letras_spotify_resultados.put((identidade, {
+        "letras": ["linha do spotify", "segunda do spotify"], "letra_atual": 1, "letras_estado": "disponiveis"}))
+    ponte._reemitir_midia()
+    ultimo = emitidos[-1]
+    assert ultimo["letras"] == ["linha do spotify", "segunda do spotify"]
+    assert ultimo["letra_atual"] == 1 and ultimo["letras_fonte"] == "spotify"
+    assert "letras_tempos" not in ultimo                          # a linha vem do destaque do Spotify
+    ponte._letras_spotify_resultados.put((identidade, {"letras": [], "letra_atual": -1, "letras_estado": "sem_letra"}))
+    ponte._reemitir_midia()
+    assert emitidos[-1]["letras_fonte"] == "lrclib"               # tela de letras fechada: LRCLIB de reserva
+    assert ponte._timer_letras_spotify.isActive()                 # tocando: a linha é relida a cada segundo
+    ponte._midia_lida({**faixa, "tocando": False})
+    assert not ponte._timer_letras_spotify.isActive()
     ponte.shutdown()
 
 
@@ -792,6 +823,20 @@ def test_linha_do_tempo_midia_formata_progresso_e_clampa_busca():
     dados = montar("Faixa", "Artista", "", 4, None, "Spotify", timeline, True)
     assert dados["posicao"] == 84.0 and dados["duracao"] == 255.0 and dados["seekavel"]
     assert normalizar_linha_do_tempo(None) == (0.0, 0.0)
+
+
+def test_posicao_tocando_soma_o_tempo_desde_a_ultima_atualizacao_do_player():
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace
+    from pestinha.sense.midia_sessao import normalizar_linha_do_tempo
+
+    agora = datetime(2026, 12, 13, 12, 0, 0, tzinfo=timezone.utc)
+    timeline = SimpleNamespace(start_time=timedelta(0), end_time=timedelta(seconds=200),
+                               position=timedelta(seconds=40), last_updated_time=agora - timedelta(seconds=7))
+    assert normalizar_linha_do_tempo(timeline, tocando=True, agora=agora) == (47.0, 200.0)
+    assert normalizar_linha_do_tempo(timeline, tocando=False, agora=agora) == (40.0, 200.0)   # pausado não anda
+    timeline.last_updated_time = agora - timedelta(seconds=500)
+    assert normalizar_linha_do_tempo(timeline, tocando=True, agora=agora) == (200.0, 200.0)  # nunca passa do fim
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")

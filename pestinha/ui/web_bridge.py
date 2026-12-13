@@ -51,7 +51,8 @@ ABAS_COMPACTA = ("musica", "busca", "ia", "calendario", "notas", "prateleira", "
 ATALHOS_INICIO = ("monitor", "som", "grade", "fluxos", "cerebro", "painel", "neural", "chat", "musica",
                   "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
                   "controles", "tempo", "tarefas")
-LETRAS_UIA_INTERVALO_S = 2.0   # releitura da tela de letras do Spotify (só quando não há letra online)
+LETRAS_UIA_INTERVALO_S = 1.0   # releitura da tela de letras do Spotify enquanto toca
+LETRAS_UIA_PAUSADO_S = 3.0     # pausado, a linha destacada não anda
 LIMITE_REGIAO = 4_000
 
 
@@ -110,6 +111,7 @@ class Ponte(QObject):
     solo_livre = Signal(bool)       # modo um-persona-só: True = ele saiu da ilha (o mascote some)
     midia = Signal(str)             # música do Windows (JSON), ou "" quando não há sessão de mídia
     _letras_online_prontas = Signal()   # interno: a busca LRCLIB terminou numa thread
+    _letras_spotify_prontas = Signal()  # interno: a leitura da tela de letras do Spotify terminou
     midia_seek_resultado = Signal(str, bool)
     midia_volume_resultado = Signal(str, bool)
     ocultar = Signal()              # "limpar tela": a ilha vira a faixa do rodapé (a janela decide)
@@ -192,6 +194,11 @@ class Ponte(QObject):
         self._letras_online_resultados = SimpleQueue()
         self._letras_online_pedida = ""
         self._letras_online_prontas.connect(self._reemitir_midia)
+        self._letras_spotify_prontas.connect(self._reemitir_midia)
+        # tocando no Spotify, a linha destacada é relida a cada segundo (o ciclo da sessão é de 3 s)
+        self._timer_letras_spotify = QTimer(self)
+        self._timer_letras_spotify.setInterval(int(LETRAS_UIA_INTERVALO_S * 1000))
+        self._timer_letras_spotify.timeout.connect(self._reemitir_midia)
         self._buscadores_midia = []
         self._comandos_midia = []
         self._ajustadores_volume = []
@@ -213,6 +220,7 @@ class Ponte(QObject):
         self._timer_insight.stop()
         self._timer_falas.stop()
         self._timer_midia.stop()
+        self._timer_letras_spotify.stop()
 
     def shutdown(self):
         """Encerra workers de rede, voz e áudio ao fechar a ilha."""
@@ -586,13 +594,13 @@ class Ponte(QObject):
             self._leitor_midia.preferido = self._midia_app_preferido
             self._leitor_midia.start()
 
-    def _iniciar_leitura_letras_spotify(self, identidade):
+    def _iniciar_leitura_letras_spotify(self, identidade, tocando=True):
         agora = time.monotonic()
         if agora < self._letras_spotify_proxima:
             return
         if self._leitor_letras_spotify is not None and self._leitor_letras_spotify.is_alive():
             return
-        self._letras_spotify_proxima = agora + LETRAS_UIA_INTERVALO_S
+        self._letras_spotify_proxima = agora + (LETRAS_UIA_INTERVALO_S if tocando else LETRAS_UIA_PAUSADO_S)
         self._leitor_letras_spotify = threading.Thread(
             target=self._ler_letras_spotify, args=(identidade,), daemon=True, name="spotify-lyrics")
         self._leitor_letras_spotify.start()
@@ -615,6 +623,8 @@ class Ponte(QObject):
                 except Exception:
                     pass
         self._letras_spotify_resultados.put((identidade, resultado))
+        if not self._fechando:
+            self._letras_spotify_prontas.emit()
 
     def _pedir_letras_online(self, identidade, dados):
         if self._letras_online_pedida == identidade:
@@ -681,10 +691,15 @@ class Ponte(QObject):
                 self._letras_spotify_proxima = time.monotonic() + 1.0
             self._coletar_letras_online()
             self._coletar_letras_spotify()
+            spotify_tocando = dados.get("app") == "Spotify" and bool(dados.get("tocando"))
             if dados.get("app") == "Spotify":
                 self._aplicar_letras(identidade, dados)
             else:
                 self._letras_spotify_cache = None
+            if spotify_tocando and not self._timer_letras_spotify.isActive() and not self._fechando:
+                self._timer_letras_spotify.start()
+            elif not spotify_tocando:
+                self._timer_letras_spotify.stop()
             self._midia_visualizando = bool(dados.get("tocando"))
             self._sincronizar_captura()
             texto = json.dumps(dados, ensure_ascii=False)
@@ -693,27 +708,33 @@ class Ponte(QObject):
             self.midia.emit(texto)
 
     def _aplicar_letras(self, identidade, dados):
-        """Letra com tempo por linha (LRCLIB, se ligado) ou a tela de letras do próprio Spotify."""
+        """A letra que o próprio Spotify mostra (texto e linha destacada) vem primeiro: é o que
+        a pessoa compara. O LRCLIB, se ligado, fica de reserva para quando a tela de letras do
+        Spotify está fechada ou não tem letra."""
         online = bool(self.app.perms.get("letras_online", False))
         dados["letras_online"] = online
-        if online:
-            cache = self._letras_online_cache
-            if cache is None:
-                self._pedir_letras_online(identidade, dados)
-            elif cache[1]:
-                linhas = cache[1][:400]
-                dados.update({"letras": [texto for _ms, texto in linhas],
-                              "letras_tempos": [ms for ms, _texto in linhas],
-                              "letra_atual": -1, "letras_estado": "disponiveis", "letras_fonte": "lrclib"})
-                return
-        if self._letras_spotify_cache is not None:
-            dados.update(self._letras_spotify_cache)
+        if online and self._letras_online_cache is None:
+            self._pedir_letras_online(identidade, dados)
+        self._iniciar_leitura_letras_spotify(identidade, bool(dados.get("tocando")))
+        spotify = self._letras_spotify_cache
+        if spotify and spotify.get("letras"):
+            dados.update(spotify)
+            dados["letras_fonte"] = "spotify"
+            return
+        linhas = self._letras_online_cache[1] if online and self._letras_online_cache else None
+        if linhas:
+            linhas = linhas[:400]
+            dados.update({"letras": [texto for _ms, texto in linhas],
+                          "letras_tempos": [ms for ms, _texto in linhas],
+                          "letra_atual": -1, "letras_estado": "disponiveis", "letras_fonte": "lrclib"})
+            return
+        if spotify is not None:
+            dados.update(spotify)
             dados["letras_fonte"] = "spotify"
         else:
             dados.update({"letras": [], "letra_atual": -1, "letras_estado": "aguardando"})
-        if online and self._letras_online_cache is None and not dados.get("letras"):
+        if online and self._letras_online_cache is None:
             dados["letras_estado"] = "aguardando"
-        self._iniciar_leitura_letras_spotify(identidade)
 
     def _captura_conectada_slot(self):
         if self._audio_monitorando:

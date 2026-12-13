@@ -9,6 +9,7 @@ pacote pywinrt, `ler_midia` devolve None e a ilha esconde o cartão.
 """
 
 import asyncio
+import datetime
 import base64
 import math
 import sys
@@ -35,13 +36,31 @@ def _segundos(tempo):
         return 0.0
 
 
-def normalizar_linha_do_tempo(timeline):
-    """Retorna posição relativa e duração em segundos, ou zeros sem timeline válida."""
+def _idade_atualizacao(timeline, agora=None):
+    """Segundos desde que o player gravou a posição (`last_updated_time`); 0 se não souber."""
+    atualizado = getattr(timeline, "last_updated_time", None)
+    if not isinstance(atualizado, datetime.datetime):
+        return 0.0
+    if atualizado.tzinfo is None:
+        atualizado = atualizado.replace(tzinfo=datetime.timezone.utc)
+    agora = agora or datetime.datetime.now(datetime.timezone.utc)
+    idade = (agora - atualizado).total_seconds()
+    return idade if math.isfinite(idade) and idade > 0 else 0.0
+
+
+def normalizar_linha_do_tempo(timeline, tocando=False, agora=None):
+    """Retorna posição relativa e duração em segundos, ou zeros sem timeline válida.
+
+    O Windows informa a posição do instante `last_updated_time`; tocando, soma o tempo que
+    passou desde então (como o PixelPerch faz), senão a letra fica atrasada.
+    """
     if timeline is None:
         return 0.0, 0.0
     inicio = _segundos(getattr(timeline, "start_time", None))
     fim = _segundos(getattr(timeline, "end_time", None))
     posicao = _segundos(getattr(timeline, "position", None)) - inicio
+    if tocando:
+        posicao += _idade_atualizacao(timeline, agora)
     duracao = max(0.0, fim - inicio)
     if not math.isfinite(posicao) or not math.isfinite(duracao) or duracao <= 0:
         return 0.0, 0.0
@@ -100,12 +119,13 @@ def nome_aplicativo(app):
 
 def montar(titulo, artista, album, status, capa, app, timeline=None, seekavel=False):
     """Dados brutos da sessão → o que a ilha mostra. Campos faltando viram texto vazio."""
-    posicao, duracao = normalizar_linha_do_tempo(timeline)
+    tocando = int(status or 0) == STATUS_TOCANDO
+    posicao, duracao = normalizar_linha_do_tempo(timeline, tocando)
     return {
         "titulo": str(titulo or "")[:200],
         "artista": str(artista or "")[:200],
         "album": str(album or "")[:200],
-        "tocando": int(status or 0) == STATUS_TOCANDO,
+        "tocando": tocando,
         "app": nome_aplicativo(app),
         "capa": capa_data_url(capa if capa and len(capa) <= LIMITE_CAPA else None),
         "posicao": posicao,
