@@ -142,6 +142,7 @@
       estado = { ...estado, compacta_abas: valor.split(',').filter(Boolean) };
     } else if (chave === 'ilha_estilo') {
       estado = { ...estado, ilha_estilo: valor };
+      if (G) G.definirEstilo(valor);
     } else {
       estado = { ...estado, [chave]: valor === 'true' };
     }

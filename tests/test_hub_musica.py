@@ -230,3 +230,39 @@ def test_cápsula_vira_cartao_da_musica_e_o_painel_mostra_a_letra(tmp_path):
         largura: document.querySelector('#nucleo').getBoundingClientRect().width })"""))
     assert painel["vista"] == "musica" and painel["letra"] == 3 and painel["largura"] > 600
     ilha.close()
+
+
+def test_hub_troca_o_estilo_da_ilha_mesmo_sem_eco_do_python(tmp_path):
+    from tests.test_web_island import FakeApp, _js, _js_pagina
+    _qt()
+    app = FakeApp(tmp_path)
+    app.perms["ilha_estilo"] = "classica"
+    ilha = web_island.WebIlha(app)
+    ilha.ponte._pedir_midia = lambda: None
+    ilha.ponte._timer_midia.stop()
+    ilha.show()
+    _js(ilha, "1")
+    for _ in range(30):
+        if _js_pagina(ilha, "window.nucleoDebug.pontePronta()"):
+            break
+        espera = QEventLoop()
+        QTimer.singleShot(100, espera.quit)
+        espera.exec()
+    ilha.ponte._emitir_estado()
+    ilha.ponte._emitir_estado = lambda *a, **k: None   # o Python não devolve o estado: a troca não pode depender disso
+
+    def alternar_compacta():
+        _js_pagina(ilha, """(() => {
+          window.nucleoDebug.abrir(true); window.nucleoDebug.mostrarVista('hub');
+          [...document.querySelectorAll('#hub-lateral button')].find(b => b.textContent.includes('Ilha')).click();
+          [...document.querySelectorAll('.hub-item')].find(b => b.textContent.includes('Ilha compacta'))
+            .querySelector('.hub-chave').click();
+        })()""")
+        espera = QEventLoop()
+        QTimer.singleShot(700, espera.quit)
+        espera.exec()
+        return _js_pagina(ilha, "document.querySelector('#nucleo').dataset.vista")
+
+    assert alternar_compacta() == "compacto" and app.perms["ilha_estilo"] == "compacta"
+    assert alternar_compacta() == "home" and app.perms["ilha_estilo"] == "classica"
+    ilha.close()

@@ -2789,6 +2789,8 @@
   if (window.nucleoHub) window.nucleoHub.iniciar({
     vista: () => vista, ponte: () => ponte, abrir,
     mostrarVista, compacta: estiloCompacta,
+    // o Hub troca o estilo na hora: não depende do eco do Python (que chega depois e não muda nada)
+    definirEstilo(valor) { estado = { ...estado, ilha_estilo: valor }; aplicarAparencia(); ajustarVistaAoEstilo(true); },
   });
   if (window.nucleoCompacta) window.nucleoCompacta.iniciar({
     vista: () => vista, mostrarVista, abrir, compacta: estiloCompacta, ponte: () => ponte,
