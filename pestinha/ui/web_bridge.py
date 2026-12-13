@@ -741,15 +741,18 @@ class Ponte(QObject):
         if online and self._letras_online_cache is None:
             dados["letras_estado"] = "aguardando"
 
+    @Slot()
     def _captura_conectada_slot(self):
         if self._audio_monitorando:
             self._captura_conectada = True
             self.audio_estado.emit("ativo")
 
+    @Slot(str)
     def _captura_erro(self, erro):
         if self._audio_monitorando:
             self.audio_estado.emit(erro)
 
+    @Slot(object)
     def _niveis_captura(self, dados):
         if not (self._audio_monitorando or self._midia_visualizando):
             return

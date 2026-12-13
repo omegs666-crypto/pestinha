@@ -266,3 +266,39 @@ def test_hub_troca_o_estilo_da_ilha_mesmo_sem_eco_do_python(tmp_path):
     assert alternar_compacta() == "compacto" and app.perms["ilha_estilo"] == "compacta"
     assert alternar_compacta() == "home" and app.perms["ilha_estilo"] == "classica"
     ilha.close()
+
+
+def test_captura_de_audio_nao_para_o_canal_da_musica(tmp_path, monkeypatch):
+    # sinais da captura ligados a métodos do Ponte (registrado no QWebChannel) faziam a página
+    # parar de receber qualquer sinal Python→JS assim que a faixa começava a tocar
+    import json
+    import time
+    from pestinha.sense import audio
+    from tests.test_web_island import FakeApp, _js, _js_pagina
+    _qt()
+    monkeypatch.setattr(audio.CapturaLoopback, "_capturar",
+                        lambda self: [time.sleep(0.05) for _ in iter(lambda: self.isInterruptionRequested(), True)])
+    app = FakeApp(tmp_path)
+    ilha = web_island.WebIlha(app)
+    ilha.ponte._pedir_midia = lambda: None
+    ilha.ponte._timer_midia.stop()
+    ilha.show()
+    _js(ilha, "1")
+    for _ in range(30):
+        if _js_pagina(ilha, "window.nucleoDebug.pontePronta()"):
+            break
+        espera = QEventLoop()
+        QTimer.singleShot(100, espera.quit)
+        espera.exec()
+    ilha.ponte._emitir_estado = lambda *a, **k: None
+    ilha.ponte._midia_visualizando = True
+    ilha.ponte._sincronizar_captura()
+    assert ilha.ponte._captura is not None
+    ilha.ponte.estado.emit(json.dumps({"pet": "CANAL-OK", "emocao": "feliz", "energia": 50, "estimulacao": 50,
+                                       "insatisfacao": 0, "carinho": 0, "voz": False, "offline": False, "logs": []}))
+    espera = QEventLoop()
+    QTimer.singleShot(400, espera.quit)
+    espera.exec()
+    assert _js_pagina(ilha, "document.querySelector('#pet-nome').textContent") == "CANAL-OK"
+    ilha.ponte.shutdown()
+    ilha.close()
