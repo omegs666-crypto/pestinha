@@ -56,6 +56,33 @@
 
   const GRUPOS = [
     {
+      id: 'personas', nome: 'Personas', sub: 'Quem é o pet, se ele está ligado e o que pode fazer nesta sessão.',
+      itens: [
+        { tipo: 'pet', chave: 'pet', titulo: 'Personagem', ligado: () => true,
+          desc: 'Escolhe o pet. Ele troca na próxima vez que o Pestinha abrir; cada um tem a própria memória.' },
+        { chave: 'ativo', titulo: 'Pestinha ligado', ligado: e => e.ativo !== false,
+          desc: 'Desligado, o pet para de agir até você ligar de novo. O pânico também desliga por aqui.' },
+        { chave: 'inicio_windows', titulo: 'Abrir ao entrar no Windows', ligado: e => !!e.inicio_windows,
+          desc: 'O Pestinha abre sozinho quando você entra no Windows.' },
+        { chave: 'travessuras', titulo: 'Travessuras', ligado: e => !!e.travessuras,
+          desc: 'Interruptor geral: sem ele, nada de memes, fotos ou bilhetes.' },
+        { chave: 'memes', titulo: 'Trazer memes', ligado: e => e.memes !== false, depende: 'travessuras',
+          desc: 'Imagens de pets/<pet>/memes/<emoção>/.' },
+        { chave: 'fotos', titulo: 'Trazer fotos', ligado: e => !!e.fotos, depende: 'travessuras',
+          desc: 'Imagens de assets/comum/fotos/.' },
+        { chave: 'bilhetes', titulo: 'Deixar bilhetes', ligado: e => e.bilhetes !== false, depende: 'travessuras',
+          desc: 'Post-its com frases de pets/<pet>/recadinhos.txt.' },
+        { chave: 'cutucar', titulo: 'Cutucar', ligado: e => e.cutucar !== false,
+          desc: 'Clicar nele é uma cutucada, e ele reage.' },
+        { chave: 'carinho', titulo: 'Carinho e aprendizado', ligado: e => e.permissao_carinho !== false,
+          desc: 'Passar o mouse para lá e para cá em cima dele é carinho. Ele aprende a gostar do que estava acontecendo quando ganhou carinho.' },
+        { chave: 'arrastar', titulo: 'Arrastar e arremessar', ligado: e => e.arrastar !== false,
+          desc: 'Segurar, girar com a rodinha e jogar longe.' },
+        { chave: 'pousar_janelas', titulo: 'Pousar em janelas', ligado: e => e.pousar_janelas !== false,
+          desc: 'Solto no ar, ele pode cair em cima da barra de título.' },
+      ],
+    },
+    {
       id: 'musica', nome: 'Música', sub: 'Quando você toca uma música no Spotify, a ilha entra no modo música.',
       itens: [
         { chave: 'ilha_midia', titulo: 'Cartão de música', ligado: e => e.ilha_midia !== false,
@@ -217,10 +244,11 @@
   function pintarLateral() {
     const lateral = $('#hub-lateral');
     lateral.replaceChildren(...GRUPOS.map(g => {
-      const ativas = g.itens.filter(i => i.ligado(estado)).length;
+      const interruptores = g.itens.filter(i => i.tipo !== 'pet');
+      const ativas = interruptores.filter(i => i.ligado(estado)).length;
       const b = el('button', grupo === g.id ? 'ativo' : '');
       b.type = 'button';
-      b.append(el('b', '', g.nome), el('small', '', `${ativas}/${g.itens.length} ativas`));
+      b.append(el('b', '', g.nome), el('small', '', `${ativas}/${interruptores.length} ativas`));
       b.addEventListener('click', () => { grupo = g.id; pintar(); });
       return b;
     }));
@@ -238,8 +266,10 @@
     const lista = $('#hub-lista');
     lista.classList.remove('paginas');
     lista.replaceChildren(...g.itens.map(item => {
+      if (item.tipo === 'pet') return linhaPersonagem(item);
       const ligado = item.ligado(estado);
-      const linha = el('div', 'hub-item' + (ligado ? ' ligado' : ''));
+      const bloqueada = !!item.depende && !estado[item.depende];
+      const linha = el('div', 'hub-item' + (ligado ? ' ligado' : '') + (bloqueada ? ' bloqueado' : ''));
       const texto = el('div', 'hub-item-texto');
       const titulo = el('div', 'hub-item-titulo');
       titulo.append(el('b', '', item.titulo), el('span', 'hub-estado' + (ligado ? ' on' : ''), ligado ? 'Ativa' : 'Desligada'));
@@ -249,11 +279,33 @@
       chave.setAttribute('role', 'switch');
       chave.setAttribute('aria-checked', String(ligado));
       chave.setAttribute('aria-label', item.titulo);
+      chave.disabled = bloqueada;
       chave.addEventListener('click', () => alternar(item));
       linha.append(texto, chave);
       return linha;
     }));
     pintarInicio();
+  }
+
+  function linhaPersonagem(item) {
+    const linha = el('div', 'hub-item hub-pet');
+    const texto = el('div', 'hub-item-texto');
+    texto.append(el('div', 'hub-item-titulo', item.titulo), el('small', '', item.desc));
+    const escolha = el('select');
+    escolha.setAttribute('aria-label', 'Personagem');
+    (estado.pets || []).forEach(p => {
+      const opcao = el('option', '', p.nome);
+      opcao.value = p.id;
+      opcao.selected = p.id === estado.pet_escolhido;
+      escolha.append(opcao);
+    });
+    escolha.addEventListener('change', () => {
+      estado = { ...estado, pet_escolhido: escolha.value };
+      enviarDefinicao('pet', escolha.value);
+      pintar();
+    });
+    linha.append(texto, escolha);
+    return linha;
   }
 
   function pintarInicio() {
@@ -285,7 +337,7 @@
   let assinaturaHub = '';
   function assinatura() {
     return GRUPOS.flatMap(g => g.itens.map(i => (i.ligado(estado) ? 1 : 0))).join('')
-      + '|' + (estado.home_atalhos || []).join(',');
+      + '|' + (estado.home_atalhos || []).join(',') + '|' + (estado.pet_escolhido || '') + '|' + (estado.pets || []).length;
   }
 
   function pintar() {

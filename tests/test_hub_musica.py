@@ -302,3 +302,39 @@ def test_captura_de_audio_nao_para_o_canal_da_musica(tmp_path, monkeypatch):
     assert _js_pagina(ilha, "document.querySelector('#pet-nome').textContent") == "CANAL-OK"
     ilha.ponte.shutdown()
     ilha.close()
+
+
+def test_aba_personas_grava_pet_travessuras_e_inicio_do_windows(tmp_path, monkeypatch):
+    from pestinha import config, plataforma
+    from tests.test_web_island import FakeApp
+    _qt()
+    app = FakeApp(tmp_path)
+    app.perms["pet"] = "bryan"
+    ponte = Ponte(app)
+    monkeypatch.setattr(config, "list_pets", lambda paths: ["bryan", "jorge"])
+    monkeypatch.setattr(config, "load_pet", lambda paths, pet_id: {"nome": pet_id.title()})
+    inicio = []
+    monkeypatch.setattr(plataforma, "definir_inicio_com_sistema", lambda ligado: inicio.append(ligado) or True)
+    ponte.hub_definir("pet", "jorge")
+    ponte.hub_definir("pet", "inventado")                 # fora da lista de personagens: ignorado
+    ponte.hub_definir("travessuras", "true")
+    ponte.hub_definir("memes", "false")
+    ponte.hub_definir("inicio_windows", "true")
+    assert app.perms["pet"] == "jorge"
+    assert app.perms["travessuras"] is True and app.perms["memes"] is False
+    assert inicio == [True] and "inicio_windows" not in app.perms
+    estado = ponte.snapshot()
+    assert estado["pet_escolhido"] == "jorge" and {"id": "jorge", "nome": "Jorge"} in estado["pets"]
+    assert estado["travessuras"] is True and estado["memes"] is False and estado["inicio_windows"] in (True, False)
+    ponte.shutdown()
+
+
+def test_aba_personas_no_hub_tem_as_opcoes_da_tela_antiga(tmp_path):
+    from pestinha.ui.web_bridge import HUB_CHAVES
+    texto = (WEB / "hub.js").read_text(encoding="utf-8")
+    assert "id: 'personas'" in texto
+    for chave in ("ativo", "inicio_windows", "pet", "travessuras", "memes", "fotos", "bilhetes",
+                  "cutucar", "carinho", "arrastar", "pousar_janelas"):
+        assert f"chave: '{chave}'" in texto, chave
+    assert {"ativo", "inicio_windows", "pet", "travessuras", "memes", "fotos", "bilhetes",
+            "cutucar", "carinho", "arrastar", "pousar_janelas"} <= HUB_CHAVES

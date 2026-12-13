@@ -17,6 +17,7 @@ from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
 from .. import log as log_module
 from ..body.desenho_rosto import CAMPOS_DE_COR, PADRAO
+from .. import config, plataforma
 from ..config import EMOTION_NAMES
 from ..core.emotion import EYE_SHAPES
 from ..mind.chat_voice import ChatVoice
@@ -45,7 +46,8 @@ APARENCIA_ILHA = {"ilha_mascote", "ilha_relogio", "ilha_midia", "ilha_ocultar_so
 ESTILOS_ILHA = {"classica", "compacta"}
 HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_historico", "ilha_midia",
               "ilha_relogio", "ilha_mascote", "ilha_ocultar_sozinha", "ilha_estilo", "compacta_abas",
-              "home_atalhos"}
+              "home_atalhos", "ativo", "inicio_windows", "pet", "travessuras", "memes", "fotos", "bilhetes",
+              "cutucar", "carinho", "arrastar", "pousar_janelas"}
 ABAS_COMPACTA = ("musica", "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
                  "controles", "tempo", "tarefas", "ferramentas", "notificacoes")
 ATALHOS_INICIO = ("monitor", "som", "grade", "fluxos", "cerebro", "painel", "neural", "chat", "musica",
@@ -913,6 +915,17 @@ class Ponte(QObject):
             "jorge_visao": bool(self.app.perms.get("jorge_visao", True)),
             "compacta_abas": self._abas_compacta(),
             "home_atalhos": self._atalhos_inicio(),
+            "ativo": bool(self.app.perms.get("ativo", True)),
+            "inicio_windows": self._inicio_windows(),
+            "pet_escolhido": str(self.app.perms.get("pet", "bryan"))[:40],
+            "pets": self._pets(),
+            "fotos": bool(self.app.perms.get("fotos", False)),
+            "memes": bool(self.app.perms.get("memes", True)),
+            "bilhetes": bool(self.app.perms.get("bilhetes", True)),
+            "cutucar": bool(self.app.perms.get("cutucar", True)),
+            "permissao_carinho": bool(self.app.perms.get("carinho", True)),
+            "arrastar": bool(self.app.perms.get("arrastar", True)),
+            "pousar_janelas": bool(self.app.perms.get("pousar_janelas", True)),
             "clipboard_historico": bool(self.app.perms.get("clipboard_historico", False)),
             "mente": str((getattr(self.app, "mente", None) or {}).get("nome") or "")[:40]
                      if self.app.perms.get("mente_llm", True) else "",
@@ -925,6 +938,21 @@ class Ponte(QObject):
             "processando": atividade >= 60,
             "logs": [str(linha)[:300] for linha in log_module.recent(40)] if logs else None,
         }
+
+    def _inicio_windows(self):
+        if not plataforma.TEM_INICIO_AUTOMATICO:
+            return False
+        try:
+            return bool(plataforma.inicia_com_sistema())
+        except Exception:
+            return False
+
+    def _pets(self):
+        try:
+            return [{"id": pet_id, "nome": str(config.load_pet(self.app.paths, pet_id)["nome"])[:40]}
+                    for pet_id in config.list_pets(self.app.paths)]
+        except Exception:      # a lista de personagens não pode derrubar o envio do estado
+            return []
 
     def _emitir_estado(self):
         try:
@@ -1009,6 +1037,11 @@ class Ponte(QObject):
             self.app.apply_perms({"home_atalhos": ",".join(escolhidos)})
         elif chave == "ilha_estilo":
             self.app.apply_perms({"ilha_estilo": "compacta" if str(valor) == "compacta" else "classica"})
+        elif chave == "pet":
+            if str(valor) in config.list_pets(self.app.paths):
+                self.app.apply_perms({"pet": str(valor)})
+        elif chave == "inicio_windows":
+            plataforma.definir_inicio_com_sistema(str(valor).lower() in {"1", "true", "sim"})
         elif chave == "letras_online":
             self.app.apply_perms({"letras_online": str(valor).lower() in {"1", "true", "sim"}})
             self._letras_online_pedida = ""
