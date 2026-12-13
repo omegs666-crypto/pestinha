@@ -887,7 +887,8 @@
     const indice = indiceLetra(m);
     let letra = m && Array.isArray(m.letras) && indice >= 0 ? String(m.letras[indice] || '') : '';
     if (spotify && !letra) letra = textoSemLetra(m);
-    musicaNoBalao = titulo ? {
+    // pausada, a ilha volta ao normal; a música continua no cartão e no painel
+    musicaNoBalao = titulo && m.tocando ? {
       origem: spotify ? 'SPOTIFY' : 'MÍDIA',
       texto: [titulo, artista].filter(Boolean).join(' · ').slice(0, 150),
       letra,

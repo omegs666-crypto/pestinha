@@ -13,6 +13,7 @@ import datetime
 import base64
 import math
 import sys
+import threading
 
 from PySide6.QtCore import QThread, Signal
 
@@ -22,6 +23,7 @@ STATUS_TOCANDO = 4            # GlobalSystemMediaTransportControlsSessionPlaybac
 LIMITE_CAPA = 2_000_000       # bytes: capa maior que isso não vai para a página
 MIDIA_MS = 3000               # intervalo entre leituras
 LER_TIMEOUT_S = 2.5           # uma sessão WinRT lenta não bloqueia as próximas atualizações
+VOLUME_TIMEOUT_S = 1.5
 
 
 def _segundos(tempo):
@@ -189,12 +191,37 @@ async def _ler_sessao(preferido=None):
     return dados
 
 
+def com_prazo(funcao, prazo, nome):
+    """Roda `funcao` numa thread própria e desiste após `prazo` segundos.
+
+    Um await do WinRT ou uma chamada COM presa não aceita cancelamento (o wait_for do asyncio
+    fica esperando para sempre); abandonar a thread mantém as próximas leituras andando.
+    Também evita misturar o apartamento COM do pycaw com o do WinRT na mesma thread.
+    """
+    resultado = {}
+
+    def alvo():
+        try:
+            resultado["valor"] = funcao()
+        except BaseException as erro:
+            resultado["erro"] = erro
+
+    thread = threading.Thread(target=alvo, daemon=True, name=nome)
+    thread.start()
+    thread.join(prazo)
+    if thread.is_alive():
+        raise TimeoutError(f"{nome} passou de {prazo}s")
+    if "erro" in resultado:
+        raise resultado["erro"]
+    return resultado.get("valor")
+
+
 def ler_midia(preferido=None):
     """Estado atual da música no Windows, ou None (sem sessão, fora do Windows, sem pywinrt)."""
     if sys.platform != "win32":
         return None
     try:
-        return asyncio.run(asyncio.wait_for(_ler_sessao(preferido), timeout=LER_TIMEOUT_S))
+        return com_prazo(lambda: asyncio.run(_ler_sessao(preferido)), LER_TIMEOUT_S, "midia-sessao")
     except ImportError:
         return None
     except Exception as erro:          # um player estranho não derruba a ilha
@@ -287,7 +314,10 @@ class LeitorMidia(QThread):
         dados = ler_midia(self.preferido)
         if dados:
             from .volume_midia import ler_volume
-            dados["volume"] = ler_volume(dados.get("app"))
+            try:
+                dados["volume"] = com_prazo(lambda: ler_volume(dados.get("app")), VOLUME_TIMEOUT_S, "midia-volume")
+            except Exception:
+                dados["volume"] = None
         self.lido.emit(dados)
 
 

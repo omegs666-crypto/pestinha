@@ -52,6 +52,7 @@ ATALHOS_INICIO = ("monitor", "som", "grade", "fluxos", "cerebro", "painel", "neu
                   "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
                   "controles", "tempo", "tarefas")
 LETRAS_UIA_INTERVALO_S = 1.0   # releitura da tela de letras do Spotify enquanto toca
+LETRAS_UIA_PRAZO_S = 10.0
 LETRAS_UIA_PAUSADO_S = 3.0     # pausado, a linha destacada não anda
 LIMITE_REGIAO = 4_000
 
@@ -189,6 +190,7 @@ class Ponte(QObject):
         self._letras_spotify_resultados = SimpleQueue()
         self._leitor_letras_spotify = None
         self._letras_spotify_proxima = 0.0
+        self._letras_spotify_inicio = 0.0
         self._midia_dados = None
         self._letras_online_cache = None          # (identidade, [(ms, linha)]) da faixa atual
         self._letras_online_resultados = SimpleQueue()
@@ -598,8 +600,11 @@ class Ponte(QObject):
         agora = time.monotonic()
         if agora < self._letras_spotify_proxima:
             return
-        if self._leitor_letras_spotify is not None and self._leitor_letras_spotify.is_alive():
+        # uma leitura UIA presa (Spotify travado) é abandonada; senão a letra nunca mais muda
+        if (self._leitor_letras_spotify is not None and self._leitor_letras_spotify.is_alive()
+                and agora - self._letras_spotify_inicio < LETRAS_UIA_PRAZO_S):
             return
+        self._letras_spotify_inicio = agora
         self._letras_spotify_proxima = agora + (LETRAS_UIA_INTERVALO_S if tocando else LETRAS_UIA_PAUSADO_S)
         self._leitor_letras_spotify = threading.Thread(
             target=self._ler_letras_spotify, args=(identidade,), daemon=True, name="spotify-lyrics")

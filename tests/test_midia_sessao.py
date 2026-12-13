@@ -271,3 +271,17 @@ def test_volume_midia_altera_so_a_sessao_do_app(monkeypatch):
     assert spotify.SimpleAudioVolume.ajustes == [.3]
     assert chrome.SimpleAudioVolume.ajustes == []
     assert not volume_midia.ajustar_volume("Google Chrome", 1.1)
+
+
+def test_com_prazo_abandona_chamada_presa_e_repassa_erros():
+    import threading
+    import pytest
+    from pestinha.sense.midia_sessao import com_prazo
+
+    preso = threading.Event()
+    with pytest.raises(TimeoutError):
+        com_prazo(preso.wait, 0.05, "teste-preso")
+    preso.set()
+    assert com_prazo(lambda: 7, 1, "teste-ok") == 7
+    with pytest.raises(ValueError):
+        com_prazo(lambda: int("x"), 1, "teste-erro")
