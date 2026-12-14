@@ -162,3 +162,15 @@ def test_fala_sem_palavra_e_sem_armar_nao_executa(tmp_path):
     ponte._ouvir_fala("pausa a música")
     assert _nos_comando(app, "pausa a música") == []
     ponte.shutdown()
+
+
+def test_resposta_por_voz_usa_a_mesma_personalidade_do_chat(tmp_path, monkeypatch):
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    app.mente = {"nome": "Jorge", "persona": "Fala como um coach de startup, direto e com humor leve."}
+    ponte._modelos = ["modelo-local"]
+    enviados = []
+    monkeypatch.setattr(ponte._ollama_voz, "chat_stream_async", lambda modelo, msgs: enviados.append(msgs))
+    ponte._voz_para_automacao("Ok Jorge, o que é um buraco negro?")
+    sistema = enviados[0][0]["content"]
+    assert "coach de startup" in sistema and "português do Brasil" in sistema
+    ponte.shutdown()

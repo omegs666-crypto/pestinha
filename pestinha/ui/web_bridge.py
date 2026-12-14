@@ -1237,11 +1237,25 @@ class Ponte(QObject):
             return self._aviso_jorge("Não tenho um modelo local pronto para responder agora.", tom="alerta")
         self._voz_resposta = ""
         self._modelo_voz = modelo
-        self._ollama_voz.chat_stream_async(modelo, [
-            {"role": "system", "content": "Você é o Jorge, assistente de voz do Pestinha. Responda em português, "
-                                          "em no máximo duas frases curtas, sem markdown."},
-            {"role": "user", "content": pergunta},
-        ])
+        curta = {"role": "system", "content": "Responda em no máximo duas frases curtas, em português do Brasil, "
+                                              "sem markdown, como se estivesse falando em voz alta."}
+        sistema = self._sistema_mente() or {"role": "system", "content": "Você é o Jorge, assistente do Pestinha."}
+        self._ollama_voz.chat_stream_async(modelo, [sistema, curta, {"role": "user", "content": pergunta}])
+
+    def _sistema_mente(self, arquivos=False):
+        """Personalidade da mente (pets/<pet>/persona_mente.txt) para o chat e para a voz: a mesma pessoa."""
+        mente = getattr(self.app, "mente", None) or {}
+        if not (self.app.perms.get("mente_llm", True) and mente):
+            return None
+        nome = str(mente.get("nome") or "Jorge")[:40]
+        persona = str(mente.get("persona") or "")[:800]
+        texto = (f"Você é {nome}, a mente do Pestinha — o lado que pensa e explica. "
+                 f"{persona} Responda em português do Brasil.")
+        if arquivos and self.app.perms.get("ia_arquivos", True):
+            texto += (" Só quando o usuário pedir um arquivo ou quando a resposta for um documento/código para "
+                      "salvar, entregue-o num bloco ```arquivo:nome.ext``` com o conteúdo completo — o chat o "
+                      "oferece para download. NUNCA envolva a resposta da conversa nesse bloco.")
+        return {"role": "system", "content": texto}
 
     def _voz_token(self, pedaco):
         self._voz_resposta = (self._voz_resposta + pedaco)[-2_000:]
@@ -1279,18 +1293,8 @@ class Ponte(QObject):
             lista = [{k: v for k, v in m.items() if k != "images"} if isinstance(m, dict) else m for m in lista]
         # a mente responde: system com a persona dela entra aqui, no servidor —
         # o JS não precisa saber da persona e nunca a duplica
-        mente = getattr(self.app, "mente", None) or {}
-        if self.app.perms.get("mente_llm", True) and mente:
-            nome = str(mente.get("nome") or "Jorge")[:40]
-            persona = str(mente.get("persona") or "")[:800]
-            sistema = {"role": "system", "content":
-                       f"Você é {nome}, a mente do Pestinha — o lado que pensa e explica. "
-                       f"{persona} Responda em português do Brasil."
-                       + (" Só quando o usuário pedir um arquivo ou quando a resposta for "
-                          "um documento/código para salvar, entregue-o num bloco "
-                          "```arquivo:nome.ext``` com o conteúdo completo — o chat o oferece "
-                          "para download. NUNCA envolva a resposta da conversa nesse bloco."
-                          if self.app.perms.get("ia_arquivos", True) else "")}
+        sistema = self._sistema_mente(arquivos=True)
+        if sistema:
             lista = [sistema] + [m for m in lista
                                  if not (isinstance(m, dict) and m.get("role") == "system")]
         # respostas antigas embrulhadas em ```arquivo:``` voltam como texto puro —
