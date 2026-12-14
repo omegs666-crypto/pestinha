@@ -103,6 +103,7 @@ class Ponte(QObject):
     transcrito = Signal(str)
     voz_nivel = Signal(float)       # volume do microfone enquanto você fala (0..1): move a onda e o Jorge
     voz_estado = Signal(str)
+    modo_jorge = Signal(bool)       # conversa com o Jorge: o verde some e o amarelo anima
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
     voz_download = Signal(int)
     tts_estado = Signal(str)        # voz fixa (Kokoro): "pronto", "ausente", "baixando", erro
@@ -184,6 +185,10 @@ class Ponte(QObject):
         self._historico_voz = []
         self._turno_voz = None
         self._falando_ate = 0.0
+        self._modo_jorge_ultimo = False
+        self._timer_modo_jorge = QTimer(self)
+        self._timer_modo_jorge.setInterval(400)
+        self._timer_modo_jorge.timeout.connect(self._emitir_modo_jorge)
         self._ollama.models_ready.connect(self._guardar_modelos)
         self._timer_insight = QTimer(self)
         self._timer_insight.setInterval(INSIGHT_MS)
@@ -237,6 +242,7 @@ class Ponte(QObject):
         self._timer_midia.start()
         self._pedir_midia()
         self._sincronizar_escuta()
+        self._timer_modo_jorge.start()
         self._emitir_estado()
 
     def parar(self):
@@ -249,6 +255,7 @@ class Ponte(QObject):
     def shutdown(self):
         """Encerra workers de rede, voz e áudio ao fechar a ilha."""
         self._fechando = True
+        self._timer_modo_jorge.stop()
         self.parar()
         self._leitor_midia.wait(3000)
         for buscador in self._buscadores_midia:
@@ -1154,6 +1161,17 @@ class Ponte(QObject):
         comando = extrair_comando(texto)
         if comando:
             self._executar_comando_voz(comando)
+
+    def _modo_jorge_ativo(self, agora=None):
+        agora = time.monotonic() if agora is None else agora
+        return bool(self._sessao_tarefa or agora < self._conversa_ate or agora < self._armado_ate
+                    or self._turno_voz or agora < self._falando_ate)
+
+    def _emitir_modo_jorge(self):
+        ativo = self._modo_jorge_ativo()
+        if ativo != self._modo_jorge_ultimo:
+            self._modo_jorge_ultimo = ativo
+            self.modo_jorge.emit(ativo)
 
     def _ouvir_fala(self, texto):
         """Cada fala da escuta contínua: com "Ok Jorge" age; sem a palavra, só segue uma conversa aberta."""

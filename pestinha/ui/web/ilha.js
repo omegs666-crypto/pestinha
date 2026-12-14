@@ -2424,6 +2424,10 @@
       ponte.modo_mudou.connect(m => aplicarModo(m));
       ponte.aparencia_pet(s => mascote.configurar(JSON.parse(s)));
       ponte.estado.connect(s => aplicarEstado(JSON.parse(s)));
+      ponte.modo_jorge.connect(ativo => {
+        nucleo.classList.toggle('modo-jorge', ativo);
+        if (ativo) jorgeIlha.acordar(60000);
+      });
       ponte.aviso.connect(s => { const a = JSON.parse(s); falar(a.texto, a.origem, a.tom); if (a.origem === 'jorge') jorgeIlha.acordar(4000); });
       ponte.narrador_estado.connect(s => { pensandoNarrador = s === 'pensando'; });
       ponte.niveis.connect(s => aoReceberNiveis(JSON.parse(s)));

@@ -248,3 +248,38 @@ def test_arquivos_de_texto_entram_no_chat():
     css = (ROOT / "pestinha" / "ui" / "web" / "ilha.css").read_text(encoding="utf-8")
     assert ".py" in html
     assert "readAsText" in js
+
+
+def test_modo_jorge_so_fica_ativo_durante_a_conversa(tmp_path, monkeypatch):
+    app, ponte, _avisos, _enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    agora = 1000.0
+    assert ponte._modo_jorge_ativo(agora) is False
+    ponte._conversa_ate = agora + 60
+    assert ponte._modo_jorge_ativo(agora) is True
+    ponte._conversa_ate = 0.0
+    ponte._sessao_tarefa = True
+    assert ponte._modo_jorge_ativo(agora) is True
+    ponte._sessao_tarefa = False
+    ponte.shutdown()
+
+
+def test_modo_jorge_so_avisa_a_pagina_quando_muda(tmp_path, monkeypatch):
+    app, ponte, _avisos, _enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    recebidos = []
+    ponte.modo_jorge.connect(recebidos.append)
+    ponte._emitir_modo_jorge()
+    ponte._emitir_modo_jorge()
+    ponte._conversa_ate = time.monotonic() + 60
+    ponte._emitir_modo_jorge()
+    ponte._conversa_ate = 0.0
+    ponte._emitir_modo_jorge()
+    assert recebidos == [True, False]
+    ponte.shutdown()
+
+
+def test_verde_some_e_amarelo_anima_no_modo_jorge():
+    css = (ROOT / "pestinha" / "ui" / "web" / "ilha.css").read_text(encoding="utf-8")
+    js = (ROOT / "pestinha" / "ui" / "web" / "ilha.js").read_text(encoding="utf-8")
+    assert ".nucleo.modo-jorge #mascote" in css and "display: none" in css
+    assert "@keyframes jorge-entra" in css and "modo-jorge #jorge-slot-ilha" in css
+    assert "ponte.modo_jorge.connect" in js and "modo-jorge" in js

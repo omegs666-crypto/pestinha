@@ -732,3 +732,9 @@ select { background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 
 
 .anexos .anexo-arquivo { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 6px 10px;
   border-radius: 10px; border: 0; cursor: pointer; color: var(--texto); background: rgba(255, 255, 255, .08); font: 600 11px/1.2 var(--fonte-num); }
+
+/* modo Jorge (conversa por voz): o persona verde sai da ilha e o amarelo entra animado */
+.nucleo.modo-jorge #mascote { display: none; }
+#jorge-slot-ilha { animation: jorge-entra .6s cubic-bezier(.2, .9, .2, 1.2) both; }
+@keyframes jorge-entra { from { transform: scale(.55) translateY(6px); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.nucleo.modo-jorge #jorge-slot-ilha { animation: none; }
