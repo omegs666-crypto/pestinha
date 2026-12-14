@@ -1128,6 +1128,7 @@
     if (!e || e.logs == null) estado.logs = antes.logs || [];   // logs vêm a cada 2 s: mantém os últimos
     $('#pet-nome').textContent = estado.pet || 'Pestinha';
     $('#pet-emocao').textContent = (estado.emocao || '—').toLowerCase();
+    $('#cartao-bryan-estado').textContent = estado.emocao_chave === 'dormindo' ? 'dormindo' : (estado.emocao || '—').toLowerCase();
     mascote.definirEmocao(estado.emocao_chave);
     atualizarFicha();   // voz/modelo/humor da ficha acompanham o estado
     mascote.definirCarinho(estado.carinho);

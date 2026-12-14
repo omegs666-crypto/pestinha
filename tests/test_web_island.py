@@ -860,7 +860,7 @@ def test_navegacao_tem_hub_direto_e_inicio_leve(tmp_path):
     })()"""
     dados = json.loads(_js(ilha, codigo))
     assert dados["abas"] == ["home", "chat", "hub"]
-    assert dados["inicio"] == ["c-pet", "c-midia", "c-foco", "c-monitor", "c-gravador", "c-fluxos", "c-memoria"]
+    assert dados["inicio"] == ["c-pet", "c-midia", "c-foco", "c-bryan", "c-gravador", "c-fluxos", "c-jorge"]
     assert set(dados["monitor"]) == {"c-som", "c-neural", "c-narrador"}
     assert dados["aba1"] == "hub" and dados["aba2"] == "hub"
     assert dados["cards"] >= 19 and dados["atalhos"] == 1
@@ -1071,16 +1071,16 @@ def test_inicio_organiza_modulos_em_grade_e_atalhos_abrem_vistas(tmp_path):
             a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
         const atalhos = [...grid.querySelectorAll('.c-atalho[data-vista]')].map(b => b.dataset.vista);
         const rotasValidas = atalhos.every(v => document.querySelector(`section.vista[data-vista="${v}"]`));
-        document.querySelector('.c-monitor').click();
+        document.querySelector('.c-bryan').click();
         return JSON.stringify({
             display: getComputedStyle(grid).display, dentroDoFoco, semSobreposicao,
             atalhos, rotasValidas, larguraFoco, larguraMidia, larguraSemMidia,
-            monitorAtivo: document.querySelector('section.vista[data-vista="monitor"]').classList.contains('ativa')
+            monitorAtivo: document.querySelector('section.vista[data-vista="hub"]').classList.contains('ativa')
         });
     })()"""
     dados = json.loads(_js_pagina(ilha, codigo))
     assert dados["display"] == "grid"
-    assert dados["atalhos"] == ["monitor", "som", "fluxos", "cerebro"]
+    assert dados["atalhos"] == ["hub", "som", "fluxos", "hub"]
     assert dados["rotasValidas"] and dados["monitorAtivo"]
     assert dados["dentroDoFoco"] and dados["semSobreposicao"]
     assert dados["larguraMidia"] > dados["larguraFoco"] * 2

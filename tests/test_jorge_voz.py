@@ -462,3 +462,10 @@ def test_temporizador_da_ilha_so_aparece_no_menu_hub():
 def test_barra_de_tempo_comeca_escondida_na_ilha():
     html = (ROOT / "pestinha" / "ui" / "web" / "index.html").read_text(encoding="utf-8")
     assert 'id="contagem" aria-hidden="true" hidden' in html
+
+
+def test_inicio_mostra_bryan_e_jorge_dormindo_no_lugar_de_monitor_e_memoria():
+    html = (ROOT / "pestinha" / "ui" / "web" / "index.html").read_text(encoding="utf-8")
+    js = (ROOT / "pestinha" / "ui" / "web" / "ilha.js").read_text(encoding="utf-8")
+    assert "c-bryan" in html and "c-jorge" in html and "c-monitor" not in html and "c-memoria" not in html
+    assert "cartao-bryan-estado" in js and "cartao-jorge-estado" in html
