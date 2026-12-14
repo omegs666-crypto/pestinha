@@ -861,7 +861,7 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
         from PySide6.QtGui import QGuiApplication
         try:
             tela = QGuiApplication.primaryScreen()
-            pasta = Path.home() / "Pictures" / "Pestinha"
+            pasta = Path.home() / "Pictures" / config.APP_NOME
             pasta.mkdir(parents=True, exist_ok=True)
             destino = pasta / f"print_{datetime.now():%Y%m%d_%H%M%S}.png"
             if tela is None or not tela.grabWindow(0).save(str(destino), "PNG"):
