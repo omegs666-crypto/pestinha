@@ -417,3 +417,13 @@ def test_pet_e_jorge_saem_da_ilha_e_ficam_no_hub():
     assert "#mascote" in css and "display: none !important" in css
     assert "tipo: 'pessoa'" in hub and "mascote_interacao('cutucada')" in hub
     assert "mostrarVista('chat')" in hub and "i.tipo !== 'pessoa'" in hub
+
+
+def test_quero_que_voce_volte_a_dormir_digitado_no_chat_para_o_jorge(tmp_path, monkeypatch):
+    import json
+    app, ponte, _avisos, enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    recebidas = []
+    ponte.chat_voz.connect(lambda s: recebidas.append(json.loads(s)))
+    ponte.enviar_chat("modelo-local", json.dumps([{"role": "user", "content": "Quero que você volte a dormir."}]))
+    assert enviados == [] and recebidas[-1]["role"] == "assistant"
+    ponte.shutdown()
