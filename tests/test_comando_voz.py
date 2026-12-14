@@ -1,4 +1,4 @@
-"""Palavra de ativação "Ok Jorge": a frase que começa com ela vira um evento "comando" nas Automações."""
+"""Palavra de ativação "Ok Nucleo": a frase que começa com ela vira um evento "comando" nas Automações."""
 import sys
 from pathlib import Path
 
@@ -9,20 +9,20 @@ from pestinha.sense.comando_voz import extrair_comando  # noqa: E402
 
 
 def test_frase_com_a_palavra_de_ativacao_devolve_o_comando():
-    assert extrair_comando("Ok Jorge, pausa a música") == "pausa a música"
-    assert extrair_comando("ok jorge: abre o calendário.") == "abre o calendário."
-    assert extrair_comando("Ok, Jórge! liga as travessuras") == "liga as travessuras"
+    assert extrair_comando("Ok Nucleo, pausa a música") == "pausa a música"
+    assert extrair_comando("ok nucleo: abre o calendário.") == "abre o calendário."
+    assert extrair_comando("Ok, Núcleo! liga as travessuras") == "liga as travessuras"
 
 
 def test_so_a_palavra_de_ativacao_devolve_comando_vazio():
-    assert extrair_comando("Ok Jorge") == ""
-    assert extrair_comando("  ok   jorge  ") == ""
+    assert extrair_comando("Ok Nucleo") == ""
+    assert extrair_comando("  ok   nucleo  ") == ""
 
 
 def test_frase_sem_a_palavra_de_ativacao_nao_vira_comando():
     assert extrair_comando("pausa a música") is None
     assert extrair_comando("oi jorge, tudo bem") is None
-    assert extrair_comando("eu disse ok jorge no meio") is None
+    assert extrair_comando("eu disse ok nucleo no meio") is None
     assert extrair_comando("") is None
     assert extrair_comando(None) is None
 
@@ -41,7 +41,7 @@ def test_voz_com_palavra_de_ativacao_dispara_o_evento_comando(tmp_path, monkeypa
     disparos = []
     app.disparar_automacao = lambda evento, texto="": disparos.append((evento, texto))
     ponte = Ponte(app)
-    ponte._voz_para_automacao("Ok Jorge, pausa a música")
+    ponte._voz_para_automacao("Ok Nucleo, pausa a música")
     ponte._voz_para_automacao("bom dia")
     assert ("comando", "pausa a música") in disparos
     assert ("voz", "bom dia") in disparos and ("comando", "bom dia") not in disparos

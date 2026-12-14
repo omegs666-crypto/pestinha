@@ -1,9 +1,9 @@
-"""Palavra de ativação "Ok Jorge": separa o comando da frase que a começa com essa palavra."""
+"""Palavra de ativação "Ok Nucleo": separa o comando da frase que a começa com essa palavra."""
 
 import re
 import unicodedata
 
-PALAVRA_DE_ATIVACAO = ("jorge",)
+PALAVRA_DE_ATIVACAO = ("nucleo",)
 PRIMEIRAS_PALAVRAS = {"ok", "okay"}
 
 
@@ -14,7 +14,7 @@ def _normalizar(texto):
 
 
 def extrair_comando(texto):
-    """Devolve o que vem depois de "Ok Jorge" (vazio se só falou a palavra); None se não começou com ela."""
+    """Devolve o que vem depois de "Ok Nucleo" (vazio se só falou a palavra); None se não começou com ela."""
     if not isinstance(texto, str):
         return None
     limpo = texto.strip()
@@ -84,13 +84,16 @@ def acao_para(comando):
     return None
 
 
-DESCANSO = {"pode dormir", "pode descansar", "pode parar", "tchau", "encerra"}
+DESCANSO = {"pode dormir", "pode descansar", "pode parar", "tchau", "encerra", "dorme"}
 TAREFAS = {"analisa", "analise", "analisar", "resuma", "resumir", "revise", "revisar", "organize", "organizar",
            "leia", "le"}
 
 
 def eh_descanso(comando):
-    return normalizado(comando) in DESCANSO
+    texto = normalizado(comando)
+    if texto in DESCANSO:
+        return True
+    return bool(re.search(r"\b(volta|volte|pode|vai|dorme|descansa)\b.*\b(dormir|descansar)\b", texto))
 
 
 def eh_tarefa(comando):

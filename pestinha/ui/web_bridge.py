@@ -59,8 +59,8 @@ ATALHOS_INICIO = ("monitor", "som", "grade", "fluxos", "cerebro", "painel", "neu
                   "controles", "tempo", "tarefas")
 LETRAS_UIA_INTERVALO_S = 1.0   # releitura da tela de letras do Spotify enquanto toca
 LETRAS_UIA_PRAZO_S = 10.0
-ARMADO_S = 8.0                  # depois de só "Ok Jorge", o próximo comando vale por este tempo
-CONVERSA_S = 120.0              # depois de uma resposta, você pode seguir falando sem "Ok Jorge" por este tempo
+ARMADO_S = 8.0                  # depois de só "Ok Nucleo", o próximo comando vale por este tempo
+CONVERSA_S = 120.0              # depois de uma resposta, você pode seguir falando sem "Ok Nucleo" por este tempo
 LIMITE_DOCUMENTO = 15_000_000   # bytes: PDF/Word acima disso não são lidos
 HISTORICO_VOZ = 8              # turnos guardados para a conversa por voz
 LETRAS_UIA_PAUSADO_S = 3.0     # pausado, a linha destacada não anda
@@ -1200,7 +1200,7 @@ class Ponte(QObject):
             self.jorge_humor.emit(humor)
 
     def _ouvir_fala(self, texto):
-        """Cada fala da escuta contínua: com "Ok Jorge" age; sem a palavra, só segue uma conversa aberta."""
+        """Cada fala da escuta contínua: com "Ok Nucleo" age; sem a palavra, só segue uma conversa aberta."""
         agora = time.monotonic()
         comando = extrair_comando(texto)
         if comando is None:
@@ -1261,7 +1261,7 @@ class Ponte(QObject):
             self._escuta.requestInterruption()
 
     def _executar_comando_voz(self, comando):
-        """"Ok Jorge": confirmação pendente, pergunta para o Jorge, ou ação do catálogo (criando o nó)."""
+        """"Ok Nucleo": confirmação pendente, pergunta para o Jorge, ou ação do catálogo (criando o nó)."""
         if eh_confirmacao(comando):
             if not self._pendente_voz:
                 return self._aviso_jorge("Não há nada para confirmar.")
@@ -1410,6 +1410,13 @@ class Ponte(QObject):
             return
         if not isinstance(lista, list):
             lista = []
+        ultima = next((m for m in reversed(lista) if isinstance(m, dict) and m.get("role") == "user"), None)
+        if ultima and eh_descanso(str(ultima.get("content", ""))):
+            # pedido de silêncio digitado no chat: o Jorge para de conversar sem chamar o modelo
+            self._dormir_jorge()
+            self.chat_voz.emit(json.dumps({"role": "assistant", "texto": "Tá bom, fico quieto."}, ensure_ascii=False))
+            self.chat_fim.emit()
+            return
         if not self.app.perms.get("jorge_visao", True):
             lista = [{k: v for k, v in m.items() if k != "images"} if isinstance(m, dict) else m for m in lista]
         # a mente responde: system com a persona dela entra aqui, no servidor —

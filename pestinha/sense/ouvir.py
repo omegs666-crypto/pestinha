@@ -195,7 +195,7 @@ class Ouvinte(QThread):
 
 
 class EscutaContinua(QThread):
-    """Escuta o microfone o tempo todo e só transcreve a fala que começa com "Ok Jorge".
+    """Escuta o microfone o tempo todo e só transcreve a fala que começa com "Ok Nucleo".
 
     O áudio fica só na memória, como no ouvinte de aperto. Enquanto você aperta o botão, a Ponte pausa esta escuta.
     """

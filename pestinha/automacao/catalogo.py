@@ -11,7 +11,7 @@ HUB_VOZ = ["travessuras", "letras_online", "escuta_jorge", "ilha_midia"]
 
 GATILHOS = {"manual": "Teste manual", "horario": "Horário (cada minuto)", "intervalo": "A cada 5 minutos",
             "pasta": "Arquivo novo na pasta", "voz": "Você falou (voz)",
-            "comando": "Comando \"Ok Jorge\""}
+            "comando": "Comando \"Ok Nucleo\""}
 CAMPOS = {"texto": "Texto recebido", "evento": "Tipo de evento", "hora": "Hora (HH:MM)"}
 CAMPO_TEXTO = {"chave": "texto", "rotulo": "Texto", "tipo": "texto", "padrao": "", "max": 200}
 ACOES = {

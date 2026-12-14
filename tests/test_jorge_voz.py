@@ -48,8 +48,8 @@ def _nos_comando(app, filtro):
 
 def test_comando_sem_no_cria_o_no_e_nao_repete(tmp_path):
     app, ponte, _ = _ponte_com_fluxo(tmp_path)
-    ponte._voz_para_automacao("Ok Jorge, pausa a música")
-    ponte._voz_para_automacao("Ok Jorge, pausa a música")
+    ponte._voz_para_automacao("Ok Nucleo, pausa a música")
+    ponte._voz_para_automacao("Ok Nucleo, pausa a música")
     assert len(_nos_comando(app, "pausa a música")) == 1
     acoes = [n for n in app.automacao.grafo["nos"] if n["tipo"] == "acao"]
     assert any(n["config"] == {"acao": "musica", "comando": "tocar_pausar"} for n in acoes)
@@ -59,10 +59,10 @@ def test_comando_sem_no_cria_o_no_e_nao_repete(tmp_path):
 
 def test_acao_sensivel_pede_confirmacao_por_voz(tmp_path):
     app, ponte, avisos = _ponte_com_fluxo(tmp_path)
-    ponte._voz_para_automacao("Ok Jorge, fecha o bloco de notas")
+    ponte._voz_para_automacao("Ok Nucleo, fecha o bloco de notas")
     assert _nos_comando(app, "fecha o bloco de notas") == []
     assert any(a.get("confirmar") for a in avisos)
-    ponte._voz_para_automacao("Ok Jorge, confirma")
+    ponte._voz_para_automacao("Ok Nucleo, confirma")
     assert len(_nos_comando(app, "fecha o bloco de notas")) == 1
     ponte.shutdown()
 
@@ -72,7 +72,7 @@ def test_pergunta_vai_ao_jorge_e_resposta_chega_na_ilha(tmp_path, monkeypatch):
     ponte._modelos = ["modelo-local"]
     enviados = []
     monkeypatch.setattr(ponte._ollama_voz, "chat_stream_async", lambda modelo, msgs: enviados.append((modelo, msgs)))
-    ponte._voz_para_automacao("Ok Jorge, o que é um buraco negro?")
+    ponte._voz_para_automacao("Ok Nucleo, o que é um buraco negro?")
     assert enviados and enviados[0][1][-1] == {"role": "user", "content": "o que é um buraco negro?"}
     ponte._voz_token("Um buraco negro é ")
     ponte._voz_token("uma região de gravidade extrema.")
@@ -88,10 +88,10 @@ def test_respostas_do_jorge_tambem_sao_faladas(tmp_path, monkeypatch):
     falas = []
     monkeypatch.setattr(ponte, "falar_resposta", lambda modelo, texto: falas.append((modelo, texto)))
     monkeypatch.setattr(ponte._ollama_voz, "chat_stream_async", lambda modelo, msgs: None)
-    ponte._voz_para_automacao("Ok Jorge, quanto é dois mais dois?")
+    ponte._voz_para_automacao("Ok Nucleo, quanto é dois mais dois?")
     ponte._voz_token("São quatro.")
     ponte._voz_fim()
-    ponte._voz_para_automacao("Ok Jorge, pausa a música")
+    ponte._voz_para_automacao("Ok Nucleo, pausa a música")
     assert falas[0] == ("modelo-local", "São quatro.")
     assert falas[-1][1].startswith("Feito") or falas[-1][1].startswith("Criei")
     ponte.shutdown()
@@ -138,20 +138,20 @@ def test_escuta_continua_so_liga_com_a_permissao_e_o_modelo_de_voz(tmp_path, mon
 
 def test_ativacao_da_escuta_continua_executa_o_comando(tmp_path):
     app, ponte, _ = _ponte_com_fluxo(tmp_path)
-    ponte._ouvir_fala("Ok Jorge, pausa a música")
+    ponte._ouvir_fala("Ok Nucleo, pausa a música")
     assert len(_nos_comando(app, "pausa a música")) == 1
     ponte.shutdown()
 
 
 def test_reconhecimento_real_do_microfone_e_entendido(tmp_path):
     from pestinha.sense.comando_voz import acao_para, extrair_comando
-    assert extrair_comando("Okay, Jorge. Pausar a m'usica.") == "Pausar a m'usica."
+    assert extrair_comando("Okay, Nucleo. Pausar a m'usica.") == "Pausar a m'usica."
     assert acao_para("pause a m'usica") == {"acao": "musica", "comando": "tocar_pausar"}
 
 
 def test_so_a_palavra_arma_a_escuta_e_o_comando_seguinte_executa(tmp_path):
     app, ponte, _ = _ponte_com_fluxo(tmp_path)
-    ponte._ouvir_fala("Ok, Jorge.")
+    ponte._ouvir_fala("Ok, Nucleo.")
     assert _nos_comando(app, "pausa a música") == []
     ponte._ouvir_fala("pausa a música")
     assert len(_nos_comando(app, "pausa a música")) == 1
@@ -171,7 +171,7 @@ def test_resposta_por_voz_usa_a_mesma_personalidade_do_chat(tmp_path, monkeypatc
     ponte._modelos = ["modelo-local"]
     enviados = []
     monkeypatch.setattr(ponte._ollama_voz, "chat_stream_async", lambda modelo, msgs: enviados.append(msgs))
-    ponte._voz_para_automacao("Ok Jorge, o que é um buraco negro?")
+    ponte._voz_para_automacao("Ok Nucleo, o que é um buraco negro?")
     sistema = enviados[0][0]["content"]
     assert "coach de startup" in sistema and "português do Brasil" in sistema
     ponte.shutdown()
@@ -194,7 +194,7 @@ def _conversa_com_stub(tmp_path, monkeypatch):
 
 def test_conversa_continua_sem_a_palavra_e_lembra_do_que_foi_dito(tmp_path, monkeypatch):
     app, ponte, avisos, enviados = _conversa_com_stub(tmp_path, monkeypatch)
-    ponte._ouvir_fala("Ok Jorge, o que é um buraco negro?")
+    ponte._ouvir_fala("Ok Nucleo, o que é um buraco negro?")
     ponte._voz_token("Uma região de gravidade extrema.")
     ponte._voz_fim()
     ponte._falando_ate = 0.0                                  # o Jorge terminou de falar
@@ -215,14 +215,14 @@ def test_sem_conversa_aberta_fala_sem_palavra_nao_vai_ao_jorge(tmp_path, monkeyp
 
 def test_analisar_arquivos_abre_sessao_ate_pode_dormir(tmp_path, monkeypatch):
     app, ponte, avisos, enviados = _conversa_com_stub(tmp_path, monkeypatch)
-    ponte._ouvir_fala("Ok Jorge, analise os arquivos da pasta de testes")
+    ponte._ouvir_fala("Ok Nucleo, analise os arquivos da pasta de testes")
     assert ponte._sessao_tarefa is True and enviados
     ponte._voz_token("Certo, pode me mostrar o primeiro.")
     ponte._voz_fim()
     ponte._falando_ate = 0.0
     ponte._ouvir_fala("o primeiro é o relatório de vendas")
     assert enviados[-1][-1]["content"] == "o primeiro é o relatório de vendas"
-    ponte._ouvir_fala("Ok Jorge, pode dormir")
+    ponte._ouvir_fala("Ok Nucleo, pode dormir")
     assert ponte._sessao_tarefa is False and ponte._conversa_ate == 0.0 and ponte._historico_voz == []
     ponte._ouvir_fala("mais uma coisa")
     assert len(enviados) == 2
@@ -231,7 +231,7 @@ def test_analisar_arquivos_abre_sessao_ate_pode_dormir(tmp_path, monkeypatch):
 
 def test_nao_responde_a_propria_voz_enquanto_fala(tmp_path, monkeypatch):
     app, ponte, avisos, enviados = _conversa_com_stub(tmp_path, monkeypatch)
-    ponte._ouvir_fala("Ok Jorge, o que é um buraco negro?")
+    ponte._ouvir_fala("Ok Nucleo, o que é um buraco negro?")
     ponte._voz_token("Uma região de gravidade extrema.")
     ponte._voz_fim()
     ponte._ouvir_fala("Uma região de gravidade extrema")
@@ -277,19 +277,11 @@ def test_modo_jorge_so_avisa_a_pagina_quando_muda(tmp_path, monkeypatch):
     ponte.shutdown()
 
 
-def test_verde_some_e_amarelo_anima_no_modo_jorge():
-    css = (ROOT / "pestinha" / "ui" / "web" / "ilha.css").read_text(encoding="utf-8")
-    js = (ROOT / "pestinha" / "ui" / "web" / "ilha.js").read_text(encoding="utf-8")
-    assert ".nucleo.modo-jorge #mascote" in css and "display: none" in css
-    assert "@keyframes jorge-entra" in css and "modo-jorge #jorge-slot-ilha" in css
-    assert "ponte.modo_jorge.connect" in js and "modo-jorge" in js
-
-
 def test_falas_de_voz_chegam_ao_chat_como_mensagens(tmp_path, monkeypatch):
     app, ponte, _avisos, _enviados = _conversa_com_stub(tmp_path, monkeypatch)
     recebidas = []
     ponte.chat_voz.connect(lambda s: recebidas.append(json.loads(s)))
-    ponte._ouvir_fala("Ok Jorge, o que é um buraco negro?")
+    ponte._ouvir_fala("Ok Nucleo, o que é um buraco negro?")
     ponte._voz_token("Uma região de gravidade extrema.")
     ponte._voz_fim()
     assert recebidas == [{"role": "user", "texto": "o que é um buraco negro?"},
@@ -315,21 +307,21 @@ def test_ok_jorge_le_arquivo_da_pasta_e_responde_sobre_ele(tmp_path, monkeypatch
     monkeypatch.setattr(web_bridge, "pastas_padrao", lambda: [pasta])
     recebidas = []
     ponte.chat_voz.connect(lambda s: recebidas.append(json.loads(s)))
-    ponte._ouvir_fala("Ok Jorge, lê o arquivo notas da reunião")
+    ponte._ouvir_fala("Ok Nucleo, lê o arquivo notas da reunião")
     assert "Fechar contrato até sexta." in enviados[-1][-1]["content"]
     assert recebidas[0]["texto"] == "Li o arquivo notas da reunião.txt."
-    ponte._ouvir_fala("Ok Jorge, lê o arquivo que não existe")
+    ponte._ouvir_fala("Ok Nucleo, lê o arquivo que não existe")
     assert "Não achei" in _avisos[-1]["texto"]
     ponte.shutdown()
 
 
 def test_confirmacao_por_botao_executa_ou_cancela_a_acao_sensivel(tmp_path, monkeypatch):
     app, ponte, avisos, _enviados = _conversa_com_stub(tmp_path, monkeypatch)
-    ponte._ouvir_fala("Ok Jorge, fecha o bloco de notas")
+    ponte._ouvir_fala("Ok Nucleo, fecha o bloco de notas")
     assert avisos[-1]["confirmar"] is True and _nos_comando(app, "fecha o bloco de notas") == []
     ponte.confirmar_voz(True)
     assert len(_nos_comando(app, "fecha o bloco de notas")) == 1
-    ponte._ouvir_fala("Ok Jorge, fecha a calculadora")
+    ponte._ouvir_fala("Ok Nucleo, fecha a calculadora")
     ponte.confirmar_voz(False)
     assert _nos_comando(app, "fecha a calculadora") == [] and ponte._pendente_voz is None
     ponte.shutdown()
@@ -376,7 +368,7 @@ def test_comando_com_dois_passos_vira_duas_acoes(tmp_path, monkeypatch):
     assert passos_voz("pausa a música") == ["pausa a música"]
     assert passos_voz("bom dia e boa noite") == ["bom dia e boa noite"]
     app, ponte, _avisos, _enviados = _conversa_com_stub(tmp_path, monkeypatch)
-    ponte._ouvir_fala("Ok Jorge, pausa a música e abre o calendário")
+    ponte._ouvir_fala("Ok Nucleo, pausa a música e abre o calendário")
     assert len(_nos_comando(app, "pausa a música")) == 1
     assert len(_nos_comando(app, "abre o calendário")) == 1
     ponte.shutdown()
@@ -389,6 +381,31 @@ def test_print_e_ligar_funcao_do_hub_viram_acoes(tmp_path, monkeypatch):
     assert acao_para("liga as travessuras") == {"acao": "hub_alternar", "funcao": "travessuras", "valor": "true"}
     assert acao_para("desliga o cartão de música") == {"acao": "hub_alternar", "funcao": "ilha_midia", "valor": "false"}
     app, ponte, _avisos, _enviados = _conversa_com_stub(tmp_path, monkeypatch)
-    ponte._ouvir_fala("Ok Jorge, tira um print")
+    ponte._ouvir_fala("Ok Nucleo, tira um print")
     assert any(n["config"].get("acao") == "capturar_tela" for n in app.automacao.grafo["nos"])
     ponte.shutdown()
+
+
+def test_volte_a_dormir_e_outras_formas_de_pedir_silencio_sao_reconhecidas():
+    from pestinha.sense.comando_voz import eh_descanso
+    for frase in ["volte a dormir", "volta a dormir", "pode dormir", "pode descansar", "tchau", "pode parar", "dorme"]:
+        assert eh_descanso(frase), frase
+    assert not eh_descanso("pausa a música")
+
+
+def test_pedido_de_dormir_digitado_no_chat_nao_chama_o_modelo(tmp_path, monkeypatch):
+    import json
+    app, ponte, _avisos, enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    ponte._sessao_tarefa = True
+    recebidas = []
+    ponte.chat_voz.connect(lambda s: recebidas.append(json.loads(s)))
+    ponte.enviar_chat("modelo-local", json.dumps([{"role": "user", "content": "Estou te dando um comando. Volte a dormir."}]))
+    assert enviados == [] and ponte._sessao_tarefa is False
+    assert recebidas[-1]["role"] == "assistant"
+    ponte.shutdown()
+
+
+def test_jorge_nao_aparece_mais_na_ilha():
+    css = (ROOT / "pestinha" / "ui" / "web" / "ilha.css").read_text(encoding="utf-8")
+    assert "#jorge-slot-ilha" in css and "display: none" in css
+    assert ".nucleo.modo-jorge #mascote" not in css

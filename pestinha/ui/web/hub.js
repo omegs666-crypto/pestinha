@@ -110,8 +110,8 @@
     {
       id: 'jorge', nome: 'Jorge', sub: 'O chat com o modelo local e o que ele consegue analisar.',
       itens: [
-        { chave: 'escuta_jorge', titulo: 'Ouvir "Ok Jorge" o tempo todo', ligado: e => e.escuta_jorge !== false,
-          desc: 'O microfone fica aberto e só age em frases que começam com "Ok Jorge". Nenhum áudio é gravado em disco.' },
+        { chave: 'escuta_jorge', titulo: 'Ouvir "Ok Nucleo" o tempo todo', ligado: e => e.escuta_jorge !== false,
+          desc: 'O microfone fica aberto e só age em frases que começam com "Ok Nucleo". Nenhum áudio é gravado em disco.' },
         { chave: 'jorge_visao', titulo: 'Analisar imagens', ligado: e => e.jorge_visao !== false,
           desc: 'Anexe, cole ou solte uma imagem no chat e o Jorge analisa com o modelo local. Precisa de um modelo com visão (ex.: llava, qwen2.5vl ou gemma3).' },
       ],
