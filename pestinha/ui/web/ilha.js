@@ -2428,6 +2428,12 @@
         nucleo.classList.toggle('modo-jorge', ativo);
         if (ativo) jorgeIlha.acordar(60000);
       });
+      ponte.chat_voz.connect(s => {
+        const m = JSON.parse(s);
+        bolha(m.role === 'user' ? 'usuario' : 'assistente', m.texto);
+        historico.push({ role: m.role, content: m.texto });
+        historico = historico.slice(-MAX_HISTORICO);
+      });
       ponte.aviso.connect(s => { const a = JSON.parse(s); falar(a.texto, a.origem, a.tom); if (a.origem === 'jorge') jorgeIlha.acordar(4000); });
       ponte.narrador_estado.connect(s => { pensandoNarrador = s === 'pensando'; });
       ponte.niveis.connect(s => aoReceberNiveis(JSON.parse(s)));

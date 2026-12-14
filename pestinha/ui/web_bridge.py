@@ -104,6 +104,7 @@ class Ponte(QObject):
     voz_nivel = Signal(float)       # volume do microfone enquanto você fala (0..1): move a onda e o Jorge
     voz_estado = Signal(str)
     modo_jorge = Signal(bool)       # conversa com o Jorge: o verde some e o amarelo anima
+    chat_voz = Signal(str)          # cada fala da conversa por voz vai para o chat, como se fosse digitada
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
     voz_download = Signal(int)
     tts_estado = Signal(str)        # voz fixa (Kokoro): "pronto", "ausente", "baixando", erro
@@ -161,6 +162,7 @@ class Ponte(QObject):
         # narrador: regras locais a cada estado + insight do Ollama num cliente separado do chat
         self._narrador = Narrador()
         self.narrador_ligado = True
+        self.narrador_auto = False        # comentários sem interação saem; o narrador responde só quando você pede
         self._modelos = []
         self._modelo_preferido = ""
         self._insight = ""
@@ -237,8 +239,6 @@ class Ponte(QObject):
     # ----- ciclo de vida -----
     def iniciar(self):
         self._timer.start()
-        self._timer_insight.start()
-        self._timer_falas.start()
         self._timer_midia.start()
         self._pedir_midia()
         self._sincronizar_escuta()
@@ -987,7 +987,7 @@ class Ponte(QObject):
             self._contador += 1
             dados = self.snapshot(logs=self._contador % LOGS_A_CADA == 0)
             self.estado.emit(json.dumps(dados, ensure_ascii=False))
-            if self.narrador_ligado:
+            if self.narrador_ligado and self.narrador_auto:
                 fala = self._narrador.observar(dados, time.monotonic())
                 if fala:
                     self.aviso.emit(json.dumps(fala, ensure_ascii=False))
@@ -1281,6 +1281,7 @@ class Ponte(QObject):
         self._voz_resposta = ""
         self._modelo_voz = modelo
         self._turno_voz = pergunta
+        self.chat_voz.emit(json.dumps({"role": "user", "texto": pergunta}, ensure_ascii=False))
         curta = {"role": "system", "content": "Responda em no máximo duas frases curtas, em português do Brasil, "
                                               "sem markdown, como se estivesse falando em voz alta."}
         sistema = self._sistema_mente() or {"role": "system", "content": "Você é o Jorge, assistente do Pestinha."}
@@ -1312,6 +1313,7 @@ class Ponte(QObject):
                 self._historico_voz = (self._historico_voz + [
                     {"role": "user", "content": self._turno_voz}, {"role": "assistant", "content": texto}])[-HISTORICO_VOZ:]
             self._conversa_ate = time.monotonic() + CONVERSA_S
+            self.chat_voz.emit(json.dumps({"role": "assistant", "texto": texto}, ensure_ascii=False))
             self._aviso_jorge(texto)
         self._turno_voz = None
 

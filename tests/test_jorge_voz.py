@@ -283,3 +283,24 @@ def test_verde_some_e_amarelo_anima_no_modo_jorge():
     assert ".nucleo.modo-jorge #mascote" in css and "display: none" in css
     assert "@keyframes jorge-entra" in css and "modo-jorge #jorge-slot-ilha" in css
     assert "ponte.modo_jorge.connect" in js and "modo-jorge" in js
+
+
+def test_falas_de_voz_chegam_ao_chat_como_mensagens(tmp_path, monkeypatch):
+    app, ponte, _avisos, _enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    recebidas = []
+    ponte.chat_voz.connect(lambda s: recebidas.append(json.loads(s)))
+    ponte._ouvir_fala("Ok Jorge, o que é um buraco negro?")
+    ponte._voz_token("Uma região de gravidade extrema.")
+    ponte._voz_fim()
+    assert recebidas == [{"role": "user", "texto": "o que é um buraco negro?"},
+                         {"role": "assistant", "texto": "Uma região de gravidade extrema."}]
+    ponte.shutdown()
+
+
+def test_comentarios_automaticos_do_nucleo_ficam_desligados(tmp_path, monkeypatch):
+    app, ponte, _avisos, _enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    ponte._pedir_midia = lambda: None
+    ponte.iniciar()
+    assert not ponte._timer_insight.isActive() and not ponte._timer_falas.isActive()
+    assert ponte.narrador_auto is False
+    ponte.shutdown()
