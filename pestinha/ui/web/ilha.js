@@ -2328,6 +2328,10 @@
     const ctx = cv.getContext('2d');
     const W = 40, H = 44;
     let abertura = 0, acordadoAte = 0, ultimoT = 0;
+    // humor vindo do Python (escutando, pensando, falando, erro): muda olhos e movimento, como os estados do Coucou
+    let humorAtual = 'ocioso';
+    const olhoEscala = () => ({ pensando: .45, escutando: 1.15, conversa: 1.05, erro: .7 }[humorAtual] || 1);
+    function humor(h) { humorAtual = String(h || 'ocioso'); }
     const maoEsq = { x: 5, y: 41 }, maoDir = { x: 35, y: 41 };   // braços: posição atual (interpola p/ o alvo)
 
     cv.addEventListener('pointerdown', e => e.stopPropagation());
@@ -2350,7 +2354,7 @@
       ctx.setTransform(DPR(), 0, 0, DPR(), 0, 0);
       ctx.clearRect(0, 0, W, H);
       const bob = Math.sin(t / 1400) * 1.1 * (1 - abertura * .6);  // respiração do sono
-      ctx.save(); ctx.translate(0, bob);
+      ctx.save(); ctx.translate(humorAtual === 'erro' ? Math.sin(t / 40) * 1.2 : 0, bob);
 
       /* braços mecânicos (mesma leitura do mascote: membro atrás da casca, mão por cima).
          Dormindo caem largados; acordado balançam de leve; respondendo gesticula explicando. */
@@ -2392,7 +2396,8 @@
       } else {
         ctx.fillStyle = '#ffd166';
         for (const ex of [14.5, 25.5]) {
-          ctx.beginPath(); ctx.ellipse(ex, 19, 2.9, 3.2 * ab * pisca, 0, 0, 7); ctx.fill();
+          ctx.fillStyle = humorAtual === 'erro' ? '#ff6b6b' : humorAtual === 'pensando' ? '#b07bff' : '#ffd166';
+          ctx.beginPath(); ctx.ellipse(ex, 19, 2.9, 3.2 * ab * pisca * olhoEscala(), 0, 0, 7); ctx.fill();
           if (ab * pisca > .5) { ctx.fillStyle = '#fff3c4'; ctx.fillRect(ex - .7, 17.6, 1.3, 1.3); ctx.fillStyle = '#ffd166'; }
         }
       }
@@ -2418,7 +2423,7 @@
         ctx.globalAlpha = 1;
       }
     }
-    return { desenhar, acordar, visivel };
+    return { desenhar, acordar, visivel, humor };
   })();
   if (window.QWebChannel && window.qt) {
     new QWebChannel(qt.webChannelTransport, canal => {
@@ -2456,6 +2461,7 @@
         if (a.origem === 'jorge') jorgeIlha.acordar(4000);
         if (a.confirmar) $('#balao-confirma').hidden = false;
       });
+      ponte.jorge_humor.connect(h => jorgeIlha.humor(h));
       $('#confirma-sim').addEventListener('click', e => { e.stopPropagation(); $('#balao-confirma').hidden = true; if (ponte) ponte.confirmar_voz(true); });
       $('#confirma-nao').addEventListener('click', e => { e.stopPropagation(); $('#balao-confirma').hidden = true; if (ponte) ponte.confirmar_voz(false); });
       ponte.narrador_estado.connect(s => { pensandoNarrador = s === 'pensando'; });

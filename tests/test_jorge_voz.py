@@ -340,3 +340,31 @@ def test_botoes_de_confirmacao_estao_na_ilha():
     js = (ROOT / "pestinha" / "ui" / "web" / "ilha.js").read_text(encoding="utf-8")
     assert 'id="confirma-sim"' in html and 'id="confirma-nao"' in html
     assert "ponte.confirmar_voz(true)" in js and "a.confirmar" in js
+
+
+def test_humor_do_jorge_segue_a_conversa_e_so_avisa_a_mudanca(tmp_path, monkeypatch):
+    app, ponte, _avisos, _enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    agora = 1000.0
+    assert ponte._humor_jorge(agora) == "ocioso"
+    ponte._turno_voz = "o que é?"
+    assert ponte._humor_jorge(agora) == "pensando"
+    ponte._turno_voz = None
+    ponte._falando_ate = agora + 5
+    assert ponte._humor_jorge(agora) == "falando"
+    ponte._falando_ate = 0.0
+    ponte._escuta = SimpleNamespace(isRunning=lambda: True)
+    assert ponte._humor_jorge(agora) == "escutando"
+    ponte._escuta = None
+    ponte._erro_ate = agora + 2
+    assert ponte._humor_jorge(agora) == "erro"
+    ponte._erro_ate = 0.0
+    recebidos = []
+    ponte.jorge_humor.connect(recebidos.append)
+    ponte._emitir_modo_jorge()
+    ponte._emitir_modo_jorge()
+    assert recebidos == ["ocioso"]
+    ponte._escuta = SimpleNamespace(isRunning=lambda: True)
+    ponte._emitir_modo_jorge()
+    assert recebidos == ["ocioso", "escutando"]
+    ponte._escuta = None
+    ponte.shutdown()

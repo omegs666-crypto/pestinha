@@ -108,6 +108,7 @@ class Ponte(QObject):
     voz_nivel = Signal(float)       # volume do microfone enquanto você fala (0..1): move a onda e o Jorge
     voz_estado = Signal(str)
     modo_jorge = Signal(bool)       # conversa com o Jorge: o verde some e o amarelo anima
+    jorge_humor = Signal(str)       # ocioso, escutando, pensando, falando ou erro: anima o Jorge amarelo
     documento_extraido = Signal(str)  # texto de um PDF ou Word enviado ao chat (ou None)
     chat_voz = Signal(str)          # cada fala da conversa por voz vai para o chat, como se fosse digitada
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
@@ -193,6 +194,8 @@ class Ponte(QObject):
         self._turno_voz = None
         self._falando_ate = 0.0
         self._modo_jorge_ultimo = False
+        self._humor_ultimo = ""
+        self._erro_ate = 0.0
         self._timer_modo_jorge = QTimer(self)
         self._timer_modo_jorge.setInterval(400)
         self._timer_modo_jorge.timeout.connect(self._emitir_modo_jorge)
@@ -1172,11 +1175,29 @@ class Ponte(QObject):
         return bool(self._sessao_tarefa or agora < self._conversa_ate or agora < self._armado_ate
                     or self._turno_voz or agora < self._falando_ate)
 
+    def _humor_jorge(self, agora=None):
+        agora = time.monotonic() if agora is None else agora
+        if agora < self._erro_ate:
+            return "erro"
+        if agora < self._falando_ate:
+            return "falando"
+        if self._turno_voz:
+            return "pensando"
+        if self._escuta is not None and self._escuta.isRunning():
+            return "escutando"
+        if self._modo_jorge_ativo(agora):
+            return "conversa"
+        return "ocioso"
+
     def _emitir_modo_jorge(self):
         ativo = self._modo_jorge_ativo()
         if ativo != self._modo_jorge_ultimo:
             self._modo_jorge_ultimo = ativo
             self.modo_jorge.emit(ativo)
+        humor = self._humor_jorge()
+        if humor != self._humor_ultimo:
+            self._humor_ultimo = humor
+            self.jorge_humor.emit(humor)
 
     def _ouvir_fala(self, texto):
         """Cada fala da escuta contínua: com "Ok Jorge" age; sem a palavra, só segue uma conversa aberta."""
@@ -1359,6 +1380,7 @@ class Ponte(QObject):
         self._turno_voz = None
 
     def _voz_erro(self, mensagem):
+        self._erro_ate = time.monotonic() + 2.5
         self._voz_resposta = ""
         self._turno_voz = None
         self._aviso_jorge("Não consegui responder agora.", tom="alerta")
