@@ -368,3 +368,15 @@ def test_humor_do_jorge_segue_a_conversa_e_so_avisa_a_mudanca(tmp_path, monkeypa
     assert recebidos == ["ocioso", "escutando"]
     ponte._escuta = None
     ponte.shutdown()
+
+
+def test_comando_com_dois_passos_vira_duas_acoes(tmp_path, monkeypatch):
+    from pestinha.sense.comando_voz import passos_voz
+    assert passos_voz("pausa a música e abre o calendário") == ["pausa a música", "abre o calendário"]
+    assert passos_voz("pausa a música") == ["pausa a música"]
+    assert passos_voz("bom dia e boa noite") == ["bom dia e boa noite"]
+    app, ponte, _avisos, _enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    ponte._ouvir_fala("Ok Jorge, pausa a música e abre o calendário")
+    assert len(_nos_comando(app, "pausa a música")) == 1
+    assert len(_nos_comando(app, "abre o calendário")) == 1
+    ponte.shutdown()

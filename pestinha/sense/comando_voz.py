@@ -100,3 +100,11 @@ def nome_arquivo_pedido(comando):
         return None
     resto = palavras[palavras.index("arquivo") + 1:]
     return " ".join(resto) if resto else None
+
+
+def passos_voz(comando):
+    """'pausa a música e abre o calendário' → dois passos, se os dois forem ações conhecidas; senão, um só."""
+    partes = [p.strip() for p in re.split(r"\s+e (?:depois )?", str(comando)) if p.strip()]
+    if len(partes) > 1 and all(acao_para(p) is not None for p in partes):
+        return partes
+    return [comando]

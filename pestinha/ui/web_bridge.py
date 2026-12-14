@@ -32,7 +32,7 @@ from ..sense.envelope import envelope_wav
 from ..sense.audio import CapturaLoopback
 from ..sense.documentos import extrair_texto
 from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
-from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando, nome_arquivo_pedido
+from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
 
 PERSISTIVEIS = {"layout", "voz"}
@@ -1270,6 +1270,11 @@ class Ponte(QObject):
             return self._agir_voz(acao, pedido)
         if eh_pergunta(comando):
             return self._perguntar_jorge(comando)
+        passos = passos_voz(comando)
+        if len(passos) > 1:
+            for passo in passos:
+                self._executar_comando_voz(passo)
+            return
         acao = acao_para(comando)
         if acao is None:
             return self._perguntar_jorge(comando)
