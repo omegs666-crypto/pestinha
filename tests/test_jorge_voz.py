@@ -61,7 +61,7 @@ def test_acao_sensivel_pede_confirmacao_por_voz(tmp_path):
     app, ponte, avisos = _ponte_com_fluxo(tmp_path)
     ponte._voz_para_automacao("Ok Jorge, fecha o bloco de notas")
     assert _nos_comando(app, "fecha o bloco de notas") == []
-    assert any("confirma" in a["texto"] for a in avisos)
+    assert any(a.get("confirmar") for a in avisos)
     ponte._voz_para_automacao("Ok Jorge, confirma")
     assert len(_nos_comando(app, "fecha o bloco de notas")) == 1
     ponte.shutdown()
@@ -321,3 +321,22 @@ def test_ok_jorge_le_arquivo_da_pasta_e_responde_sobre_ele(tmp_path, monkeypatch
     ponte._ouvir_fala("Ok Jorge, lê o arquivo que não existe")
     assert "Não achei" in _avisos[-1]["texto"]
     ponte.shutdown()
+
+
+def test_confirmacao_por_botao_executa_ou_cancela_a_acao_sensivel(tmp_path, monkeypatch):
+    app, ponte, avisos, _enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    ponte._ouvir_fala("Ok Jorge, fecha o bloco de notas")
+    assert avisos[-1]["confirmar"] is True and _nos_comando(app, "fecha o bloco de notas") == []
+    ponte.confirmar_voz(True)
+    assert len(_nos_comando(app, "fecha o bloco de notas")) == 1
+    ponte._ouvir_fala("Ok Jorge, fecha a calculadora")
+    ponte.confirmar_voz(False)
+    assert _nos_comando(app, "fecha a calculadora") == [] and ponte._pendente_voz is None
+    ponte.shutdown()
+
+
+def test_botoes_de_confirmacao_estao_na_ilha():
+    html = (ROOT / "pestinha" / "ui" / "web" / "index.html").read_text(encoding="utf-8")
+    js = (ROOT / "pestinha" / "ui" / "web" / "ilha.js").read_text(encoding="utf-8")
+    assert 'id="confirma-sim"' in html and 'id="confirma-nao"' in html
+    assert "ponte.confirmar_voz(true)" in js and "a.confirmar" in js

@@ -2450,7 +2450,14 @@
         historico.push({ role: m.role, content: m.texto });
         historico = historico.slice(-MAX_HISTORICO);
       });
-      ponte.aviso.connect(s => { const a = JSON.parse(s); falar(a.texto, a.origem, a.tom); if (a.origem === 'jorge') jorgeIlha.acordar(4000); });
+      ponte.aviso.connect(s => {
+        const a = JSON.parse(s);
+        falar(a.texto, a.origem, a.tom);
+        if (a.origem === 'jorge') jorgeIlha.acordar(4000);
+        if (a.confirmar) $('#balao-confirma').hidden = false;
+      });
+      $('#confirma-sim').addEventListener('click', e => { e.stopPropagation(); $('#balao-confirma').hidden = true; if (ponte) ponte.confirmar_voz(true); });
+      $('#confirma-nao').addEventListener('click', e => { e.stopPropagation(); $('#balao-confirma').hidden = true; if (ponte) ponte.confirmar_voz(false); });
       ponte.narrador_estado.connect(s => { pensandoNarrador = s === 'pensando'; });
       ponte.niveis.connect(s => aoReceberNiveis(JSON.parse(s)));
       ponte.audio_estado.connect(aoEstadoAudio);

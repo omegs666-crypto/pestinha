@@ -738,3 +738,10 @@ select { background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 
 #jorge-slot-ilha { animation: jorge-entra .6s cubic-bezier(.2, .9, .2, 1.2) both; }
 @keyframes jorge-entra { from { transform: scale(.55) translateY(6px); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .nucleo.modo-jorge #jorge-slot-ilha { animation: none; }
+
+/* confirmação de ação sensível no balão da ilha */
+.balao-confirma { display: flex; gap: 6px; margin-top: 6px; }
+.balao-confirma[hidden] { display: none; }
+.balao-confirma button { border: 0; padding: 5px 10px; border-radius: 8px; cursor: pointer; font: 600 10px/1 var(--fonte-num);
+  color: var(--texto); background: rgba(255, 255, 255, .12); }
+.balao-confirma #confirma-sim { color: #111; background: var(--a1); }

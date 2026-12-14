@@ -1254,8 +1254,19 @@ class Ponte(QObject):
             return self._perguntar_jorge(comando)
         if acao.get("sensivel"):
             self._pendente_voz = (acao, comando)
-            return self._aviso_jorge(f"Quer que eu feche {acao['app']}? Diga \"Ok Jorge, confirma\".")
+            return self._aviso_jorge(f"Quer que eu feche {acao['app']}?", confirmar=True)
         self._agir_voz(acao, comando)
+
+    @Slot(bool)
+    def confirmar_voz(self, sim):
+        """Botões Confirmar/Cancelar do balão: liberam ou descartam a ação sensível pendente."""
+        if not self._pendente_voz:
+            return
+        acao, pedido = self._pendente_voz
+        self._pendente_voz = None
+        if sim:
+            return self._agir_voz(acao, pedido)
+        self._aviso_jorge("Cancelado.")
 
     def _agir_voz(self, acao, comando):
         cfg = {k: v for k, v in acao.items() if k != "sensivel"}
@@ -1288,9 +1299,10 @@ class Ponte(QObject):
                        "nos": grafo["nos"] + novos, "arestas": grafo["arestas"] + arestas}, salvar=True)
         return True
 
-    def _aviso_jorge(self, texto, tom="calmo"):
+    def _aviso_jorge(self, texto, tom="calmo", confirmar=False):
         self._falando_ate = time.monotonic() + min(20.0, 1.5 + len(texto) * 0.08)
-        self.aviso.emit(json.dumps({"texto": texto, "tom": tom, "origem": "jorge"}, ensure_ascii=False))
+        self.aviso.emit(json.dumps({"texto": texto, "tom": tom, "origem": "jorge", "confirmar": confirmar},
+                                   ensure_ascii=False))
         self.falar_resposta(self._modelo_voz, texto)
 
     def _perguntar_jorge(self, pergunta, exibido=None):
