@@ -2424,11 +2424,6 @@
       ponte.modo_mudou.connect(m => aplicarModo(m));
       ponte.aparencia_pet(s => mascote.configurar(JSON.parse(s)));
       ponte.estado.connect(s => aplicarEstado(JSON.parse(s)));
-      ponte.escuta_estado.connect(s => {
-        nucleo.dataset.jorgeVoz = s;
-        $('#jorge-ilha').title = { escutando: 'Jorge está escutando você', conversa: 'Jorge está na conversa: pode falar',
-          pensando: 'Jorge está pensando', falando: 'Jorge está falando', parado: 'Jorge dorme aqui: clique para chamar' }[s] || 'Jorge';
-      });
       ponte.aviso.connect(s => { const a = JSON.parse(s); falar(a.texto, a.origem, a.tom); if (a.origem === 'jorge') jorgeIlha.acordar(4000); });
       ponte.narrador_estado.connect(s => { pensandoNarrador = s === 'pensando'; });
       ponte.niveis.connect(s => aoReceberNiveis(JSON.parse(s)));

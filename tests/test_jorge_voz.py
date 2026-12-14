@@ -242,38 +242,9 @@ def test_nao_responde_a_propria_voz_enquanto_fala(tmp_path, monkeypatch):
     ponte.shutdown()
 
 
-def test_estado_do_jorge_para_a_animacao_segue_a_escuta(tmp_path, monkeypatch):
-    app, ponte, _avisos, _enviados = _conversa_com_stub(tmp_path, monkeypatch)
-    agora = 1000.0
-    assert ponte._estado_escuta_jorge(agora) == "parado"
-    ponte._escuta = SimpleNamespace(isRunning=lambda: True)
-    assert ponte._estado_escuta_jorge(agora) == "escutando"
-    ponte._conversa_ate = agora + 60
-    assert ponte._estado_escuta_jorge(agora) == "conversa"
-    ponte._turno_voz = "o que é?"
-    assert ponte._estado_escuta_jorge(agora) == "pensando"
-    ponte._falando_ate = agora + 5
-    assert ponte._estado_escuta_jorge(agora) == "falando"
-    ponte._escuta = None
-    ponte.shutdown()
-
-
-def test_estado_do_jorge_so_e_emitido_quando_muda(tmp_path, monkeypatch):
-    app, ponte, _avisos, _enviados = _conversa_com_stub(tmp_path, monkeypatch)
-    recebidos = []
-    ponte.escuta_estado.connect(recebidos.append)
-    ponte._emitir_estado_escuta()
-    ponte._emitir_estado_escuta()
-    ponte._conversa_ate = time.monotonic() + 60
-    ponte._emitir_estado_escuta()
-    assert recebidos == ["parado", "conversa"]
-    ponte.shutdown()
-
-
-def test_arquivos_de_texto_entram_no_chat_e_a_animacao_esta_no_nucleo():
+def test_arquivos_de_texto_entram_no_chat():
     html = (ROOT / "pestinha" / "ui" / "web" / "index.html").read_text(encoding="utf-8")
     js = (ROOT / "pestinha" / "ui" / "web" / "ilha.js").read_text(encoding="utf-8")
     css = (ROOT / "pestinha" / "ui" / "web" / "ilha.css").read_text(encoding="utf-8")
-    assert ".py" in html and "escuta-anel" in html
-    assert "readAsText" in js and "escuta_estado" in js and "jorgeVoz" in js
-    assert 'data-jorge-voz="escutando"' in css or "data-jorge-voz=\"escutando\"" in css
+    assert ".py" in html
+    assert "readAsText" in js
