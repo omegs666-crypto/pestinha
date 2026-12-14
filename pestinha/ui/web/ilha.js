@@ -2872,6 +2872,15 @@
     midia: () => midiaAtual, posicaoMidia: posicaoMidiaAgora, indiceLetra, textoSemLetra,
     bipe: () => bipe(880, 160, .05),
   });
+  // o pet e o Jorge saíram da ilha: aparecem animados nos cartões do Início, no lugar dos ícones
+  function montarPersonasNoInicio() {
+    const pet = $('#mascote'), jorge = $('#jorge-slot-ilha');
+    const cartaoPet = document.querySelector('.c-bryan .atalho-icone');
+    const cartaoJorge = document.querySelector('.c-jorge .atalho-icone');
+    if (pet && cartaoPet) cartaoPet.replaceChildren(pet);
+    if (jorge && cartaoJorge) cartaoJorge.replaceChildren(jorge);
+  }
+  montarPersonasNoInicio();
   window.nucleoDebug = { abrir, mostrarVista, pontePronta: () => !!ponte,
     falar, niveis: aoReceberNiveis, audio: aoEstadoAudio, modelos: aoModelos, agendar: agendarRecolher,
     controles: atualizarControles, marcar: () => $("#estudio").dispatchEvent(new MouseEvent("click")),

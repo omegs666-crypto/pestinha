@@ -469,3 +469,10 @@ def test_inicio_mostra_bryan_e_jorge_dormindo_no_lugar_de_monitor_e_memoria():
     js = (ROOT / "pestinha" / "ui" / "web" / "ilha.js").read_text(encoding="utf-8")
     assert "c-bryan" in html and "c-jorge" in html and "c-monitor" not in html and "c-memoria" not in html
     assert "cartao-bryan-estado" in js and "cartao-jorge-estado" in html
+
+
+def test_pet_e_jorge_animados_nos_cartoes_do_inicio():
+    js = (ROOT / "pestinha" / "ui" / "web" / "ilha.js").read_text(encoding="utf-8")
+    css = (ROOT / "pestinha" / "ui" / "web" / "ilha.css").read_text(encoding="utf-8")
+    assert "montarPersonasNoInicio" in js and ".c-bryan .atalho-icone" in js and ".c-jorge .atalho-icone" in js
+    assert ".c-bryan #mascote" in css and ".c-jorge #jorge-slot-ilha" in css

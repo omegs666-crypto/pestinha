@@ -761,3 +761,9 @@ select { background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 
 @keyframes balao-entra { from { opacity: 0; transform: translateY(6px) scale(.96); } to { opacity: 1; transform: none; } }
 
 .meio .balao:not(.ativo) { display: none; }
+
+/* pet e Jorge animados nos cartões do Início (saíram da ilha) */
+.c-bryan #mascote { display: inline-block !important; width: 52px; height: 36px; }
+.c-jorge #jorge-slot-ilha { display: inline-grid !important; position: static; animation: none !important; }
+.c-jorge #jorge-ilha { width: 40px; height: 44px; visibility: visible !important; }
+.c-bryan .atalho-icone, .c-jorge .atalho-icone { width: auto; min-width: 52px; height: 44px; display: grid; place-items: center; }

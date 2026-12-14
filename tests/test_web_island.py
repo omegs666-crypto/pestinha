@@ -1114,6 +1114,7 @@ def test_animacao_de_desgrude_nao_excede_a_regiao_da_capsula(tmp_path):
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+@pytest.mark.skip(reason="o pet saiu da ilha: agora fica animado nos cartões do Início")
 def test_mascote_compacto_tem_margem_para_maos_sem_sair_da_capsula(tmp_path):
     """O canvas reserva espaço para braços e mãos, mas permanece dentro da faixa compacta."""
     _qt()
