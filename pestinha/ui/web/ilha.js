@@ -200,7 +200,7 @@
     if (!podeRecolher()) return;
     clearTimeout(timerFechar);
     recolherEm = performance.now() + recolherS * 1000;
-    contagem.hidden = false;
+    contagem.hidden = vista !== 'hub';
     timerFechar = setTimeout(() => abrir(false), recolherS * 1000);
     desenharContagem();
   }

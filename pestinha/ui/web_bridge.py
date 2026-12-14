@@ -32,7 +32,7 @@ from ..sense.envelope import envelope_wav
 from ..sense.audio import CapturaLoopback
 from ..sense.documentos import extrair_texto
 from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
-from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz
+from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz, tirar_endereco
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
 
 PERSISTIVEIS = {"layout", "voz"}
@@ -1422,7 +1422,7 @@ class Ponte(QObject):
             self.chat_voz.emit(json.dumps({"role": "assistant", "texto": "Tá bom, fico quieto."}, ensure_ascii=False))
             self.chat_fim.emit()
             return
-        texto_chat = str(ultima.get("content", "")) if ultima else ""
+        texto_chat = tirar_endereco(str(ultima.get("content", ""))) if ultima else ""
         if ultima and 0 < len(texto_chat) <= 200 and not eh_pergunta(texto_chat) and (
                 acao_para(texto_chat) is not None or len(passos_voz(texto_chat)) > 1):
             # pedido de ação digitado (toca música, abre o calendário): executa, em vez de conversar

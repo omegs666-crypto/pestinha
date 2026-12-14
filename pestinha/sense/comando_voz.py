@@ -5,6 +5,7 @@ import unicodedata
 
 PALAVRA_DE_ATIVACAO = ("nucleo",)
 PRIMEIRAS_PALAVRAS = {"ok", "okay"}
+ENDERECOS = {"nucleo", "jorge"}
 
 
 def _normalizar(texto):
@@ -22,7 +23,7 @@ def extrair_comando(texto):
     if len(palavras) < 2:
         return None
     primeira, segunda = (_normalizar(p).strip() for p in palavras[:2])
-    if primeira not in PRIMEIRAS_PALAVRAS or segunda not in PALAVRA_DE_ATIVACAO:
+    if primeira not in PRIMEIRAS_PALAVRAS or segunda not in ENDERECOS:
         return None
     return " ".join(palavras[2:])
 
@@ -119,3 +120,11 @@ def passos_voz(comando):
     if len(partes) > 1 and all(acao_para(p) is not None for p in partes):
         return partes
     return [comando]
+
+
+def tirar_endereco(texto):
+    """Tira o endereço do começo do pedido: 'nucleo, toca música' → 'toca música' (também 'Jorge' e 'ok ...')."""
+    palavras = str(texto).strip().split()
+    while len(palavras) > 1 and _normalizar(palavras[0]).strip() in PRIMEIRAS_PALAVRAS | ENDERECOS:
+        palavras = palavras[1:]
+    return " ".join(palavras)

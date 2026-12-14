@@ -46,3 +46,16 @@ def test_voz_com_palavra_de_ativacao_dispara_o_evento_comando(tmp_path, monkeypa
     assert ("comando", "pausa a música") in disparos
     assert ("voz", "bom dia") in disparos and ("comando", "bom dia") not in disparos
     ponte.shutdown()
+
+
+def test_ok_jorge_e_ok_nucleo_valem_para_o_comando_de_voz():
+    assert extrair_comando("Ok Jorge, pausa a música") == "pausa a música"
+    assert extrair_comando("Ok Nucleo, pausa a música") == "pausa a música"
+
+
+def test_tirar_endereco_remove_nucleo_ou_jorge_do_inicio_do_pedido():
+    from pestinha.sense.comando_voz import tirar_endereco
+    assert tirar_endereco("nucleo, toca música") == "toca música"
+    assert tirar_endereco("Jorge toca música") == "toca música"
+    assert tirar_endereco("ok nucleo abre o calendário") == "abre o calendário"
+    assert tirar_endereco("pausa a música") == "pausa a música"

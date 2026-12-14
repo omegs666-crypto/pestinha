@@ -452,3 +452,8 @@ def test_pedido_de_acao_digitado_no_chat_executa_em_vez_de_conversar(tmp_path, m
     ponte.enviar_chat("modelo-local", json.dumps([{"role": "user", "content": "como está a música?"}]))
     assert len(chamadas_chat) == 1
     ponte.shutdown()
+
+
+def test_temporizador_da_ilha_so_aparece_no_menu_hub():
+    js = (ROOT / "pestinha" / "ui" / "web" / "ilha.js").read_text(encoding="utf-8")
+    assert "contagem.hidden = vista !== 'hub';" in js
