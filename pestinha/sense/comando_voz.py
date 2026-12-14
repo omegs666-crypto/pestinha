@@ -88,3 +88,15 @@ def eh_descanso(comando):
 def eh_tarefa(comando):
     palavras = normalizado(comando).split()
     return bool(palavras) and palavras[0] in TAREFAS
+
+
+LEITURA = {"le", "leia", "abre", "abra"}
+
+
+def nome_arquivo_pedido(comando):
+    """'lê o arquivo relatorio' → 'relatorio'; None se o comando não pede um arquivo."""
+    palavras = normalizado(comando).split()
+    if len(palavras) < 3 or palavras[0] not in LEITURA or "arquivo" not in palavras:
+        return None
+    resto = palavras[palavras.index("arquivo") + 1:]
+    return " ".join(resto) if resto else None

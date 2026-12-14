@@ -29,7 +29,8 @@ from ..sense import falar as falar_mod
 from ..sense import ouvir as ouvir_mod
 from ..sense.envelope import envelope_wav
 from ..sense.audio import CapturaLoopback
-from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando
+from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
+from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando, nome_arquivo_pedido
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
 
 PERSISTIVEIS = {"layout", "voz"}
@@ -1194,10 +1195,24 @@ class Ponte(QObject):
         if not comando:
             self._armado_ate = agora + ARMADO_S
             return self._aviso_jorge("Pode falar.")
+        nome = nome_arquivo_pedido(comando)
+        if nome:
+            return self._ler_arquivo_voz(nome)
         if eh_tarefa(comando):
             self._sessao_tarefa = True
             return self._perguntar_jorge(comando)
         self._executar_comando_voz(comando)
+
+    def _ler_arquivo_voz(self, nome):
+        caminho = buscar_arquivo(nome, pastas_padrao())
+        if caminho is None:
+            return self._aviso_jorge(f"Não achei um arquivo de texto chamado {nome}.", tom="alerta")
+        texto = ler_texto(caminho)
+        if texto is None:
+            return self._aviso_jorge("Esse arquivo não é de texto.", tom="alerta")
+        self._sessao_tarefa = True
+        conteudo = 'Arquivo "' + caminho.name + '":\n```\n' + texto + '\n```\nResponda com base neste arquivo.'
+        return self._perguntar_jorge(conteudo, exibido=f"Li o arquivo {caminho.name}.")
 
     def _dormir_jorge(self):
         self._sessao_tarefa = False
@@ -1274,14 +1289,14 @@ class Ponte(QObject):
         self.aviso.emit(json.dumps({"texto": texto, "tom": tom, "origem": "jorge"}, ensure_ascii=False))
         self.falar_resposta(self._modelo_voz, texto)
 
-    def _perguntar_jorge(self, pergunta):
+    def _perguntar_jorge(self, pergunta, exibido=None):
         modelo = escolher_modelo(self._modelos, self._modelo_preferido)
         if self.offline or not modelo:
             return self._aviso_jorge("Não tenho um modelo local pronto para responder agora.", tom="alerta")
         self._voz_resposta = ""
         self._modelo_voz = modelo
-        self._turno_voz = pergunta
-        self.chat_voz.emit(json.dumps({"role": "user", "texto": pergunta}, ensure_ascii=False))
+        self._turno_voz = exibido or pergunta
+        self.chat_voz.emit(json.dumps({"role": "user", "texto": exibido or pergunta}, ensure_ascii=False))
         curta = {"role": "system", "content": "Responda em no máximo duas frases curtas, em português do Brasil, "
                                               "sem markdown, como se estivesse falando em voz alta."}
         sistema = self._sistema_mente() or {"role": "system", "content": "Você é o Jorge, assistente do Pestinha."}

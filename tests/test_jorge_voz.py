@@ -304,3 +304,20 @@ def test_comentarios_automaticos_do_nucleo_ficam_desligados(tmp_path, monkeypatc
     assert not ponte._timer_insight.isActive() and not ponte._timer_falas.isActive()
     assert ponte.narrador_auto is False
     ponte.shutdown()
+
+
+def test_ok_jorge_le_arquivo_da_pasta_e_responde_sobre_ele(tmp_path, monkeypatch):
+    from pestinha.ui import web_bridge
+    app, ponte, _avisos, enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    pasta = tmp_path / "Downloads"
+    pasta.mkdir()
+    (pasta / "notas da reunião.txt").write_text("Fechar contrato até sexta.", encoding="utf-8")
+    monkeypatch.setattr(web_bridge, "pastas_padrao", lambda: [pasta])
+    recebidas = []
+    ponte.chat_voz.connect(lambda s: recebidas.append(json.loads(s)))
+    ponte._ouvir_fala("Ok Jorge, lê o arquivo notas da reunião")
+    assert "Fechar contrato até sexta." in enviados[-1][-1]["content"]
+    assert recebidas[0]["texto"] == "Li o arquivo notas da reunião.txt."
+    ponte._ouvir_fala("Ok Jorge, lê o arquivo que não existe")
+    assert "Não achei" in _avisos[-1]["texto"]
+    ponte.shutdown()
