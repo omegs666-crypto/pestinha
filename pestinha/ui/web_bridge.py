@@ -29,6 +29,7 @@ from ..sense import falar as falar_mod
 from ..sense import ouvir as ouvir_mod
 from ..sense.envelope import envelope_wav
 from ..sense.audio import CapturaLoopback
+from ..sense.comando_voz import extrair_comando
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
 
 PERSISTIVEIS = {"layout", "voz"}
@@ -1129,6 +1130,9 @@ class Ponte(QObject):
 
     def _voz_para_automacao(self, texto):
         self.app.disparar_automacao("voz", texto)
+        comando = extrair_comando(texto)
+        if comando is not None:
+            self.app.disparar_automacao("comando", comando)
 
     # ----- chat local (Ollama) -----
     @Slot()
