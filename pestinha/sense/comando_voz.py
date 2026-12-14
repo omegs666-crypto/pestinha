@@ -128,3 +128,27 @@ def tirar_endereco(texto):
     while len(palavras) > 1 and _normalizar(palavras[0]).strip() in PRIMEIRAS_PALAVRAS | ENDERECOS:
         palavras = palavras[1:]
     return " ".join(palavras)
+
+
+NOMES_FUNCOES = {"travessuras": "as travessuras", "letras_online": "as letras online",
+                 "escuta_jorge": "a escuta", "ilha_midia": "o cartão de música"}
+
+
+def resposta_acao(acao, criou=False):
+    """O que o Jorge fala depois de executar: diz o que foi feito; o fluxo só é citado na primeira criação."""
+    tipo = acao.get("acao")
+    if tipo == "musica":
+        texto = {"proxima": "Pulei para a próxima música.", "anterior": "Voltei para a faixa anterior."}.get(
+            acao.get("comando"), "Pronto, alternei a reprodução.")
+    elif tipo == "abrir_app":
+        texto = f"Abrindo {acao.get('app', '')}."
+    elif tipo == "fechar_app":
+        texto = f"Fechando {acao.get('app', '')}."
+    elif tipo == "capturar_tela":
+        texto = "Print salvo na pasta Imagens."
+    elif tipo == "hub_alternar":
+        nome = NOMES_FUNCOES.get(acao.get("funcao"), "a função")
+        texto = f"{'Liguei' if acao.get('valor') == 'true' else 'Desliguei'} {nome}."
+    else:
+        texto = "Feito."
+    return texto + " Também criei esse comando no Fluxos para repetir depois." if criou else texto

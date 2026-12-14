@@ -59,3 +59,13 @@ def test_tirar_endereco_remove_nucleo_ou_jorge_do_inicio_do_pedido():
     assert tirar_endereco("Jorge toca música") == "toca música"
     assert tirar_endereco("ok nucleo abre o calendário") == "abre o calendário"
     assert tirar_endereco("pausa a música") == "pausa a música"
+
+
+def test_resposta_da_acao_fala_do_que_foi_feito():
+    from pestinha.sense.comando_voz import resposta_acao
+    assert resposta_acao({"acao": "musica", "comando": "proxima"}) == "Pulei para a próxima música."
+    assert resposta_acao({"acao": "abrir_app", "app": "calendario"}) == "Abrindo calendario."
+    assert resposta_acao({"acao": "hub_alternar", "funcao": "travessuras", "valor": "false"}) == "Desliguei as travessuras."
+    assert resposta_acao({"acao": "capturar_tela"}) == "Print salvo na pasta Imagens."
+    assert "Fluxos" in resposta_acao({"acao": "musica", "comando": "tocar_pausar"}, criou=True)
+    assert "Fluxos" not in resposta_acao({"acao": "musica", "comando": "tocar_pausar"}, criou=False)

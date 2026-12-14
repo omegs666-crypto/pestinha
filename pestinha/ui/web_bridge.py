@@ -32,7 +32,7 @@ from ..sense.envelope import envelope_wav
 from ..sense.audio import CapturaLoopback
 from ..sense.documentos import extrair_texto
 from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
-from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz, tirar_endereco
+from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz, resposta_acao, tirar_endereco
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
 
 PERSISTIVEIS = {"layout", "voz"}
@@ -190,6 +190,7 @@ class Ponte(QObject):
         self._armado_ate = 0.0
         self._conversa_ate = 0.0
         self._sessao_tarefa = False
+        self._ultima_resposta_acao = ""
         self._historico_voz = []
         self._turno_voz = None
         self._falando_ate = 0.0
@@ -1303,7 +1304,8 @@ class Ponte(QObject):
         cfg = {k: v for k, v in acao.items() if k != "sensivel"}
         criou = self._garantir_no_voz(comando, cfg)
         if self.app.disparar_automacao("comando", comando):
-            return self._aviso_jorge("Feito." if not criou else "Criei esse comando no fluxo e já executei.")
+            self._ultima_resposta_acao = resposta_acao(cfg, criou)
+            return self._aviso_jorge(self._ultima_resposta_acao)
         self._aviso_jorge("O fluxo de comandos está desligado. Ligue no Fluxos para eu executar.", tom="alerta")
 
     def _garantir_no_voz(self, comando, cfg):
@@ -1426,8 +1428,9 @@ class Ponte(QObject):
         if ultima and 0 < len(texto_chat) <= 200 and not eh_pergunta(texto_chat) and (
                 acao_para(texto_chat) is not None or len(passos_voz(texto_chat)) > 1):
             # pedido de ação digitado (toca música, abre o calendário): executa, em vez de conversar
+            self._ultima_resposta_acao = ""
             self._executar_comando_voz(texto_chat)
-            resposta = "Preciso da sua confirmação no balão." if self._pendente_voz else "Feito."
+            resposta = "Preciso da sua confirmação no balão." if self._pendente_voz else (self._ultima_resposta_acao or "Feito.")
             self.chat_voz.emit(json.dumps({"role": "assistant", "texto": resposta}, ensure_ascii=False))
             self.chat_fim.emit()
             return

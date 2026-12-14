@@ -93,7 +93,7 @@ def test_respostas_do_jorge_tambem_sao_faladas(tmp_path, monkeypatch):
     ponte._voz_fim()
     ponte._voz_para_automacao("Ok Nucleo, pausa a música")
     assert falas[0] == ("modelo-local", "São quatro.")
-    assert falas[-1][1].startswith("Feito") or falas[-1][1].startswith("Criei")
+    assert falas[-1][1].startswith("Feito") or falas[-1][1].startswith("Pronto")
     ponte.shutdown()
 
 
@@ -446,7 +446,7 @@ def test_pedido_de_acao_digitado_no_chat_executa_em_vez_de_conversar(tmp_path, m
     ponte.chat_voz.connect(lambda s: recebidas.append(json.loads(s)))
     ponte.enviar_chat("modelo-local", json.dumps([{"role": "user", "content": "pausa a música"}]))
     assert enviados == [] and len(_nos_comando(app, "pausa a música")) == 1
-    assert recebidas[-1] == {"role": "assistant", "texto": "Feito."}
+    assert recebidas[-1]["role"] == "assistant" and recebidas[-1]["texto"].startswith("Pronto")
     chamadas_chat = []
     monkeypatch.setattr(ponte._ollama, "chat_stream_async", lambda modelo, msgs: chamadas_chat.append(msgs))
     ponte.enviar_chat("modelo-local", json.dumps([{"role": "user", "content": "como está a música?"}]))
