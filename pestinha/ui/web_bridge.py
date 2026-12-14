@@ -172,6 +172,7 @@ class Ponte(QObject):
         self._ollama_voz.chat_finished.connect(self._voz_fim)
         self._ollama_voz.error.connect(self._voz_erro)
         self._voz_resposta = ""
+        self._modelo_voz = ""
         self._pendente_voz = None
         self._ollama.models_ready.connect(self._guardar_modelos)
         self._timer_insight = QTimer(self)
@@ -1192,12 +1193,14 @@ class Ponte(QObject):
 
     def _aviso_jorge(self, texto, tom="calmo"):
         self.aviso.emit(json.dumps({"texto": texto, "tom": tom, "origem": "jorge"}, ensure_ascii=False))
+        self.falar_resposta(self._modelo_voz, texto)
 
     def _perguntar_jorge(self, pergunta):
         modelo = escolher_modelo(self._modelos, self._modelo_preferido)
         if self.offline or not modelo:
             return self._aviso_jorge("Não tenho um modelo local pronto para responder agora.", tom="alerta")
         self._voz_resposta = ""
+        self._modelo_voz = modelo
         self._ollama_voz.chat_stream_async(modelo, [
             {"role": "system", "content": "Você é o Jorge, assistente de voz do Pestinha. Responda em português, "
                                           "em no máximo duas frases curtas, sem markdown."},

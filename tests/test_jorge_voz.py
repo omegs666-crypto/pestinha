@@ -33,6 +33,7 @@ def _ponte_com_fluxo(tmp_path):
     app = FakeApp(tmp_path)
     app.disparar_automacao = lambda evento, texto="": app.automacao.disparar(evento, {"evento": evento, "texto": texto})
     ponte = Ponte(app)
+    ponte.falar_resposta = lambda modelo, texto: None           # teste não fala em voz alta
     avisos = []
     ponte.aviso.connect(lambda s: avisos.append(json.loads(s)))
     return app, ponte, avisos
@@ -76,4 +77,19 @@ def test_pergunta_vai_ao_jorge_e_resposta_chega_na_ilha(tmp_path, monkeypatch):
     ponte._voz_fim()
     assert avisos[-1]["origem"] == "jorge"
     assert avisos[-1]["texto"].startswith("Um buraco negro")
+    ponte.shutdown()
+
+
+def test_respostas_do_jorge_tambem_sao_faladas(tmp_path, monkeypatch):
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    ponte._modelos = ["modelo-local"]
+    falas = []
+    monkeypatch.setattr(ponte, "falar_resposta", lambda modelo, texto: falas.append((modelo, texto)))
+    monkeypatch.setattr(ponte._ollama_voz, "chat_stream_async", lambda modelo, msgs: None)
+    ponte._voz_para_automacao("Ok Jorge, quanto é dois mais dois?")
+    ponte._voz_token("São quatro.")
+    ponte._voz_fim()
+    ponte._voz_para_automacao("Ok Jorge, pausa a música")
+    assert falas[0] == ("modelo-local", "São quatro.")
+    assert falas[-1][1].startswith("Feito") or falas[-1][1].startswith("Criei")
     ponte.shutdown()

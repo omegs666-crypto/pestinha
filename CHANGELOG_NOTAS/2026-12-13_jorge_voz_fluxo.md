@@ -18,6 +18,9 @@
   pelo `Motor.definir`), `_perguntar_jorge` (cliente Ollama próprio, como o narrador), avisos à ilha.
 - Testes: `tests/test_comando_voz.py` e `tests/test_jorge_voz.py`.
 
+## Fala
+- Toda resposta e aviso do Jorge nesse caminho também é falada, pelo mesmo caminho do chat
+  (`falar_resposta`: voz do modelo, depois Kokoro, depois voz do sistema).
+
 ## Limites conhecidos
-- A resposta do Jorge aparece no balão; ainda não é falada.
 - Confirmação só por voz (sem botões na ilha).
