@@ -58,6 +58,13 @@
     {
       id: 'personas', nome: 'Personas', sub: 'Quem é o pet, se ele está ligado e o que pode fazer nesta sessão.',
       itens: [
+        { tipo: 'pessoa', chave: 'jorge', titulo: 'Jorge', ligado: () => true,
+          desc: 'A mente do Pestinha: conversa por voz e pelo chat. Abre o chat com ele.',
+          botoes: [{ rotulo: 'Conversar', acao: () => { if (G) G.mostrarVista('chat'); } }] },
+        { tipo: 'pessoa', chave: 'pet', titulo: () => estado.pet || 'Pestinha', ligado: () => true,
+          desc: 'O pet que vivia na ilha. Cutuque ou faça carinho daqui, sem precisar da ilha.',
+          botoes: [{ rotulo: 'Cutucar', acao: () => { const p = G && G.ponte(); if (p) p.mascote_interacao('cutucada'); } },
+                   { rotulo: 'Carinho', acao: () => { const p = G && G.ponte(); if (p) p.mascote_interacao('carinho'); } }] },
         { tipo: 'pet', chave: 'pet', titulo: 'Personagem', ligado: () => true,
           desc: 'Escolhe o pet. Ele troca na próxima vez que o Pestinha abrir; cada um tem a própria memória.' },
         { chave: 'ativo', titulo: 'Pestinha ligado', ligado: e => e.ativo !== false,
@@ -246,7 +253,7 @@
   function pintarLateral() {
     const lateral = $('#hub-lateral');
     lateral.replaceChildren(...GRUPOS.map(g => {
-      const interruptores = g.itens.filter(i => i.tipo !== 'pet');
+      const interruptores = g.itens.filter(i => i.tipo !== 'pet' && i.tipo !== 'pessoa');
       const ativas = interruptores.filter(i => i.ligado(estado)).length;
       const b = el('button', grupo === g.id ? 'ativo' : '');
       b.type = 'button';
@@ -269,6 +276,7 @@
     lista.classList.remove('paginas');
     lista.replaceChildren(...g.itens.map(item => {
       if (item.tipo === 'pet') return linhaPersonagem(item);
+      if (item.tipo === 'pessoa') return linhaPessoa(item);
       const ligado = item.ligado(estado);
       const bloqueada = !!item.depende && !estado[item.depende];
       const linha = el('div', 'hub-item' + (ligado ? ' ligado' : '') + (bloqueada ? ' bloqueado' : ''));
@@ -287,6 +295,22 @@
       return linha;
     }));
     pintarInicio();
+  }
+
+  function linhaPessoa(item) {
+    const linha = el('div', 'hub-item hub-pessoa');
+    const texto = el('div', 'hub-item-texto');
+    const titulo = typeof item.titulo === 'function' ? item.titulo() : item.titulo;
+    texto.append(el('div', 'hub-item-titulo', titulo), el('small', '', item.desc));
+    const botoes = el('div', 'hub-pessoa-botoes');
+    item.botoes.forEach(b => {
+      const bt = el('button', 'hub-acao principal', b.rotulo);
+      bt.type = 'button';
+      bt.addEventListener('click', () => b.acao());
+      botoes.append(bt);
+    });
+    linha.append(texto, botoes);
+    return linha;
   }
 
   function linhaPersonagem(item) {

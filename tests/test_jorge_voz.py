@@ -409,3 +409,11 @@ def test_jorge_nao_aparece_mais_na_ilha():
     css = (ROOT / "pestinha" / "ui" / "web" / "ilha.css").read_text(encoding="utf-8")
     assert "#jorge-slot-ilha" in css and "display: none" in css
     assert ".nucleo.modo-jorge #mascote" not in css
+
+
+def test_pet_e_jorge_saem_da_ilha_e_ficam_no_hub():
+    css = (ROOT / "pestinha" / "ui" / "web" / "ilha.css").read_text(encoding="utf-8")
+    hub = (ROOT / "pestinha" / "ui" / "web" / "hub.js").read_text(encoding="utf-8")
+    assert "#mascote" in css and "display: none !important" in css
+    assert "tipo: 'pessoa'" in hub and "mascote_interacao('cutucada')" in hub
+    assert "mostrarVista('chat')" in hub and "i.tipo !== 'pessoa'" in hub
