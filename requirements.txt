@@ -33,3 +33,5 @@ pycaw>=20240210; sys_platform == "win32"
 pyobjc-framework-Quartz>=11; sys_platform == "darwin"
 pyobjc-framework-Cocoa>=11; sys_platform == "darwin"
 quickmachotkey==2025.7.28; sys_platform == "darwin"
+pypdf==6.21.4
+python-docx==1.1.2

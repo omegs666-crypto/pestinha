@@ -5,6 +5,7 @@ Persistência: apenas os nomes LAYOUT/DIAGRAMA, como JSON validado, em memory/.
 Chamadas de rede (Ollama) e áudio rodam em workers; a ponte só troca sinais leves.
 """
 
+import base64
 import json
 import math
 from queue import Empty, SimpleQueue
@@ -29,6 +30,7 @@ from ..sense import falar as falar_mod
 from ..sense import ouvir as ouvir_mod
 from ..sense.envelope import envelope_wav
 from ..sense.audio import CapturaLoopback
+from ..sense.documentos import extrair_texto
 from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
 from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando, nome_arquivo_pedido
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
@@ -59,6 +61,7 @@ LETRAS_UIA_INTERVALO_S = 1.0   # releitura da tela de letras do Spotify enquanto
 LETRAS_UIA_PRAZO_S = 10.0
 ARMADO_S = 8.0                  # depois de só "Ok Jorge", o próximo comando vale por este tempo
 CONVERSA_S = 120.0              # depois de uma resposta, você pode seguir falando sem "Ok Jorge" por este tempo
+LIMITE_DOCUMENTO = 15_000_000   # bytes: PDF/Word acima disso não são lidos
 HISTORICO_VOZ = 8              # turnos guardados para a conversa por voz
 LETRAS_UIA_PAUSADO_S = 3.0     # pausado, a linha destacada não anda
 LIMITE_REGIAO = 4_000
@@ -105,6 +108,7 @@ class Ponte(QObject):
     voz_nivel = Signal(float)       # volume do microfone enquanto você fala (0..1): move a onda e o Jorge
     voz_estado = Signal(str)
     modo_jorge = Signal(bool)       # conversa com o Jorge: o verde some e o amarelo anima
+    documento_extraido = Signal(str)  # texto de um PDF ou Word enviado ao chat (ou None)
     chat_voz = Signal(str)          # cada fala da conversa por voz vai para o chat, como se fosse digitada
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
     voz_download = Signal(int)
@@ -1302,6 +1306,16 @@ class Ponte(QObject):
         sistema = self._sistema_mente() or {"role": "system", "content": "Você é o Jorge, assistente do Pestinha."}
         self._ollama_voz.chat_stream_async(modelo, [sistema, curta, *self._historico_voz,
                                                     {"role": "user", "content": pergunta}])
+
+    @Slot(str, str)
+    def extrair_documento(self, nome, dados_b64):
+        """PDF ou Word do chat: o texto volta para a página (nada é gravado em disco)."""
+        try:
+            dados = base64.b64decode(dados_b64, validate=True)
+        except (ValueError, TypeError):
+            dados = b""
+        texto = extrair_texto(nome, dados) if 0 < len(dados) <= LIMITE_DOCUMENTO else None
+        self.documento_extraido.emit(json.dumps({"nome": str(nome)[:200], "texto": texto}, ensure_ascii=False))
 
     def _sistema_mente(self, arquivos=False):
         """Personalidade da mente (pets/<pet>/persona_mente.txt) para o chat e para a voz: a mesma pessoa."""

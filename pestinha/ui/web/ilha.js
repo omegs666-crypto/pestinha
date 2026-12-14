@@ -1985,7 +1985,17 @@
         try { anexos.push({ tipo: 'texto', nome: f.name, texto: await lerTexto(f) }); } catch (_) { /* arquivo ignorado */ }
         continue;
       }
-      mostrarErro(`"${f.name}": por enquanto o Jorge lê arquivos de texto e imagens.`);
+      if (/\.(pdf|docx)$/i.test(f.name)) {
+        const b64 = await new Promise((ok, falha) => {
+          const leitor = new FileReader();
+          leitor.onload = () => ok(String(leitor.result).split(',')[1] || '');
+          leitor.onerror = falha;
+          leitor.readAsDataURL(f);
+        });
+        if (ponte) ponte.extrair_documento(f.name, b64);
+        continue;
+      }
+      mostrarErro(`"${f.name}": por enquanto o Jorge lê arquivos de texto, PDF, Word e imagens.`);
     }
     pintarAnexos();
   }
@@ -2427,6 +2437,12 @@
       ponte.modo_jorge.connect(ativo => {
         nucleo.classList.toggle('modo-jorge', ativo);
         if (ativo) jorgeIlha.acordar(60000);
+      });
+      ponte.documento_extraido.connect(s => {
+        const d = JSON.parse(s);
+        if (d.texto && anexos.length < 6) anexos.push({ tipo: 'texto', nome: d.nome, texto: d.texto });
+        else if (!d.texto) mostrarErro(`Não consegui ler o texto de "${d.nome}".`);
+        pintarAnexos();
       });
       ponte.chat_voz.connect(s => {
         const m = JSON.parse(s);
