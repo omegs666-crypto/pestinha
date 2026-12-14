@@ -1422,6 +1422,15 @@ class Ponte(QObject):
             self.chat_voz.emit(json.dumps({"role": "assistant", "texto": "Tá bom, fico quieto."}, ensure_ascii=False))
             self.chat_fim.emit()
             return
+        texto_chat = str(ultima.get("content", "")) if ultima else ""
+        if ultima and 0 < len(texto_chat) <= 200 and not eh_pergunta(texto_chat) and (
+                acao_para(texto_chat) is not None or len(passos_voz(texto_chat)) > 1):
+            # pedido de ação digitado (toca música, abre o calendário): executa, em vez de conversar
+            self._executar_comando_voz(texto_chat)
+            resposta = "Preciso da sua confirmação no balão." if self._pendente_voz else "Feito."
+            self.chat_voz.emit(json.dumps({"role": "assistant", "texto": resposta}, ensure_ascii=False))
+            self.chat_fim.emit()
+            return
         if not self.app.perms.get("jorge_visao", True):
             lista = [{k: v for k, v in m.items() if k != "images"} if isinstance(m, dict) else m for m in lista]
         # a mente responde: system com a persona dela entra aqui, no servidor —

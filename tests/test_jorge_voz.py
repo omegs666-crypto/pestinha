@@ -437,3 +437,18 @@ def test_interface_resolve_o_pedido_de_silencio_sem_chamar_o_modelo(tmp_path, mo
     ponte.shutdown()
     js = (ROOT / "pestinha" / "ui" / "web" / "ilha.js").read_text(encoding="utf-8")
     assert "ponte.dormir_chat()" in js and "PEDIDO_SILENCIO" in js
+
+
+def test_pedido_de_acao_digitado_no_chat_executa_em_vez_de_conversar(tmp_path, monkeypatch):
+    import json
+    app, ponte, _avisos, enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    recebidas = []
+    ponte.chat_voz.connect(lambda s: recebidas.append(json.loads(s)))
+    ponte.enviar_chat("modelo-local", json.dumps([{"role": "user", "content": "pausa a música"}]))
+    assert enviados == [] and len(_nos_comando(app, "pausa a música")) == 1
+    assert recebidas[-1] == {"role": "assistant", "texto": "Feito."}
+    chamadas_chat = []
+    monkeypatch.setattr(ponte._ollama, "chat_stream_async", lambda modelo, msgs: chamadas_chat.append(msgs))
+    ponte.enviar_chat("modelo-local", json.dumps([{"role": "user", "content": "como está a música?"}]))
+    assert len(chamadas_chat) == 1
+    ponte.shutdown()
