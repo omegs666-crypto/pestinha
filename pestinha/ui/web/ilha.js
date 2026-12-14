@@ -1908,10 +1908,15 @@
     const modelo = $('#modelo').value;
     if (!ponte || respondendo) return;
     if (!modelo) { mostrarErro('Nenhum modelo selecionado. Abra o Ollama e clique em Atualizar.'); return; }
-    const imagens = anexos.map(a => a.b64);
+    const imagens = anexos.filter(a => a.tipo !== 'texto').map(a => a.b64);
+    const arquivos = anexos.filter(a => a.tipo === 'texto');
     anexos = []; pintarAnexos();
-    bolha('usuario', (exibido || texto) + (imagens.length ? `  · ${imagens.length} imagem(ns)` : ''));
-    historico.push({ role: 'user', content: texto });
+    const conteudo = arquivos.length
+      ? arquivos.map(a => `Arquivo "${a.nome}":\n\`\`\`\n${a.texto}\n\`\`\``).join('\n\n') + '\n\n' + texto
+      : texto;
+    bolha('usuario', (exibido || texto) + (imagens.length ? `  · ${imagens.length} imagem(ns)` : '')
+      + (arquivos.length ? `  · ${arquivos.map(a => a.nome).join(', ')}` : ''));
+    historico.push({ role: 'user', content: conteudo });
     historico = historico.slice(-MAX_HISTORICO);
     bolhaAtual = bolha('assistente', '');
     bolhaAtual.innerHTML = '<span class="digit" aria-label="escrevendo"><i></i><i></i><i></i></span>';
@@ -1921,7 +1926,7 @@
     atualizarFicha();
     bipe(520, 70, .025);
     jorgeIlha.acordar(9000);   // você chamou: ele acorda para responder
-    const ultima = imagens.length ? { role: 'user', content: texto, images: imagens } : { role: 'user', content: texto };
+    const ultima = imagens.length ? { role: 'user', content: conteudo, images: imagens } : { role: 'user', content: conteudo };
     ponte.enviar_chat(modelo, JSON.stringify([...historico.slice(0, -1), ultima]));
   }
 
@@ -1931,9 +1936,9 @@
     anexosEl.hidden = !anexos.length;
     anexosEl.replaceChildren(...anexos.map((a, i) => {
       const b = document.createElement('button');
-      b.type = 'button'; b.title = 'Tirar esta imagem';
-      const img = document.createElement('img'); img.src = a.url; img.alt = '';
-      b.append(img);
+      b.type = 'button';
+      if (a.tipo === 'texto') { b.className = 'anexo-arquivo'; b.title = 'Tirar este arquivo'; b.textContent = a.nome; }
+      else { b.title = 'Tirar esta imagem'; const img = document.createElement('img'); img.src = a.url; img.alt = ''; b.append(img); }
       b.addEventListener('click', () => { anexos.splice(i, 1); pintarAnexos(); });
       return b;
     }));
@@ -1956,23 +1961,43 @@
       im.src = url;
     });
   }
-  async function adicionarImagens(arquivos) {
-    if (estado.jorge_visao === false) { mostrarErro('A análise de imagens está desligada no Hub.'); return; }
+  // arquivos de texto (código, notas, dados) entram como contexto da mensagem; imagens seguem para o modelo com visão
+  const TEXTO_EXT = /\.(txt|md|py|js|jsx|ts|tsx|json|csv|log|html|css|xml|ya?ml|ini|toml|sql|bat|ps1|sh|c|cpp|h|java|go|rs)$/i;
+  const TEXTO_MAX = 40000;
+  function lerTexto(arquivo) {
+    return new Promise((ok, falha) => {
+      const leitor = new FileReader();
+      leitor.onload = () => ok(String(leitor.result).slice(0, TEXTO_MAX));
+      leitor.onerror = falha;
+      leitor.readAsText(arquivo, 'utf-8');
+    });
+  }
+  async function adicionarArquivos(arquivos) {
     for (const f of arquivos) {
-      if (!/^image\//.test(f.type) || anexos.length >= 4) continue;
-      try { const url = await reduzirImagem(f); anexos.push({ url, b64: url.slice(url.indexOf(',') + 1) }); } catch (_) { /* arquivo ignorado */ }
+      if (anexos.length >= 6) break;
+      if (/^image\//.test(f.type)) {
+        if (estado.jorge_visao === false) { mostrarErro('A análise de imagens está desligada no Hub.'); continue; }
+        if (anexos.filter(a => a.tipo !== 'texto').length >= 4) continue;
+        try { const url = await reduzirImagem(f); anexos.push({ url, b64: url.slice(url.indexOf(',') + 1) }); } catch (_) { /* arquivo ignorado */ }
+        continue;
+      }
+      if (TEXTO_EXT.test(f.name) || /^text\//.test(f.type)) {
+        try { anexos.push({ tipo: 'texto', nome: f.name, texto: await lerTexto(f) }); } catch (_) { /* arquivo ignorado */ }
+        continue;
+      }
+      mostrarErro(`"${f.name}": por enquanto o Jorge lê arquivos de texto e imagens.`);
     }
     pintarAnexos();
   }
   $('#anexar').addEventListener('click', () => arquivoImagem.click());
-  arquivoImagem.addEventListener('change', () => { adicionarImagens([...arquivoImagem.files]); arquivoImagem.value = ''; });
+  arquivoImagem.addEventListener('change', () => { adicionarArquivos([...arquivoImagem.files]); arquivoImagem.value = ''; });
   entrada.addEventListener('paste', e => {
     const arquivos = [...(e.clipboardData ? e.clipboardData.files : [])].filter(f => f.type.startsWith('image/'));
-    if (arquivos.length) { e.preventDefault(); adicionarImagens(arquivos); }
+    if (arquivos.length) { e.preventDefault(); adicionarArquivos(arquivos); }
   });
   const composer = $('.composer');
   composer.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
-  composer.addEventListener('drop', e => { e.preventDefault(); adicionarImagens([...e.dataTransfer.files]); });
+  composer.addEventListener('drop', e => { e.preventDefault(); adicionarArquivos([...e.dataTransfer.files]); });
 
   function enviarPelaCaixa() {
     const t = entrada.value.trim();
@@ -2399,6 +2424,11 @@
       ponte.modo_mudou.connect(m => aplicarModo(m));
       ponte.aparencia_pet(s => mascote.configurar(JSON.parse(s)));
       ponte.estado.connect(s => aplicarEstado(JSON.parse(s)));
+      ponte.escuta_estado.connect(s => {
+        nucleo.dataset.jorgeVoz = s;
+        $('#jorge-ilha').title = { escutando: 'Jorge está escutando você', conversa: 'Jorge está na conversa: pode falar',
+          pensando: 'Jorge está pensando', falando: 'Jorge está falando', parado: 'Jorge dorme aqui: clique para chamar' }[s] || 'Jorge';
+      });
       ponte.aviso.connect(s => { const a = JSON.parse(s); falar(a.texto, a.origem, a.tom); if (a.origem === 'jorge') jorgeIlha.acordar(4000); });
       ponte.narrador_estado.connect(s => { pensandoNarrador = s === 'pensando'; });
       ponte.niveis.connect(s => aoReceberNiveis(JSON.parse(s)));

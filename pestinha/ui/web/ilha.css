@@ -729,3 +729,15 @@ select { background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 
 .vibra-leds i.on { background: var(--a1); box-shadow: 0 0 5px var(--a1); }
 .vibra-leds i.on.quente { background: var(--ambar); box-shadow: 0 0 5px var(--ambar); }
 .vibra-tempo { font-variant-numeric: tabular-nums; color: var(--texto); }
+
+/* Jorge escutando: um anel pulsa em volta do avatar da ilha (o estado vem da escuta contínua) */
+#jorge-slot-ilha { position: relative; }
+.escuta-anel { position: absolute; inset: -5px; border-radius: 50%; border: 2px solid transparent; opacity: 0; pointer-events: none; }
+.nucleo[data-jorge-voz="escutando"] .escuta-anel { opacity: .55; border-color: rgba(69, 230, 255, .55); animation: escuta-pulso 2.4s ease-in-out infinite; }
+.nucleo[data-jorge-voz="conversa"] .escuta-anel { opacity: .95; border-color: #45e6ff; animation: escuta-pulso 1.2s ease-in-out infinite; }
+.nucleo[data-jorge-voz="pensando"] .escuta-anel { opacity: .95; border-color: #b07bff; border-style: dashed; animation: escuta-gira 1.6s linear infinite; }
+.nucleo[data-jorge-voz="falando"] .escuta-anel { opacity: 1; border-color: #4dffb0; animation: escuta-pulso .5s ease-in-out infinite; }
+@keyframes escuta-pulso { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.16); } }
+@keyframes escuta-gira { to { transform: rotate(360deg); } }
+.anexos .anexo-arquivo { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 6px 10px;
+  border-radius: 10px; border: 0; cursor: pointer; color: var(--texto); background: rgba(255, 255, 255, .08); font: 600 11px/1.2 var(--fonte-num); }

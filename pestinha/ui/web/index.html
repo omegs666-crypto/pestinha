@@ -21,7 +21,7 @@
         <canvas id="mascote" aria-label="Pet: rosto" title="Clique: cutucar · Esfregue: carinho · 2 cliques: carinho"></canvas>
         <canvas id="orbe" aria-label="Núcleo: estado do sistema"></canvas>
         <p class="balao" id="balao" aria-live="polite" title="Clique para abrir"><span class="origem" id="balao-origem"></span><span id="balao-txt"></span><span class="balao-letra" id="balao-letra" hidden></span><span class="balao-vibra" id="balao-vibra" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></p>
-        <span class="slot-jorge" id="jorge-slot-ilha"><canvas id="jorge-ilha" aria-label="Jorge: a mente" title="Jorge dorme aqui — clique para chamar"></canvas></span>
+        <span class="slot-jorge" id="jorge-slot-ilha"><span class="escuta-anel" aria-hidden="true"></span><canvas id="jorge-ilha" aria-label="Jorge: a mente" title="Jorge dorme aqui — clique para chamar"></canvas></span>
       </div>
       <span class="hora" id="hora">--:--</span>
     </header>
@@ -498,11 +498,11 @@
             <div class="mensagens" id="mensagens"></div>
             <div class="anexos" id="anexos" hidden></div>
             <div class="composer">
-              <input type="file" id="arquivo-imagem" accept="image/*" multiple hidden>
+              <input type="file" id="arquivo-imagem" accept="image/*,.txt,.md,.py,.js,.jsx,.ts,.tsx,.json,.csv,.log,.html,.css,.xml,.yaml,.yml,.ini,.toml,.sql,.bat,.ps1,.sh,.c,.cpp,.h,.java,.go,.rs" multiple hidden>
               <textarea id="entrada" rows="1" placeholder="Fale com o Jorge…" title="Enter envia · Shift+Enter quebra a linha" aria-label="Mensagem para o Jorge"></textarea>
               <span class="onda" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
               <button type="button" class="icone-entrada parar-voz" id="parar-voz" aria-label="Parar a voz do Jorge (Esc)" title="Parar a voz (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button>
-              <button type="button" class="icone-entrada" id="anexar" aria-label="Anexar imagem para o Jorge analisar" title="Anexar imagem (ou cole / solte aqui)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5 12.5 20a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg></button>
+              <button type="button" class="icone-entrada" id="anexar" aria-label="Anexar arquivo ou imagem para o Jorge" title="Anexar arquivo ou imagem (ou cole / solte aqui)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5 12.5 20a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg></button>
               <button type="button" class="icone-entrada" id="ouvir" aria-label="Falar com o Jorge" title="Falar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
               <button type="button" class="icone-entrada parar" id="parar" aria-label="Parar a resposta" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg></button>
             </div>          </div>
@@ -549,6 +549,6 @@
 </div>
 <script src="compacta.js?v=2026-12-12-fluidez"></script>
 <script src="hub.js?v=2026-12-13-escuta"></script>
-<script src="ilha.js?v=2026-12-14-menu"></script>
+<script src="ilha.js?v=2026-12-14-escuta"></script>
 </body>
 </html>

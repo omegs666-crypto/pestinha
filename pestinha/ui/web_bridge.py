@@ -103,6 +103,7 @@ class Ponte(QObject):
     transcrito = Signal(str)
     voz_nivel = Signal(float)       # volume do microfone enquanto você fala (0..1): move a onda e o Jorge
     voz_estado = Signal(str)
+    escuta_estado = Signal(str)     # o Jorge escutando/na conversa/pensando/falando: anima o núcleo
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
     voz_download = Signal(int)
     tts_estado = Signal(str)        # voz fixa (Kokoro): "pronto", "ausente", "baixando", erro
@@ -184,6 +185,10 @@ class Ponte(QObject):
         self._historico_voz = []
         self._turno_voz = None
         self._falando_ate = 0.0
+        self._estado_escuta_ultimo = ""
+        self._timer_escuta_jorge = QTimer(self)
+        self._timer_escuta_jorge.setInterval(400)
+        self._timer_escuta_jorge.timeout.connect(self._emitir_estado_escuta)
         self._ollama.models_ready.connect(self._guardar_modelos)
         self._timer_insight = QTimer(self)
         self._timer_insight.setInterval(INSIGHT_MS)
@@ -237,6 +242,7 @@ class Ponte(QObject):
         self._timer_midia.start()
         self._pedir_midia()
         self._sincronizar_escuta()
+        self._timer_escuta_jorge.start()
         self._emitir_estado()
 
     def parar(self):
@@ -249,6 +255,7 @@ class Ponte(QObject):
     def shutdown(self):
         """Encerra workers de rede, voz e áudio ao fechar a ilha."""
         self._fechando = True
+        self._timer_escuta_jorge.stop()
         self.parar()
         self._leitor_midia.wait(3000)
         for buscador in self._buscadores_midia:
@@ -1154,6 +1161,24 @@ class Ponte(QObject):
         comando = extrair_comando(texto)
         if comando:
             self._executar_comando_voz(comando)
+
+    def _estado_escuta_jorge(self, agora=None):
+        agora = time.monotonic() if agora is None else agora
+        if agora < self._falando_ate:
+            return "falando"
+        if self._turno_voz:
+            return "pensando"
+        if self._sessao_tarefa or agora < self._conversa_ate or agora < self._armado_ate:
+            return "conversa"
+        if self._escuta is not None and self._escuta.isRunning():
+            return "escutando"
+        return "parado"
+
+    def _emitir_estado_escuta(self):
+        estado = self._estado_escuta_jorge()
+        if estado != self._estado_escuta_ultimo:
+            self._estado_escuta_ultimo = estado
+            self.escuta_estado.emit(estado)
 
     def _ouvir_fala(self, texto):
         """Cada fala da escuta contínua: com "Ok Jorge" age; sem a palavra, só segue uma conversa aberta."""
