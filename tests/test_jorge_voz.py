@@ -1,0 +1,79 @@
+"""Conversa por voz com o Jorge: perguntas respondidas na ilha e comandos que viram nós no fluxo."""
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from pestinha.sense.comando_voz import acao_para, eh_confirmacao, eh_pergunta  # noqa: E402
+
+
+def test_classifica_perguntas_e_confirmacoes():
+    assert eh_pergunta("o que é um buraco negro?")
+    assert eh_pergunta("quanto é dois mais dois")
+    assert not eh_pergunta("pausa a música")
+    assert eh_confirmacao("confirma") and eh_confirmacao("Sim.")
+    assert not eh_confirmacao("pausa a música")
+
+
+def test_comandos_viram_acoes_do_catalogo():
+    assert acao_para("pausa a música") == {"acao": "musica", "comando": "tocar_pausar"}
+    assert acao_para("próxima música")["comando"] == "proxima"
+    assert acao_para("abre o calendário") == {"acao": "abrir_app", "app": "calendario", "sensivel": False}
+    assert acao_para("fecha o bloco de notas") == {"acao": "fechar_app", "app": "bloco de notas", "sensivel": True}
+    assert acao_para("bom dia") is None
+
+
+def _ponte_com_fluxo(tmp_path):
+    from PySide6.QtWidgets import QApplication
+    from pestinha.ui.web_bridge import Ponte
+    from tests.test_web_island import FakeApp
+    QApplication.instance() or QApplication([])
+    app = FakeApp(tmp_path)
+    app.disparar_automacao = lambda evento, texto="": app.automacao.disparar(evento, {"evento": evento, "texto": texto})
+    ponte = Ponte(app)
+    avisos = []
+    ponte.aviso.connect(lambda s: avisos.append(json.loads(s)))
+    return app, ponte, avisos
+
+
+def _nos_comando(app, filtro):
+    return [n for n in app.automacao.grafo["nos"]
+            if n["tipo"] == "gatilho" and n["config"]["evento"] == "comando" and n["config"]["filtro"] == filtro]
+
+
+def test_comando_sem_no_cria_o_no_e_nao_repete(tmp_path):
+    app, ponte, _ = _ponte_com_fluxo(tmp_path)
+    ponte._voz_para_automacao("Ok Jorge, pausa a música")
+    ponte._voz_para_automacao("Ok Jorge, pausa a música")
+    assert len(_nos_comando(app, "pausa a música")) == 1
+    acoes = [n for n in app.automacao.grafo["nos"] if n["tipo"] == "acao"]
+    assert any(n["config"] == {"acao": "musica", "comando": "tocar_pausar"} for n in acoes)
+    assert app.automacao.grafo["ativo"] is True
+    ponte.shutdown()
+
+
+def test_acao_sensivel_pede_confirmacao_por_voz(tmp_path):
+    app, ponte, avisos = _ponte_com_fluxo(tmp_path)
+    ponte._voz_para_automacao("Ok Jorge, fecha o bloco de notas")
+    assert _nos_comando(app, "fecha o bloco de notas") == []
+    assert any("confirma" in a["texto"] for a in avisos)
+    ponte._voz_para_automacao("Ok Jorge, confirma")
+    assert len(_nos_comando(app, "fecha o bloco de notas")) == 1
+    ponte.shutdown()
+
+
+def test_pergunta_vai_ao_jorge_e_resposta_chega_na_ilha(tmp_path, monkeypatch):
+    app, ponte, avisos = _ponte_com_fluxo(tmp_path)
+    ponte._modelos = ["modelo-local"]
+    enviados = []
+    monkeypatch.setattr(ponte._ollama_voz, "chat_stream_async", lambda modelo, msgs: enviados.append((modelo, msgs)))
+    ponte._voz_para_automacao("Ok Jorge, o que é um buraco negro?")
+    assert enviados and enviados[0][1][-1] == {"role": "user", "content": "o que é um buraco negro?"}
+    ponte._voz_token("Um buraco negro é ")
+    ponte._voz_token("uma região de gravidade extrema.")
+    ponte._voz_fim()
+    assert avisos[-1]["origem"] == "jorge"
+    assert avisos[-1]["texto"].startswith("Um buraco negro")
+    ponte.shutdown()

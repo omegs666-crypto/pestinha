@@ -23,3 +23,51 @@ def extrair_comando(texto):
     if tuple(_normalizar(p).strip() for p in inicio) != PALAVRA_DE_ATIVACAO:
         return None
     return " ".join(palavras[2:])
+
+
+PERGUNTAS = ("o que", "qual", "quais", "quem", "quando", "onde", "quanto", "quantos", "quantas",
+             "como", "por que", "porque", "explica", "me explica", "me conta")
+CONFIRMACOES = {"confirma", "confirmo", "sim", "pode", "pode fazer", "faz", "faz isso"}
+PALAVRAS_MUSICA = {"musica", "pausa", "pausar", "toca", "tocar", "play", "proxima", "pula", "pular", "anterior"}
+
+
+def normalizado(texto):
+    return " ".join(_normalizar(texto).split())
+
+
+def eh_pergunta(comando):
+    texto = normalizado(comando)
+    return comando.strip().endswith("?") or any(texto == p or texto.startswith(p + " ") for p in PERGUNTAS)
+
+
+def eh_confirmacao(comando):
+    return normalizado(comando) in CONFIRMACOES
+
+
+ARTIGOS = {"o", "a", "os", "as", "um", "uma"}
+
+
+def _nome_do_app(palavras):
+    if palavras and palavras[0] in ARTIGOS:
+        palavras = palavras[1:]
+    return " ".join(palavras)
+
+
+def acao_para(comando):
+    """O comando vira uma ação do catálogo (música, abrir ou fechar app); None se não reconhece."""
+    palavras = normalizado(comando).split()
+    if not palavras:
+        return None
+    if palavras[0] in {"fecha", "fechar"}:
+        app = _nome_do_app(palavras[1:])
+        return {"acao": "fechar_app", "app": app, "sensivel": True} if app else None
+    if palavras[0] in {"abre", "abrir"}:
+        app = _nome_do_app(palavras[1:])
+        return {"acao": "abrir_app", "app": app, "sensivel": False} if app else None
+    if PALAVRAS_MUSICA.intersection(palavras):
+        if {"proxima", "pula", "pular"}.intersection(palavras):
+            return {"acao": "musica", "comando": "proxima"}
+        if "anterior" in palavras:
+            return {"acao": "musica", "comando": "anterior"}
+        return {"acao": "musica", "comando": "tocar_pausar"}
+    return None

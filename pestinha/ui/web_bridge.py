@@ -29,7 +29,7 @@ from ..sense import falar as falar_mod
 from ..sense import ouvir as ouvir_mod
 from ..sense.envelope import envelope_wav
 from ..sense.audio import CapturaLoopback
-from ..sense.comando_voz import extrair_comando
+from ..sense.comando_voz import acao_para, eh_confirmacao, eh_pergunta, extrair_comando
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
 
 PERSISTIVEIS = {"layout", "voz"}
@@ -166,6 +166,13 @@ class Ponte(QObject):
         self._ollama_narrador.token.connect(self._insight_token)
         self._ollama_narrador.chat_finished.connect(self._insight_fim)
         self._ollama_narrador.error.connect(self._insight_erro)
+        # conversa por voz: perguntas vão ao Jorge num cliente próprio; a resposta vai para a ilha
+        self._ollama_voz = OllamaLocal(self)
+        self._ollama_voz.token.connect(self._voz_token)
+        self._ollama_voz.chat_finished.connect(self._voz_fim)
+        self._ollama_voz.error.connect(self._voz_erro)
+        self._voz_resposta = ""
+        self._pendente_voz = None
         self._ollama.models_ready.connect(self._guardar_modelos)
         self._timer_insight = QTimer(self)
         self._timer_insight.setInterval(INSIGHT_MS)
@@ -1131,8 +1138,84 @@ class Ponte(QObject):
     def _voz_para_automacao(self, texto):
         self.app.disparar_automacao("voz", texto)
         comando = extrair_comando(texto)
-        if comando is not None:
-            self.app.disparar_automacao("comando", comando)
+        if comando:
+            self._executar_comando_voz(comando)
+
+    def _executar_comando_voz(self, comando):
+        """"Ok Jorge": confirmação pendente, pergunta para o Jorge, ou ação do catálogo (criando o nó)."""
+        if eh_confirmacao(comando):
+            if not self._pendente_voz:
+                return self._aviso_jorge("Não há nada para confirmar.")
+            acao, pedido = self._pendente_voz
+            self._pendente_voz = None
+            return self._agir_voz(acao, pedido)
+        if eh_pergunta(comando):
+            return self._perguntar_jorge(comando)
+        acao = acao_para(comando)
+        if acao is None:
+            return self._perguntar_jorge(comando)
+        if acao.get("sensivel"):
+            self._pendente_voz = (acao, comando)
+            return self._aviso_jorge(f"Quer que eu feche {acao['app']}? Diga \"Ok Jorge, confirma\".")
+        self._agir_voz(acao, comando)
+
+    def _agir_voz(self, acao, comando):
+        cfg = {k: v for k, v in acao.items() if k != "sensivel"}
+        criou = self._garantir_no_voz(comando, cfg)
+        if self.app.disparar_automacao("comando", comando):
+            return self._aviso_jorge("Feito." if not criou else "Criei esse comando no fluxo e já executei.")
+        self._aviso_jorge("O fluxo de comandos está desligado. Ligue no Fluxos para eu executar.", tom="alerta")
+
+    def _garantir_no_voz(self, comando, cfg):
+        """Cria, se faltar, o gatilho "comando" com esse texto e a ação; devolve se criou."""
+        motor = self.app.automacao
+        filtro = comando.strip()
+        grafo = motor.grafo
+        if any(n["tipo"] == "gatilho" and n["config"]["evento"] == "comando"
+               and n["config"]["filtro"].casefold() == filtro.casefold() for n in grafo["nos"]):
+            return False
+        base = int(time.time() * 1000)
+        ids = {"g": f"voz-g{base}", "a": f"voz-a{base}", "f": f"voz-f{base}"}
+        y = max((n["y"] for n in grafo["nos"]), default=0) + 120
+        novos = [
+            {"id": ids["g"], "tipo": "gatilho", "nome": "", "x": 60, "y": y, "config": {"evento": "comando", "filtro": filtro}},
+            {"id": ids["a"], "tipo": "acao", "nome": "", "x": 330, "y": y, "config": cfg},
+            {"id": ids["f"], "tipo": "fim", "nome": "", "x": 600, "y": y, "config": {}},
+        ]
+        arestas = [
+            {"id": f"voz-e1{base}", "origem": ids["g"], "porta": "saida", "destino": ids["a"]},
+            {"id": f"voz-e2{base}", "origem": ids["a"], "porta": "saida", "destino": ids["f"]},
+        ]
+        motor.definir({"versao": grafo.get("versao", 2), "ativo": True,
+                       "nos": grafo["nos"] + novos, "arestas": grafo["arestas"] + arestas}, salvar=True)
+        return True
+
+    def _aviso_jorge(self, texto, tom="calmo"):
+        self.aviso.emit(json.dumps({"texto": texto, "tom": tom, "origem": "jorge"}, ensure_ascii=False))
+
+    def _perguntar_jorge(self, pergunta):
+        modelo = escolher_modelo(self._modelos, self._modelo_preferido)
+        if self.offline or not modelo:
+            return self._aviso_jorge("Não tenho um modelo local pronto para responder agora.", tom="alerta")
+        self._voz_resposta = ""
+        self._ollama_voz.chat_stream_async(modelo, [
+            {"role": "system", "content": "Você é o Jorge, assistente de voz do Pestinha. Responda em português, "
+                                          "em no máximo duas frases curtas, sem markdown."},
+            {"role": "user", "content": pergunta},
+        ])
+
+    def _voz_token(self, pedaco):
+        self._voz_resposta = (self._voz_resposta + pedaco)[-2_000:]
+
+    def _voz_fim(self):
+        texto, self._voz_resposta = limpar_frase(self._voz_resposta), ""
+        if texto:
+            self._aviso_jorge(texto)
+
+    def _voz_erro(self, mensagem):
+        self._voz_resposta = ""
+        self._aviso_jorge("Não consegui responder agora.", tom="alerta")
+        log_module.log(f"[jorge-voz] {mensagem}")
 
     # ----- chat local (Ollama) -----
     @Slot()
