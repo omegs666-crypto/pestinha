@@ -427,3 +427,13 @@ def test_quero_que_voce_volte_a_dormir_digitado_no_chat_para_o_jorge(tmp_path, m
     ponte.enviar_chat("modelo-local", json.dumps([{"role": "user", "content": "Quero que você volte a dormir."}]))
     assert enviados == [] and recebidas[-1]["role"] == "assistant"
     ponte.shutdown()
+
+
+def test_interface_resolve_o_pedido_de_silencio_sem_chamar_o_modelo(tmp_path, monkeypatch):
+    app, ponte, _avisos, enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    ponte._sessao_tarefa = True
+    ponte.dormir_chat()
+    assert ponte._sessao_tarefa is False and enviados == []
+    ponte.shutdown()
+    js = (ROOT / "pestinha" / "ui" / "web" / "ilha.js").read_text(encoding="utf-8")
+    assert "ponte.dormir_chat()" in js and "PEDIDO_SILENCIO" in js

@@ -1904,7 +1904,17 @@
     entrada.style.height = Math.min(110, entrada.scrollHeight) + 'px';
   });
 
+  // pedido de silêncio digitado: o Jorge para de conversar sem chamar o modelo
+  const PEDIDO_SILENCIO = /\b(volta|volte|pode|vai|dorme|descansa)\b.*\b(dormir|descansar)\b|\b(tchau|encerra)\b|^(pode )?(dormir|descansar|parar)$/;
   function enviarChat(texto, exibido) {
+    const semAcento = String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (ponte && semAcento.length <= 80 && PEDIDO_SILENCIO.test(semAcento)) {
+      bolha('usuario', exibido || texto);
+      bolha('assistente', 'Tá bom, fico quieto.');
+      ponte.dormir_chat();
+      return;
+    }
     const modelo = $('#modelo').value;
     if (!ponte || respondendo) return;
     if (!modelo) { mostrarErro('Nenhum modelo selecionado. Abra o Ollama e clique em Atualizar.'); return; }

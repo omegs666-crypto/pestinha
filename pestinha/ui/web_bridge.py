@@ -1283,6 +1283,11 @@ class Ponte(QObject):
             return self._aviso_jorge(f"Quer que eu feche {acao['app']}?", confirmar=True)
         self._agir_voz(acao, comando)
 
+    @Slot()
+    def dormir_chat(self):
+        """Pedido de silêncio digitado no chat (a interface já respondeu): o Jorge fica quieto."""
+        self._dormir_jorge()
+
     @Slot(bool)
     def confirmar_voz(self, sim):
         """Botões Confirmar/Cancelar do balão: liberam ou descartam a ação sensível pendente."""
@@ -1411,7 +1416,7 @@ class Ponte(QObject):
         if not isinstance(lista, list):
             lista = []
         ultima = next((m for m in reversed(lista) if isinstance(m, dict) and m.get("role") == "user"), None)
-        if ultima and eh_descanso(str(ultima.get("content", ""))):
+        if ultima and len(str(ultima.get("content", ""))) <= 80 and eh_descanso(str(ultima.get("content", ""))):
             # pedido de silêncio digitado no chat: o Jorge para de conversar sem chamar o modelo
             self._dormir_jorge()
             self.chat_voz.emit(json.dumps({"role": "assistant", "texto": "Tá bom, fico quieto."}, ensure_ascii=False))
