@@ -56,6 +56,7 @@ ATALHOS_INICIO = ("monitor", "som", "grade", "fluxos", "cerebro", "painel", "neu
                   "controles", "tempo", "tarefas")
 LETRAS_UIA_INTERVALO_S = 1.0   # releitura da tela de letras do Spotify enquanto toca
 LETRAS_UIA_PRAZO_S = 10.0
+ARMADO_S = 8.0                  # depois de só "Ok Jorge", o próximo comando vale por este tempo
 LETRAS_UIA_PAUSADO_S = 3.0     # pausado, a linha destacada não anda
 LIMITE_REGIAO = 4_000
 
@@ -175,6 +176,7 @@ class Ponte(QObject):
         self._modelo_voz = ""
         self._pendente_voz = None
         self._escuta = None
+        self._armado_ate = 0.0
         self._ollama.models_ready.connect(self._guardar_modelos)
         self._timer_insight = QTimer(self)
         self._timer_insight.setInterval(INSIGHT_MS)
@@ -1146,9 +1148,21 @@ class Ponte(QObject):
         if comando:
             self._executar_comando_voz(comando)
 
-    def _ativacao_voz(self, texto):
-        """A escuta contínua ouviu "Ok Jorge": a mesma trilha da voz pelo botão."""
-        self._voz_para_automacao(texto)
+    def _ouvir_fala(self, texto):
+        """Cada fala da escuta contínua: "Ok Jorge" com comando executa; só "Ok Jorge" arma por alguns segundos."""
+        comando = extrair_comando(texto)
+        if comando is None:
+            if time.monotonic() >= self._armado_ate:
+                return
+            self._armado_ate = 0.0
+            self.app.disparar_automacao("voz", texto)
+            return self._executar_comando_voz(texto)
+        self._armado_ate = 0.0
+        self.app.disparar_automacao("voz", texto)
+        if not comando:
+            self._armado_ate = time.monotonic() + ARMADO_S
+            return self._aviso_jorge("Pode falar.")
+        self._executar_comando_voz(comando)
 
     def _sincronizar_escuta(self):
         """Liga a escuta contínua se a permissão estiver ligada e o botão de voz não estiver em uso."""
@@ -1158,7 +1172,7 @@ class Ponte(QObject):
         ativa = self._escuta is not None and self._escuta.isRunning()
         if querida and not ativa:
             self._escuta = ouvir_mod.EscutaContinua(self)
-            self._escuta.ativacao.connect(self._ativacao_voz)
+            self._escuta.fala.connect(self._ouvir_fala)
             self._escuta.erro.connect(self.erro)
             self._escuta.start()
         elif not querida and ativa:

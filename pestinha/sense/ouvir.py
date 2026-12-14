@@ -16,8 +16,6 @@ import numpy as np
 import requests
 from PySide6.QtCore import QThread, Signal
 
-from .comando_voz import extrair_comando
-
 TAXA = 16_000
 BLOCO = 1_600                       # 0,1 s
 SILENCIO_FIM_S = 1.2
@@ -202,7 +200,7 @@ class EscutaContinua(QThread):
     O áudio fica só na memória, como no ouvinte de aperto. Enquanto você aperta o botão, a Ponte pausa esta escuta.
     """
 
-    ativacao = Signal(str)          # a frase inteira, que começou com a palavra de ativação
+    fala = Signal(str)              # cada fala transcrita; a Ponte decide se é para o Jorge
     erro = Signal(str)
 
     def run(self):
@@ -215,8 +213,8 @@ class EscutaContinua(QThread):
                     if not recorte.falando or self.isInterruptionRequested():
                         continue
                     texto = transcrever(recorte.fala())
-                    if texto and extrair_comando(texto) is not None:
-                        self.ativacao.emit(texto)
+                    if texto:
+                        self.fala.emit(texto)
         except Exception as error:      # microfone ausente ou driver: a escuta para, sem derrubar o app
             self.erro.emit(mensagem_de_erro(error))
 

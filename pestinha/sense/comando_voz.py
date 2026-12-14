@@ -3,11 +3,13 @@
 import re
 import unicodedata
 
-PALAVRA_DE_ATIVACAO = ("ok", "jorge")
+PALAVRA_DE_ATIVACAO = ("jorge",)
+PRIMEIRAS_PALAVRAS = {"ok", "okay"}
 
 
 def _normalizar(texto):
-    sem_acento = "".join(c for c in unicodedata.normalize("NFKD", texto) if not unicodedata.combining(c))
+    sem_apostrofo = texto.replace("'", "").replace("’", "")
+    sem_acento = "".join(c for c in unicodedata.normalize("NFKD", sem_apostrofo) if not unicodedata.combining(c))
     return re.sub(r"[^\w\s]", " ", sem_acento.casefold())
 
 
@@ -17,10 +19,10 @@ def extrair_comando(texto):
         return None
     limpo = texto.strip()
     palavras = limpo.split()
-    if len(palavras) < len(PALAVRA_DE_ATIVACAO):
+    if len(palavras) < 2:
         return None
-    inicio = [p.casefold() for p in palavras[:2]]
-    if tuple(_normalizar(p).strip() for p in inicio) != PALAVRA_DE_ATIVACAO:
+    primeira, segunda = (_normalizar(p).strip() for p in palavras[:2])
+    if primeira not in PRIMEIRAS_PALAVRAS or segunda not in PALAVRA_DE_ATIVACAO:
         return None
     return " ".join(palavras[2:])
 
@@ -28,7 +30,8 @@ def extrair_comando(texto):
 PERGUNTAS = ("o que", "qual", "quais", "quem", "quando", "onde", "quanto", "quantos", "quantas",
              "como", "por que", "porque", "explica", "me explica", "me conta")
 CONFIRMACOES = {"confirma", "confirmo", "sim", "pode", "pode fazer", "faz", "faz isso"}
-PALAVRAS_MUSICA = {"musica", "pausa", "pausar", "toca", "tocar", "play", "proxima", "pula", "pular", "anterior"}
+PALAVRAS_MUSICA = {"musica", "pausa", "pausar", "pause", "para", "parar", "toca", "tocar", "play",
+                   "proxima", "pula", "pular", "anterior"}
 
 
 def normalizado(texto):

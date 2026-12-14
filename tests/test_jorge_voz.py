@@ -105,7 +105,7 @@ def test_escuta_continua_so_liga_com_a_permissao_e_o_modelo_de_voz(tmp_path, mon
     class Falsa:
         def __init__(self, parent=None):
             self.iniciada = False
-            self.ativacao = SimpleNamespace(connect=lambda funcao: None)
+            self.fala = SimpleNamespace(connect=lambda funcao: None)
             self.erro = SimpleNamespace(connect=lambda funcao: None)
             criadas.append(self)
 
@@ -137,6 +137,28 @@ def test_escuta_continua_so_liga_com_a_permissao_e_o_modelo_de_voz(tmp_path, mon
 
 def test_ativacao_da_escuta_continua_executa_o_comando(tmp_path):
     app, ponte, _ = _ponte_com_fluxo(tmp_path)
-    ponte._ativacao_voz("Ok Jorge, pausa a música")
+    ponte._ouvir_fala("Ok Jorge, pausa a música")
     assert len(_nos_comando(app, "pausa a música")) == 1
+    ponte.shutdown()
+
+
+def test_reconhecimento_real_do_microfone_e_entendido(tmp_path):
+    from pestinha.sense.comando_voz import acao_para, extrair_comando
+    assert extrair_comando("Okay, Jorge. Pausar a m'usica.") == "Pausar a m'usica."
+    assert acao_para("pause a m'usica") == {"acao": "musica", "comando": "tocar_pausar"}
+
+
+def test_so_a_palavra_arma_a_escuta_e_o_comando_seguinte_executa(tmp_path):
+    app, ponte, _ = _ponte_com_fluxo(tmp_path)
+    ponte._ouvir_fala("Ok, Jorge.")
+    assert _nos_comando(app, "pausa a música") == []
+    ponte._ouvir_fala("pausa a música")
+    assert len(_nos_comando(app, "pausa a música")) == 1
+    ponte.shutdown()
+
+
+def test_fala_sem_palavra_e_sem_armar_nao_executa(tmp_path):
+    app, ponte, _ = _ponte_com_fluxo(tmp_path)
+    ponte._ouvir_fala("pausa a música")
+    assert _nos_comando(app, "pausa a música") == []
     ponte.shutdown()
