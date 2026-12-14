@@ -232,7 +232,7 @@
   // Encostada no topo ela desliza na horizontal; uma puxada clara para baixo a solta ("desgrudar").
   // Passou de 4 px vira arraste; o clique que vem logo depois é ignorado.
   let arraste = null, arrastou = false;
-  const SEM_ARRASTE = 'button, input, select, textarea, label, a, canvas, iframe, [contenteditable], ' +
+  const SEM_ARRASTE = 'button, input, select, textarea, label, a, summary, details, canvas, iframe, [contenteditable], ' +
     '.trilho, .mensagens, .composer, .falas, .escolha-lista, .reacoes-lista, .regra, .gv-lista';
   nucleo.addEventListener('pointerdown', e => {
     if (e.button !== 0 || arraste || e.target.closest(SEM_ARRASTE)) return;

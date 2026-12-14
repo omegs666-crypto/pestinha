@@ -174,3 +174,10 @@ def test_resposta_por_voz_usa_a_mesma_personalidade_do_chat(tmp_path, monkeypatc
     sistema = enviados[0][0]["content"]
     assert "coach de startup" in sistema and "português do Brasil" in sistema
     ponte.shutdown()
+
+
+def test_summary_do_menu_nao_inicia_arraste_da_ilha():
+    # o ⋮ do chat é um <summary>: sem estar na lista, a ilha captura o ponteiro e o clique nunca chega a ele
+    texto = (ROOT / "pestinha" / "ui" / "web" / "ilha.js").read_text(encoding="utf-8")
+    bloco = texto[texto.index("const SEM_ARRASTE"):texto.index("nucleo.addEventListener('pointerdown'")]
+    assert "summary" in bloco and "details" in bloco
