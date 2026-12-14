@@ -746,3 +746,18 @@ select { background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 
 /* o pet e o Jorge saem da ilha: ficam no Hub (grupo Personas) */
 #mascote { display: none !important; }
 .hub-pessoa-botoes { display: flex; gap: 6px; flex: none; }
+
+/* centralização: o balão oculto não pode empurrar o orbe (o espaçamento só existe com o balão aberto) */
+.meio { gap: 0; }
+.balao.ativo { margin-left: 10px; }
+/* conversa com o Jorge: núcleo à esquerda, resposta no centro da barra */
+.nucleo.modo-jorge .barra { grid-template-columns: 64px 1fr 64px; }
+.nucleo.modo-jorge .data, .nucleo.modo-jorge .hora { display: none; }
+.nucleo.modo-jorge .meio { display: contents; }
+.nucleo.modo-jorge #orbe { grid-column: 1; justify-self: start; margin-left: 14px; animation: orbe-vivo 1.6s ease-in-out infinite; }
+.nucleo.modo-jorge .balao.ativo { grid-column: 2; justify-self: center; max-width: 100% !important; margin: 0; text-align: center;
+  animation: balao-entra .45s cubic-bezier(.2, .9, .2, 1.2) both; }
+@keyframes orbe-vivo { 0%, 100% { transform: scale(1); filter: brightness(1); } 50% { transform: scale(1.14); filter: brightness(1.25); } }
+@keyframes balao-entra { from { opacity: 0; transform: translateY(6px) scale(.96); } to { opacity: 1; transform: none; } }
+
+.meio .balao:not(.ativo) { display: none; }
