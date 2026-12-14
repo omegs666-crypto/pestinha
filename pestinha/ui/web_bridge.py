@@ -48,7 +48,7 @@ ESTILOS_ILHA = {"classica", "compacta"}
 HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_historico", "ilha_midia",
               "ilha_relogio", "ilha_mascote", "ilha_ocultar_sozinha", "ilha_estilo", "compacta_abas",
               "home_atalhos", "ativo", "inicio_windows", "pet", "travessuras", "memes", "fotos", "bilhetes",
-              "cutucar", "carinho", "arrastar", "pousar_janelas"}
+              "cutucar", "carinho", "arrastar", "pousar_janelas", "escuta_jorge"}
 ABAS_COMPACTA = ("musica", "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
                  "controles", "tempo", "tarefas", "ferramentas", "notificacoes")
 ATALHOS_INICIO = ("monitor", "som", "grade", "fluxos", "cerebro", "painel", "neural", "chat", "musica",
@@ -174,6 +174,7 @@ class Ponte(QObject):
         self._voz_resposta = ""
         self._modelo_voz = ""
         self._pendente_voz = None
+        self._escuta = None
         self._ollama.models_ready.connect(self._guardar_modelos)
         self._timer_insight = QTimer(self)
         self._timer_insight.setInterval(INSIGHT_MS)
@@ -226,6 +227,7 @@ class Ponte(QObject):
         self._timer_falas.start()
         self._timer_midia.start()
         self._pedir_midia()
+        self._sincronizar_escuta()
         self._emitir_estado()
 
     def parar(self):
@@ -261,7 +263,7 @@ class Ponte(QObject):
         self._ollama_narrador.shutdown()
         self._ollama_falas.shutdown()
         self._voz.shutdown()
-        for nome in ("_ouvinte", "_baixador", "_sintetizador", "_baixador_tts"):
+        for nome in ("_ouvinte", "_escuta", "_baixador", "_sintetizador", "_baixador_tts"):
             tarefa = getattr(self, nome, None)
             if tarefa is not None and tarefa.isRunning():
                 tarefa.requestInterruption()
@@ -935,6 +937,7 @@ class Ponte(QObject):
             "permissao_carinho": bool(self.app.perms.get("carinho", True)),
             "arrastar": bool(self.app.perms.get("arrastar", True)),
             "pousar_janelas": bool(self.app.perms.get("pousar_janelas", True)),
+            "escuta_jorge": bool(self.app.perms.get("escuta_jorge", True)),
             "clipboard_historico": bool(self.app.perms.get("clipboard_historico", False)),
             "mente": str((getattr(self.app, "mente", None) or {}).get("nome") or "")[:40]
                      if self.app.perms.get("mente_llm", True) else "",
@@ -1058,6 +1061,7 @@ class Ponte(QObject):
             self._reemitir_midia()
         else:
             self.app.apply_perms({chave: str(valor).lower() in {"1", "true", "sim"}})
+        self._sincronizar_escuta()
         self._emitir_estado()
 
     @Slot(str)
@@ -1141,6 +1145,24 @@ class Ponte(QObject):
         comando = extrair_comando(texto)
         if comando:
             self._executar_comando_voz(comando)
+
+    def _ativacao_voz(self, texto):
+        """A escuta contínua ouviu "Ok Jorge": a mesma trilha da voz pelo botão."""
+        self._voz_para_automacao(texto)
+
+    def _sincronizar_escuta(self):
+        """Liga a escuta contínua se a permissão estiver ligada e o botão de voz não estiver em uso."""
+        ouvindo_pelo_botao = getattr(self, "_ouvinte", None) is not None and self._ouvinte.isRunning()
+        querida = (bool(self.app.perms.get("escuta_jorge", True)) and not self._fechando
+                   and not ouvindo_pelo_botao and ouvir_mod.pronto())
+        ativa = self._escuta is not None and self._escuta.isRunning()
+        if querida and not ativa:
+            self._escuta = ouvir_mod.EscutaContinua(self)
+            self._escuta.ativacao.connect(self._ativacao_voz)
+            self._escuta.erro.connect(self.erro)
+            self._escuta.start()
+        elif not querida and ativa:
+            self._escuta.requestInterruption()
 
     def _executar_comando_voz(self, comando):
         """"Ok Jorge": confirmação pendente, pergunta para o Jorge, ou ação do catálogo (criando o nó)."""
@@ -1400,7 +1422,9 @@ class Ponte(QObject):
         self._ouvinte.transcrito.connect(self.transcrito)
         self._ouvinte.erro.connect(self.erro)
         self._ouvinte.nivel.connect(self.voz_nivel)
+        self._ouvinte.finished.connect(self._sincronizar_escuta)
         self._ouvinte.start()
+        self._sincronizar_escuta()
 
     @Slot(result=str)
     def estado_modelo_voz(self):

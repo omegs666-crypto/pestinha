@@ -16,6 +16,8 @@ import numpy as np
 import requests
 from PySide6.QtCore import QThread, Signal
 
+from .comando_voz import extrair_comando
+
 TAXA = 16_000
 BLOCO = 1_600                       # 0,1 s
 SILENCIO_FIM_S = 1.2
@@ -192,6 +194,31 @@ class Ouvinte(QThread):
             self.erro.emit(mensagem_de_erro(error))
         finally:
             self.estado.emit("pronto")
+
+
+class EscutaContinua(QThread):
+    """Escuta o microfone o tempo todo e só transcreve a fala que começa com "Ok Jorge".
+
+    O áudio fica só na memória, como no ouvinte de aperto. Enquanto você aperta o botão, a Ponte pausa esta escuta.
+    """
+
+    ativacao = Signal(str)          # a frase inteira, que começou com a palavra de ativação
+    erro = Signal(str)
+
+    def run(self):
+        try:
+            import sounddevice as sd
+            with sd.InputStream(samplerate=TAXA, channels=1, dtype="float32", blocksize=BLOCO) as fluxo:
+                blocos = _blocos(fluxo)
+                while not self.isInterruptionRequested():
+                    recorte = gravar(blocos, self.isInterruptionRequested, Recorte())
+                    if not recorte.falando or self.isInterruptionRequested():
+                        continue
+                    texto = transcrever(recorte.fala())
+                    if texto and extrair_comando(texto) is not None:
+                        self.ativacao.emit(texto)
+        except Exception as error:      # microfone ausente ou driver: a escuta para, sem derrubar o app
+            self.erro.emit(mensagem_de_erro(error))
 
 
 class Baixador(QThread):

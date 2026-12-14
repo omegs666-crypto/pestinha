@@ -2,6 +2,7 @@
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -92,4 +93,50 @@ def test_respostas_do_jorge_tambem_sao_faladas(tmp_path, monkeypatch):
     ponte._voz_para_automacao("Ok Jorge, pausa a música")
     assert falas[0] == ("modelo-local", "São quatro.")
     assert falas[-1][1].startswith("Feito") or falas[-1][1].startswith("Criei")
+    ponte.shutdown()
+
+
+def test_escuta_continua_so_liga_com_a_permissao_e_o_modelo_de_voz(tmp_path, monkeypatch):
+    from pestinha.sense import ouvir
+    from pestinha.ui import web_bridge
+    app, ponte, _ = _ponte_com_fluxo(tmp_path)
+    criadas = []
+
+    class Falsa:
+        def __init__(self, parent=None):
+            self.iniciada = False
+            self.ativacao = SimpleNamespace(connect=lambda funcao: None)
+            self.erro = SimpleNamespace(connect=lambda funcao: None)
+            criadas.append(self)
+
+        def start(self):
+            self.iniciada = True
+
+        def isRunning(self):
+            return self.iniciada
+
+        def requestInterruption(self):
+            self.iniciada = False
+
+    monkeypatch.setattr(web_bridge.ouvir_mod, "EscutaContinua", Falsa, raising=False)
+    monkeypatch.setattr(web_bridge.ouvir_mod, "pronto", lambda *a, **k: True)
+    app.perms["escuta_jorge"] = False
+    ponte._sincronizar_escuta()
+    assert criadas == []
+    app.perms["escuta_jorge"] = True
+    ponte._sincronizar_escuta()
+    assert len(criadas) == 1 and criadas[0].iniciada
+    ponte.hub_definir("escuta_jorge", "false")
+    assert not criadas[0].iniciada and app.perms["escuta_jorge"] is False
+    monkeypatch.setattr(web_bridge.ouvir_mod, "pronto", lambda *a, **k: False)
+    app.perms["escuta_jorge"] = True
+    ponte._sincronizar_escuta()
+    assert len(criadas) == 1
+    ponte.shutdown()
+
+
+def test_ativacao_da_escuta_continua_executa_o_comando(tmp_path):
+    app, ponte, _ = _ponte_com_fluxo(tmp_path)
+    ponte._ativacao_voz("Ok Jorge, pausa a música")
+    assert len(_nos_comando(app, "pausa a música")) == 1
     ponte.shutdown()
