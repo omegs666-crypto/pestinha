@@ -457,3 +457,8 @@ def test_pedido_de_acao_digitado_no_chat_executa_em_vez_de_conversar(tmp_path, m
 def test_temporizador_da_ilha_so_aparece_no_menu_hub():
     js = (ROOT / "pestinha" / "ui" / "web" / "ilha.js").read_text(encoding="utf-8")
     assert "contagem.hidden = vista !== 'hub';" in js
+
+
+def test_barra_de_tempo_comeca_escondida_na_ilha():
+    html = (ROOT / "pestinha" / "ui" / "web" / "index.html").read_text(encoding="utf-8")
+    assert 'id="contagem" aria-hidden="true" hidden' in html
