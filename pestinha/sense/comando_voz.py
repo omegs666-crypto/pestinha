@@ -74,3 +74,17 @@ def acao_para(comando):
             return {"acao": "musica", "comando": "anterior"}
         return {"acao": "musica", "comando": "tocar_pausar"}
     return None
+
+
+DESCANSO = {"pode dormir", "pode descansar", "pode parar", "tchau", "encerra"}
+TAREFAS = {"analisa", "analise", "analisar", "resuma", "resumir", "revise", "revisar", "organize", "organizar",
+           "leia", "le"}
+
+
+def eh_descanso(comando):
+    return normalizado(comando) in DESCANSO
+
+
+def eh_tarefa(comando):
+    palavras = normalizado(comando).split()
+    return bool(palavras) and palavras[0] in TAREFAS

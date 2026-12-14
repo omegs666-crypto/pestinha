@@ -181,3 +181,61 @@ def test_summary_do_menu_nao_inicia_arraste_da_ilha():
     texto = (ROOT / "pestinha" / "ui" / "web" / "ilha.js").read_text(encoding="utf-8")
     bloco = texto[texto.index("const SEM_ARRASTE"):texto.index("nucleo.addEventListener('pointerdown'")]
     assert "summary" in bloco and "details" in bloco
+
+
+def _conversa_com_stub(tmp_path, monkeypatch):
+    app, ponte, avisos = _ponte_com_fluxo(tmp_path)
+    ponte._modelos = ["modelo-local"]
+    enviados = []
+    monkeypatch.setattr(ponte._ollama_voz, "chat_stream_async", lambda modelo, msgs: enviados.append(msgs))
+    return app, ponte, avisos, enviados
+
+
+def test_conversa_continua_sem_a_palavra_e_lembra_do_que_foi_dito(tmp_path, monkeypatch):
+    app, ponte, avisos, enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    ponte._ouvir_fala("Ok Jorge, o que é um buraco negro?")
+    ponte._voz_token("Uma região de gravidade extrema.")
+    ponte._voz_fim()
+    ponte._falando_ate = 0.0                                  # o Jorge terminou de falar
+    ponte._ouvir_fala("e a Lua, tem algo assim?")
+    ultimas = enviados[-1]
+    assert ultimas[-1] == {"role": "user", "content": "e a Lua, tem algo assim?"}
+    assert {"role": "user", "content": "o que é um buraco negro?"} in ultimas
+    assert {"role": "assistant", "content": "Uma região de gravidade extrema."} in ultimas
+    ponte.shutdown()
+
+
+def test_sem_conversa_aberta_fala_sem_palavra_nao_vai_ao_jorge(tmp_path, monkeypatch):
+    app, ponte, avisos, enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    ponte._ouvir_fala("bom dia, tudo bem com você")
+    assert enviados == []
+    ponte.shutdown()
+
+
+def test_analisar_arquivos_abre_sessao_ate_pode_dormir(tmp_path, monkeypatch):
+    app, ponte, avisos, enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    ponte._ouvir_fala("Ok Jorge, analise os arquivos da pasta de testes")
+    assert ponte._sessao_tarefa is True and enviados
+    ponte._voz_token("Certo, pode me mostrar o primeiro.")
+    ponte._voz_fim()
+    ponte._falando_ate = 0.0
+    ponte._ouvir_fala("o primeiro é o relatório de vendas")
+    assert enviados[-1][-1]["content"] == "o primeiro é o relatório de vendas"
+    ponte._ouvir_fala("Ok Jorge, pode dormir")
+    assert ponte._sessao_tarefa is False and ponte._conversa_ate == 0.0 and ponte._historico_voz == []
+    ponte._ouvir_fala("mais uma coisa")
+    assert len(enviados) == 2
+    ponte.shutdown()
+
+
+def test_nao_responde_a_propria_voz_enquanto_fala(tmp_path, monkeypatch):
+    app, ponte, avisos, enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    ponte._ouvir_fala("Ok Jorge, o que é um buraco negro?")
+    ponte._voz_token("Uma região de gravidade extrema.")
+    ponte._voz_fim()
+    ponte._ouvir_fala("Uma região de gravidade extrema")
+    assert len(enviados) == 1
+    ponte._falando_ate = 0.0
+    ponte._ouvir_fala("e a Lua?")
+    assert len(enviados) == 2
+    ponte.shutdown()

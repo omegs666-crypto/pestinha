@@ -29,7 +29,7 @@ from ..sense import falar as falar_mod
 from ..sense import ouvir as ouvir_mod
 from ..sense.envelope import envelope_wav
 from ..sense.audio import CapturaLoopback
-from ..sense.comando_voz import acao_para, eh_confirmacao, eh_pergunta, extrair_comando
+from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
 
 PERSISTIVEIS = {"layout", "voz"}
@@ -57,6 +57,8 @@ ATALHOS_INICIO = ("monitor", "som", "grade", "fluxos", "cerebro", "painel", "neu
 LETRAS_UIA_INTERVALO_S = 1.0   # releitura da tela de letras do Spotify enquanto toca
 LETRAS_UIA_PRAZO_S = 10.0
 ARMADO_S = 8.0                  # depois de só "Ok Jorge", o próximo comando vale por este tempo
+CONVERSA_S = 120.0              # depois de uma resposta, você pode seguir falando sem "Ok Jorge" por este tempo
+HISTORICO_VOZ = 8              # turnos guardados para a conversa por voz
 LETRAS_UIA_PAUSADO_S = 3.0     # pausado, a linha destacada não anda
 LIMITE_REGIAO = 4_000
 
@@ -177,6 +179,11 @@ class Ponte(QObject):
         self._pendente_voz = None
         self._escuta = None
         self._armado_ate = 0.0
+        self._conversa_ate = 0.0
+        self._sessao_tarefa = False
+        self._historico_voz = []
+        self._turno_voz = None
+        self._falando_ate = 0.0
         self._ollama.models_ready.connect(self._guardar_modelos)
         self._timer_insight = QTimer(self)
         self._timer_insight.setInterval(INSIGHT_MS)
@@ -1149,20 +1156,37 @@ class Ponte(QObject):
             self._executar_comando_voz(comando)
 
     def _ouvir_fala(self, texto):
-        """Cada fala da escuta contínua: "Ok Jorge" com comando executa; só "Ok Jorge" arma por alguns segundos."""
+        """Cada fala da escuta contínua: com "Ok Jorge" age; sem a palavra, só segue uma conversa aberta."""
+        agora = time.monotonic()
         comando = extrair_comando(texto)
         if comando is None:
-            if time.monotonic() >= self._armado_ate:
-                return
-            self._armado_ate = 0.0
-            self.app.disparar_automacao("voz", texto)
-            return self._executar_comando_voz(texto)
+            if agora < self._armado_ate:
+                self._armado_ate = 0.0
+                self.app.disparar_automacao("voz", texto)
+                return self._executar_comando_voz(texto)
+            if agora < self._falando_ate:
+                return None                                       # é a própria voz do Jorge saindo do PC
+            if self._sessao_tarefa or agora < self._conversa_ate:
+                return self._perguntar_jorge(texto)
+            return None
         self._armado_ate = 0.0
         self.app.disparar_automacao("voz", texto)
+        if eh_descanso(comando):
+            return self._dormir_jorge()
         if not comando:
-            self._armado_ate = time.monotonic() + ARMADO_S
+            self._armado_ate = agora + ARMADO_S
             return self._aviso_jorge("Pode falar.")
+        if eh_tarefa(comando):
+            self._sessao_tarefa = True
+            return self._perguntar_jorge(comando)
         self._executar_comando_voz(comando)
+
+    def _dormir_jorge(self):
+        self._sessao_tarefa = False
+        self._conversa_ate = 0.0
+        self._historico_voz = []
+        self._turno_voz = None
+        self._aviso_jorge("Tá bom, fico quieto.")
 
     def _sincronizar_escuta(self):
         """Liga a escuta contínua se a permissão estiver ligada e o botão de voz não estiver em uso."""
@@ -1228,6 +1252,7 @@ class Ponte(QObject):
         return True
 
     def _aviso_jorge(self, texto, tom="calmo"):
+        self._falando_ate = time.monotonic() + min(20.0, 1.5 + len(texto) * 0.08)
         self.aviso.emit(json.dumps({"texto": texto, "tom": tom, "origem": "jorge"}, ensure_ascii=False))
         self.falar_resposta(self._modelo_voz, texto)
 
@@ -1237,10 +1262,12 @@ class Ponte(QObject):
             return self._aviso_jorge("Não tenho um modelo local pronto para responder agora.", tom="alerta")
         self._voz_resposta = ""
         self._modelo_voz = modelo
+        self._turno_voz = pergunta
         curta = {"role": "system", "content": "Responda em no máximo duas frases curtas, em português do Brasil, "
                                               "sem markdown, como se estivesse falando em voz alta."}
         sistema = self._sistema_mente() or {"role": "system", "content": "Você é o Jorge, assistente do Pestinha."}
-        self._ollama_voz.chat_stream_async(modelo, [sistema, curta, {"role": "user", "content": pergunta}])
+        self._ollama_voz.chat_stream_async(modelo, [sistema, curta, *self._historico_voz,
+                                                    {"role": "user", "content": pergunta}])
 
     def _sistema_mente(self, arquivos=False):
         """Personalidade da mente (pets/<pet>/persona_mente.txt) para o chat e para a voz: a mesma pessoa."""
@@ -1263,10 +1290,16 @@ class Ponte(QObject):
     def _voz_fim(self):
         texto, self._voz_resposta = limpar_frase(self._voz_resposta), ""
         if texto:
+            if self._turno_voz:
+                self._historico_voz = (self._historico_voz + [
+                    {"role": "user", "content": self._turno_voz}, {"role": "assistant", "content": texto}])[-HISTORICO_VOZ:]
+            self._conversa_ate = time.monotonic() + CONVERSA_S
             self._aviso_jorge(texto)
+        self._turno_voz = None
 
     def _voz_erro(self, mensagem):
         self._voz_resposta = ""
+        self._turno_voz = None
         self._aviso_jorge("Não consegui responder agora.", tom="alerta")
         log_module.log(f"[jorge-voz] {mensagem}")
 
