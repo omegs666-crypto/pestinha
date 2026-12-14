@@ -48,6 +48,8 @@ def eh_confirmacao(comando):
 
 
 ARTIGOS = {"o", "a", "os", "as", "um", "uma"}
+FUNCOES_VOZ = {"travessuras": "travessuras", "letras": "letras_online", "escuta": "escuta_jorge",
+               "cartao": "ilha_midia", "musica": "ilha_midia"}
 
 
 def _nome_do_app(palavras):
@@ -61,6 +63,12 @@ def acao_para(comando):
     palavras = normalizado(comando).split()
     if not palavras:
         return None
+    if "print" in palavras or ("captura" in palavras and "tela" in palavras):
+        return {"acao": "capturar_tela"}
+    if palavras[0] in {"liga", "ligar", "desliga", "desligar"}:
+        funcao = next((f for p, f in FUNCOES_VOZ.items() if p in palavras), None)
+        if funcao:
+            return {"acao": "hub_alternar", "funcao": funcao, "valor": "true" if palavras[0].startswith("liga") else "false"}
     if palavras[0] in {"fecha", "fechar"}:
         app = _nome_do_app(palavras[1:])
         return {"acao": "fechar_app", "app": app, "sensivel": True} if app else None

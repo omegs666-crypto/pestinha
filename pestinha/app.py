@@ -843,12 +843,32 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
             self.tray.icon.showMessage(cfg["titulo"], cfg["texto"], QSystemTrayIcon.Information, 5000)
         elif acao in ("falar", "falar_voz") and cfg["texto"]:
             self.falar_pet(cfg["texto"], cfg["tom"], voz=acao == "falar_voz", forcar=True)
+        elif acao == "capturar_tela":
+            self._salvar_print_da_tela()
+        elif acao == "hub_alternar":
+            self.apply_perms({cfg["funcao"]: cfg["valor"] == "true"})
         elif acao == "musica":
             midia.executar(cfg["comando"])
         elif acao == "abrir_app":
             self.automacao_apps.abrir(cfg["app"])
         elif acao == "fechar_app":
             self.automacao_apps.fechar(cfg["app"])
+
+    def _salvar_print_da_tela(self):
+        """Print da tela principal salvo em Imagens/Pestinha (ação "Tirar print da tela" das Automações)."""
+        from datetime import datetime
+        from pathlib import Path
+        from PySide6.QtGui import QGuiApplication
+        try:
+            tela = QGuiApplication.primaryScreen()
+            pasta = Path.home() / "Pictures" / "Pestinha"
+            pasta.mkdir(parents=True, exist_ok=True)
+            destino = pasta / f"print_{datetime.now():%Y%m%d_%H%M%S}.png"
+            if tela is None or not tela.grabWindow(0).save(str(destino), "PNG"):
+                raise RuntimeError("a captura falhou")
+            log(f"[print] salvo em {destino}")
+        except Exception as erro:
+            log(f"[print] não consegui tirar o print: {erro}")
 
     def disparar_automacao(self, evento, texto=""):
         """Um evento local aconteceu (voz, pasta, horário...): as automações ativas que começam nele rodam."""

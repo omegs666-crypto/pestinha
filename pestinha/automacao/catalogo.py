@@ -7,6 +7,8 @@ from ..grafos.motor import Especificacao, Motor
 from ..grafos.persona import TONS
 from . import midia
 
+HUB_VOZ = ["travessuras", "letras_online", "escuta_jorge", "ilha_midia"]
+
 GATILHOS = {"manual": "Teste manual", "horario": "Horário (cada minuto)", "intervalo": "A cada 5 minutos",
             "pasta": "Arquivo novo na pasta", "voz": "Você falou (voz)",
             "comando": "Comando \"Ok Jorge\""}
@@ -25,6 +27,10 @@ ACOES = {
         {"chave": "comando", "rotulo": "Comando", "tipo": "opcao", "opcoes": midia.COMANDOS, "padrao": "tocar_pausar"}]},
     "abrir_app": {"nome": "Abrir aplicativo", "campos": [{"chave": "app", "rotulo": "Aplicativo", "tipo": "app", "padrao": ""}]},
     "fechar_app": {"nome": "Fechar aplicativo", "campos": [{"chave": "app", "rotulo": "Aplicativo", "tipo": "app", "padrao": ""}]},
+    "capturar_tela": {"nome": "Tirar print da tela", "campos": []},
+    "hub_alternar": {"nome": "Ligar ou desligar uma função", "campos": [
+        {"chave": "funcao", "rotulo": "Função", "tipo": "opcao", "opcoes": HUB_VOZ, "padrao": "travessuras"},
+        {"chave": "valor", "rotulo": "Valor", "tipo": "opcao", "opcoes": ["true", "false"], "padrao": "true"}]},
 }
 EXEMPLO = {
     "versao": 2, "ativo": False,

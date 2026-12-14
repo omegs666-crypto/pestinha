@@ -380,3 +380,15 @@ def test_comando_com_dois_passos_vira_duas_acoes(tmp_path, monkeypatch):
     assert len(_nos_comando(app, "pausa a música")) == 1
     assert len(_nos_comando(app, "abre o calendário")) == 1
     ponte.shutdown()
+
+
+def test_print_e_ligar_funcao_do_hub_viram_acoes(tmp_path, monkeypatch):
+    from pestinha.sense.comando_voz import acao_para
+    assert acao_para("tira um print") == {"acao": "capturar_tela"}
+    assert acao_para("captura a tela") == {"acao": "capturar_tela"}
+    assert acao_para("liga as travessuras") == {"acao": "hub_alternar", "funcao": "travessuras", "valor": "true"}
+    assert acao_para("desliga o cartão de música") == {"acao": "hub_alternar", "funcao": "ilha_midia", "valor": "false"}
+    app, ponte, _avisos, _enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    ponte._ouvir_fala("Ok Jorge, tira um print")
+    assert any(n["config"].get("acao") == "capturar_tela" for n in app.automacao.grafo["nos"])
+    ponte.shutdown()
