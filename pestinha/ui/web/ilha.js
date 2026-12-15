@@ -2788,7 +2788,17 @@
     if (!m || !m.seekavel || !ponte) return;
     ponte.midia_buscar(Number(e.target.value) / 1000 * (Number(m.duracao) || 0), 'mus-' + Date.now());
   });
-  $$('#mus [data-midia]').forEach(b => b.addEventListener('click', () => { if (ponte) ponte.midia_comando(b.dataset.midia); }));
+  $$('#mus [data-midia]').forEach(b => b.addEventListener('click', () => {
+    // resposta imediata: o relógio para (ou volta) já, sem esperar a próxima leitura do Windows
+    if (midiaAtual && b.dataset.midia === 'tocar_pausar') {
+      midiaAtual.posicao = posicaoMidiaAgora(midiaAtual);
+      midiaAtual.tocando = !midiaAtual.tocando;
+      const agoraClique = performance.now();
+      midiaAtualizadaEm = agoraClique;
+      pintarMidia();
+    }
+    if (ponte) ponte.midia_comando(b.dataset.midia);
+  }));
   $('#mus-cc').addEventListener('click', () => { if (ponte && midiaAtual) ponte.acao('letras_online', !midiaAtual.letras_online); });
   $('#mus-exp').addEventListener('click', () => {
     musicaLetraAberta = !musicaLetraAberta;
