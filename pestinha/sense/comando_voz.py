@@ -76,7 +76,8 @@ def acao_para(comando):
     if palavras[0] in {"abre", "abrir"}:
         app = _nome_do_app(palavras[1:])
         return {"acao": "abrir_app", "app": app, "sensivel": False} if app else None
-    if PALAVRAS_MUSICA.intersection(palavras):
+    verbo_musica = palavras[0] in {"pausa", "pause", "toca", "tocar", "play", "proxima", "pula", "pular", "anterior", "para", "parar"}
+    if ("musica" in palavras) or (verbo_musica and PALAVRAS_MUSICA.intersection(palavras)):
         if {"proxima", "pula", "pular"}.intersection(palavras):
             return {"acao": "musica", "comando": "proxima"}
         if "anterior" in palavras:
@@ -152,3 +153,14 @@ def resposta_acao(acao, criou=False):
     else:
         texto = "Feito."
     return texto + " Também criei esse comando no Fluxos para repetir depois." if criou else texto
+
+
+VERBOS_DE_ACAO = {"faz", "faca", "abre", "abra", "fecha", "feche", "liga", "ligue", "desliga", "desligue", "tira",
+                  "tire", "toca", "toque", "pausa", "pause", "pula", "pule", "cria", "crie", "envia", "envie",
+                  "manda", "mande", "mostra", "mostre", "salva", "salve", "apaga", "apague", "muda", "mude"}
+
+
+def eh_pedido_de_acao(comando):
+    """Frase que começa com verbo de ação (faz, envia, cria...) e não é pergunta: é pedido para o Núcleo fazer."""
+    palavras = normalizado(comando).split()
+    return bool(palavras) and palavras[0] in VERBOS_DE_ACAO and not eh_pergunta(comando)

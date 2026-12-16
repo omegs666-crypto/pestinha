@@ -500,3 +500,19 @@ def test_catalogo_de_funcoes_cobre_as_chaves_do_hub():
     assert descricao("inexistente") == ""
     assert {"abrir_app", "fechar_app", "capturar_tela"} <= set(FUNCOES)
     assert HUB_CHAVES & {"travessuras", "escuta_jorge", "letras_online", "ilha_midia"} == {"travessuras", "escuta_jorge", "letras_online", "ilha_midia"}
+
+
+def test_pedido_de_acao_que_nao_sabe_fazer_vira_registro_sem_conversa(tmp_path, monkeypatch):
+    app, ponte, avisos, enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    ponte._ouvir_fala("Ok Nucleo, envia o relatório para a Ana")
+    assert enviados == []
+    assert ponte._pedidos_nao_atendidos == ["envia o relatório para a Ana"]
+    assert "Anotei" in avisos[-1]["texto"]
+    ponte.shutdown()
+
+
+def test_acoes_executadas_ficam_na_auditoria(tmp_path, monkeypatch):
+    app, ponte, _avisos, _enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    ponte._ouvir_fala("Ok Nucleo, pausa a música")
+    assert ponte._auditoria and ponte._auditoria[-1]["acao"] == "musica"
+    ponte.shutdown()

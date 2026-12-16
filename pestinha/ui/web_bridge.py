@@ -32,7 +32,7 @@ from ..sense.envelope import envelope_wav
 from ..sense.audio import CapturaLoopback
 from ..sense.documentos import extrair_texto
 from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
-from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz, resposta_acao, tirar_endereco
+from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz, resposta_acao, tirar_endereco, eh_pedido_de_acao
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
 
 PERSISTIVEIS = {"layout", "voz"}
@@ -191,6 +191,8 @@ class Ponte(QObject):
         self._conversa_ate = 0.0
         self._sessao_tarefa = False
         self._ultima_resposta_acao = ""
+        self._pedidos_nao_atendidos = []
+        self._auditoria = []
         self._historico_voz = []
         self._turno_voz = None
         self._falando_ate = 0.0
@@ -1277,6 +1279,10 @@ class Ponte(QObject):
                 self._executar_comando_voz(passo)
             return
         acao = acao_para(comando)
+        if acao is None and eh_pedido_de_acao(comando):
+            # MUSE: pedido de ação que o Núcleo ainda não sabe fazer vira registro, não conversa
+            self._pedidos_nao_atendidos.append(comando)
+            return self._aviso_jorge("Ainda não sei fazer isso. Anotei o pedido para você decidir criar a ação.")
         if acao is None:
             return self._perguntar_jorge(comando)
         if acao.get("sensivel"):
@@ -1306,12 +1312,19 @@ class Ponte(QObject):
             # mesma intenção, outra frase: reaproveita o nó que já existe (não cria fluxo novo)
             self.app._executar_acao_automacao(cfg, {})
             self._ultima_resposta_acao = resposta_acao(cfg, False)
+            self._registrar_auditoria(cfg, self._ultima_resposta_acao)
             return self._aviso_jorge(self._ultima_resposta_acao)
         criou = self._garantir_no_voz(comando, cfg)
         if self.app.disparar_automacao("comando", comando):
             self._ultima_resposta_acao = resposta_acao(cfg, criou)
+            self._registrar_auditoria(cfg, self._ultima_resposta_acao)
             return self._aviso_jorge(self._ultima_resposta_acao)
         self._aviso_jorge("O fluxo de comandos está desligado. Ligue no Fluxos para eu executar.", tom="alerta")
+
+    def _registrar_auditoria(self, cfg, resultado):
+        self._auditoria = (self._auditoria + [{"acao": cfg.get("acao"), "detalhe": {k: v for k, v in cfg.items() if k != "acao"},
+                                              "resultado": resultado, "quando": time.strftime("%H:%M:%S")}])[-100:]
+        log_module.log(f"[nucleo] {cfg.get('acao')}: {resultado}")
 
     def _no_voz_existente(self, cfg):
         return any(n["tipo"] == "acao" and n["config"] == cfg for n in self.app.automacao.grafo["nos"])
