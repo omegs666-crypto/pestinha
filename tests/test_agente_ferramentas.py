@@ -105,3 +105,15 @@ def test_plano_roda_livres_e_para_no_passo_que_pede_permissao(tmp_path, monkeypa
     resultados2, pendente2 = executar_plano_com_pausa(reg, pendente, aprovar=True)
     assert pendente2 == [] and feitos[-2:] == [{"acao": "fechar_app", "app": "calculadora"}, {"acao": "musica", "comando": "anterior"}]
     ponte.shutdown()
+
+
+def test_prompt_de_plano_lista_so_ferramentas_registradas(tmp_path):
+    from tests.test_jorge_voz import _ponte_com_fluxo
+    from pestinha.automacao.ferramentas_agente import construir_registro_completo, prompt_plano
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    reg = construir_registro_completo(ponte, executor=lambda cfg: "ok")
+    mensagens = prompt_plano("pausa a música e lista as funções", reg)
+    texto = " ".join(m["content"] for m in mensagens)
+    assert "musica_controlar" in texto and "listar_funcoes" in texto and '"passos"' in texto
+    assert mensagens[-1] == {"role": "user", "content": "pausa a música e lista as funções"}
+    ponte.shutdown()

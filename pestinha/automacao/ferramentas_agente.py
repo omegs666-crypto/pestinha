@@ -117,3 +117,13 @@ def executar_plano_com_pausa(registro, passos, aprovar=False):
         resultados.extend(parcial)
         faltam = faltam[1:]
     return resultados, faltam
+
+
+def prompt_plano(pedido, registro):
+    """Mensagens para o modelo local montar um plano só com as ferramentas do registro."""
+    linhas = [f'- {nome}: {registro.obter(nome)["descricao"]} (permissão: {registro.obter(nome)["nivel"]})'
+              for nome in registro.nomes()]
+    sistema = ("Você planeja tarefas do app Pestinha. Responda somente JSON no formato "
+               '{"passos": [{"ferramenta": "nome", "args": {}}]}. Use apenas as ferramentas abaixo. '
+               'Se nenhuma servir, responda {"passos": []}.\nFerramentas:\n' + "\n".join(linhas))
+    return [{"role": "system", "content": sistema}, {"role": "user", "content": pedido}]

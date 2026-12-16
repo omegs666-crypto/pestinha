@@ -12,3 +12,4 @@
   Todas passam pelo mesmo executor de ações do Núcleo.
 - `plano_do_modelo`: lê o JSON `{"passos": [...]}` do modelo; formato inválido vira plano vazio.
 - `executar_plano_com_pausa`: roda os passos livres e para no primeiro que pede permissão; com `aprovar=True`, segue.
+- `prompt_plano`: mensagens para o modelo local montar o plano só com as ferramentas do registro.
