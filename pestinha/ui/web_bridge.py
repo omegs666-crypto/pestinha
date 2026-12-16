@@ -32,6 +32,8 @@ from ..sense.envelope import envelope_wav
 from ..sense.audio import CapturaLoopback
 from ..sense.documentos import extrair_texto
 from ..sense.intencao import interpretar_resposta, prompt_intencao
+from ..compacta import notas as notas_arquivo
+from ..compacta.lembretes import Lembretes
 from ..automacao.ferramentas_agente import (construir_registro_completo, executar_plano_com_pausa, plano_do_modelo,
                                             prompt_plano, parar_agente, validar_cfg, executar_plano, NIVEIS as NIVEIS_AGENTE)
 from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
@@ -1415,6 +1417,24 @@ class Ponte(QObject):
         proximo = registro.obter(faltam[0]["ferramenta"])["descricao"]
         return self._aviso_jorge(f"{texto} Quer que eu continue? Próximo passo: {proximo}", confirmar=True)
 
+    def _evento_agente(self, cfg):
+        item = Lembretes(Path(self.app.paths.memory) / "lembretes.json").adicionar(str(cfg.get("texto", "")))
+        if not item:
+            return "Não entendi a data e a hora do evento."
+        return f"Marquei: {item['texto']} para {item['quando'].replace('T', ' ')}."
+
+    def _notas_agente(self, cfg):
+        arquivo = Path(self.app.paths.memory) / "notas.md"
+        if cfg["acao"] == "notas_ler":
+            atual = notas_arquivo.ler(arquivo).strip()
+            return f"Suas notas: {atual[:400]}" if atual else "Suas notas estão vazias."
+        anotacao = " ".join(str(cfg.get("texto", "")).split())[:300]
+        if not anotacao:
+            return "Diga o que devo anotar."
+        atual = notas_arquivo.ler(arquivo).rstrip()
+        notas_arquivo.gravar(arquivo, (atual + chr(10) if atual else "") + f"- {anotacao}" + chr(10))
+        return f"Anotei: {anotacao}."
+
     def _niveis_agente(self):
         try:
             dados = json.loads(str(self.app.perms.get("agente_niveis", "") or "{}"))
@@ -1423,6 +1443,14 @@ class Ponte(QObject):
         return dados if isinstance(dados, dict) else {}
 
     def _executar_cfg_plano(self, cfg):
+        if cfg.get("acao") == "evento_criar":
+            texto = self._evento_agente(cfg)
+            self._registrar_auditoria(cfg, texto)
+            return texto
+        if cfg.get("acao") in ("notas_ler", "notas_anotar"):
+            texto = self._notas_agente(cfg)
+            self._registrar_auditoria(cfg, texto)
+            return texto
         if cfg.get("acao") == "abrir_aba":
             aba = cfg.get("aba")
             if aba not in ABAS_COMPACTA:

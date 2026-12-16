@@ -21,3 +21,8 @@
   wallpapers, clipboard, controles, tempo, tarefas, notificações, música, ferramentas).
   Só funciona com a ilha no modo compacto. Cache de `ilha.js`: `2026-12-16-aba`.
   Testes: `test_ferramenta_abrir_aba_chega_a_pagina`; ilha e voz: 105 passam, 1 falha pré-existente do WebEngine.
+- Notas pelo agente: `notas_ler` (livre) lê `notas.md` da memória; `notas_anotar` (pergunta uma vez) acrescenta
+  uma linha. Testes: `test_agente_anota_e_le_as_notas`.
+- Calendário pelo agente: `evento_criar` (pergunta uma vez) grava um lembrete em `lembretes.json` com a data
+  e hora do texto, usando o mesmo módulo da aba Calendário. Teste: `test_agente_cria_evento_no_calendario`.
+- Testes de voz, comando, intenção, agente e MCP: 78 passam.

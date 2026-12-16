@@ -229,3 +229,30 @@ def test_ferramenta_abrir_aba_chega_a_pagina(tmp_path):
     recusada = ponte._executar_cfg_plano({"acao": "abrir_aba", "aba": "inexistente"})
     assert recebidas == ["notas"] and "aba" in recusada.lower()
     ponte.shutdown()
+
+
+def test_agente_anota_e_le_as_notas(tmp_path):
+    from pestinha.automacao.ferramentas_agente import construir_registro_completo
+    from pestinha.compacta import notas
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    arquivo = Path(app.paths.memory) / "notas.md"
+    assert construir_registro_completo(ponte, executor=ponte._executar_cfg_plano).obter("notas_anotar")["nivel"] == "pergunta_uma_vez"
+    assert "Anotei" in ponte._executar_cfg_plano({"acao": "notas_anotar", "texto": "comprar pão"})
+    assert "comprar pão" in notas.ler(arquivo)
+    ponte._executar_cfg_plano({"acao": "notas_anotar", "texto": "ligar pro Pedro"})
+    lido = ponte._executar_cfg_plano({"acao": "notas_ler"})
+    assert "comprar pão" in lido and "ligar pro Pedro" in lido
+    assert "Diga" in ponte._executar_cfg_plano({"acao": "notas_anotar", "texto": "  "})
+    ponte.shutdown()
+
+
+def test_agente_cria_evento_no_calendario(tmp_path):
+    import json
+    from pestinha.automacao.ferramentas_agente import construir_registro_completo
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    assert construir_registro_completo(ponte, executor=ponte._executar_cfg_plano).obter("evento_criar")["nivel"] == "pergunta_uma_vez"
+    assert "Marquei" in ponte._executar_cfg_plano({"acao": "evento_criar", "texto": "reunião amanhã às 15h"})
+    itens = json.loads((Path(app.paths.memory) / "lembretes.json").read_text(encoding="utf-8"))
+    assert any("reunião" in i["texto"] for i in (itens["itens"] if isinstance(itens, dict) else itens))
+    assert "Não entendi" in ponte._executar_cfg_plano({"acao": "evento_criar", "texto": "   "})
+    ponte.shutdown()
