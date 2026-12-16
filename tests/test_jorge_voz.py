@@ -34,6 +34,7 @@ def _ponte_com_fluxo(tmp_path):
     QApplication.instance() or QApplication([])
     app = FakeApp(tmp_path)
     app.disparar_automacao = lambda evento, texto="": app.automacao.disparar(evento, {"evento": evento, "texto": texto})
+    app._executar_acao_automacao = lambda cfg, contexto: None
     ponte = Ponte(app)
     ponte.falar_resposta = lambda modelo, texto: None           # teste não fala em voz alta
     avisos = []
@@ -476,3 +477,16 @@ def test_pet_e_jorge_animados_nos_cartoes_do_inicio():
     css = (ROOT / "pestinha" / "ui" / "web" / "ilha.css").read_text(encoding="utf-8")
     assert "montarPersonasNoInicio" in js and ".c-bryan .atalho-icone" in js and ".c-jorge .atalho-icone" in js
     assert ".c-bryan #mascote" in css and ".c-jorge #jorge-slot-ilha" in css
+
+
+def test_frases_diferentes_da_mesma_intencao_usam_um_no_so(tmp_path, monkeypatch):
+    app, ponte, _avisos, _enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    executadas = []
+    app._executar_acao_automacao = lambda cfg, contexto: executadas.append(cfg)
+    ponte._ouvir_fala("Ok Nucleo, pausa a música")
+    ponte._ouvir_fala("Ok Nucleo, toca música")
+    ponte._ouvir_fala("Ok Nucleo, para a música")
+    nos_musica = [n for n in app.automacao.grafo["nos"] if n["id"].startswith("voz-") and n["tipo"] == "acao" and n["config"].get("acao") == "musica"]
+    assert len(nos_musica) == 1
+    assert len(executadas) == 2 and all(c == {"acao": "musica", "comando": "tocar_pausar"} for c in executadas)
+    ponte.shutdown()

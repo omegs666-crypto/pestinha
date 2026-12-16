@@ -1302,11 +1302,19 @@ class Ponte(QObject):
 
     def _agir_voz(self, acao, comando):
         cfg = {k: v for k, v in acao.items() if k != "sensivel"}
+        if self._no_voz_existente(cfg) and self.app.automacao.grafo.get("ativo"):
+            # mesma intenção, outra frase: reaproveita o nó que já existe (não cria fluxo novo)
+            self.app._executar_acao_automacao(cfg, {})
+            self._ultima_resposta_acao = resposta_acao(cfg, False)
+            return self._aviso_jorge(self._ultima_resposta_acao)
         criou = self._garantir_no_voz(comando, cfg)
         if self.app.disparar_automacao("comando", comando):
             self._ultima_resposta_acao = resposta_acao(cfg, criou)
             return self._aviso_jorge(self._ultima_resposta_acao)
         self._aviso_jorge("O fluxo de comandos está desligado. Ligue no Fluxos para eu executar.", tom="alerta")
+
+    def _no_voz_existente(self, cfg):
+        return any(n["tipo"] == "acao" and n["config"] == cfg for n in self.app.automacao.grafo["nos"])
 
     def _garantir_no_voz(self, comando, cfg):
         """Cria, se faltar, o gatilho "comando" com esse texto e a ação; devolve se criou."""
