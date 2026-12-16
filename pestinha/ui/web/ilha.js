@@ -2210,6 +2210,13 @@
   }
   $('#parar-voz').addEventListener('click', pararVoz);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && nivelFalaAte > performance.now()) pararVoz(); });
+  let escAnterior = 0;
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const agora = performance.now();
+    if (agora - escAnterior < 800) { escAnterior = 0; if (ponte) ponte.parar_agente(); }
+    else escAnterior = agora;
+  });
 
   function aoErro(texto) {
     mostrarErro(texto, /desconectad/i.test(texto));

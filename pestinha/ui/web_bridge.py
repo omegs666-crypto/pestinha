@@ -33,7 +33,7 @@ from ..sense.audio import CapturaLoopback
 from ..sense.documentos import extrair_texto
 from ..sense.intencao import interpretar_resposta, prompt_intencao
 from ..automacao.ferramentas_agente import (construir_registro_completo, executar_plano_com_pausa, plano_do_modelo,
-                                            prompt_plano, validar_cfg)
+                                            prompt_plano, parar_agente, validar_cfg)
 from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
 from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz, resposta_acao, tirar_endereco, eh_pedido_de_acao
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
@@ -1302,6 +1302,13 @@ class Ponte(QObject):
     def dormir_chat(self):
         """Pedido de silêncio digitado no chat (a interface já respondeu): o Jorge fica quieto."""
         self._dormir_jorge()
+
+    @Slot()
+    def parar_agente(self):
+        """Esc duas vezes: para o plano em andamento e descarta a confirmação pendente."""
+        parar_agente()
+        self._plano_pendente = None
+        self._aviso_jorge("Parei tudo.")
 
     @Slot(bool)
     def confirmar_voz(self, sim):

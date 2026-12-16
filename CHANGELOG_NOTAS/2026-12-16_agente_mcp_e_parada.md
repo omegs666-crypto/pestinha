@@ -6,3 +6,6 @@
   enquanto parado, o laço não executa passos (todos voltam como "parado").
 - Testes: `tests/test_servidor_mcp.py` (2), `tests/test_agente_ferramentas.py` (incluindo parada).
 - Ainda não ligado: a parada ao Esc duas vezes na tela, e o servidor MCP não sobe como processo junto do app.
+- Esc duas vezes (em menos de 800 ms) na ilha chama `ponte.parar_agente()`: para o plano em andamento,
+  descarta a confirmação pendente e avisa "Parei tudo.". Cache do `ilha.js` atualizado para `2026-12-16-esc`.
+- Teste: `test_parar_no_chat_para_o_plano_e_avisa`. Ainda não testado com a tecla no app em execução.

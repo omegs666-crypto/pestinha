@@ -177,3 +177,16 @@ def test_parada_de_emergencia_impede_os_proximos_passos():
         liberar_agente()
     assert feitos == [] and all(r["motivo"] == "parado" for r in resultados)
     assert len(executar_plano(reg, [{"ferramenta": "contar", "args": {}}], pedir_permissao=lambda n, v: True)) == 1
+
+
+def test_parar_no_chat_para_o_plano_e_avisa(tmp_path):
+    from pestinha.automacao.ferramentas_agente import PARADA, liberar_agente
+    app, ponte, avisos = _ponte_com_fluxo(tmp_path)
+    ponte._plano_pendente = (None, [{"ferramenta": "x", "args": {}}], "pedido")
+    ponte.parar_agente()
+    try:
+        assert PARADA.is_set() and ponte._plano_pendente is None
+        assert avisos[-1]["texto"] == "Parei tudo."
+    finally:
+        liberar_agente()
+    ponte.shutdown()
