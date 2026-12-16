@@ -1,6 +1,18 @@
 """Ferramentas do agente: cada uma tem nome, descrição e nível de permissão. O laço só roda o que a permissão libera."""
 
+import threading
+
 NIVEIS = ("livre", "pergunta_uma_vez", "sempre")
+PARADA = threading.Event()
+
+
+def parar_agente():
+    """Esc duas vezes (ou pânico): interrompe o plano antes do próximo passo."""
+    PARADA.set()
+
+
+def liberar_agente():
+    PARADA.clear()
 
 
 class Registro:
@@ -25,6 +37,9 @@ def executar_plano(registro, passos, pedir_permissao, limite=8):
     aprovadas = set()
     for passo in passos[:limite]:
         nome = passo.get("ferramenta")
+        if PARADA.is_set():
+            resultados.append({"ferramenta": nome, "ok": False, "motivo": "parado"})
+            continue
         ferramenta = registro.obter(nome)
         if ferramenta is None:
             resultados.append({"ferramenta": nome, "ok": False, "motivo": "ferramenta desconhecida"})

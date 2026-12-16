@@ -163,3 +163,17 @@ def test_plano_invalido_vira_pedido_anotado(tmp_path):
     assert "faz algo estranho" in ponte._pedidos_nao_atendidos
     assert ponte._plano_pendente is None
     ponte.shutdown()
+
+
+def test_parada_de_emergencia_impede_os_proximos_passos():
+    from pestinha.automacao.ferramentas_agente import parar_agente, liberar_agente
+    feitos = []
+    reg = Registro()
+    reg.adicionar("contar", "Conta.", "livre", lambda: feitos.append(1) or "ok")
+    parar_agente()
+    try:
+        resultados = executar_plano(reg, [{"ferramenta": "contar", "args": {}}] * 3, pedir_permissao=lambda n, v: True)
+    finally:
+        liberar_agente()
+    assert feitos == [] and all(r["motivo"] == "parado" for r in resultados)
+    assert len(executar_plano(reg, [{"ferramenta": "contar", "args": {}}], pedir_permissao=lambda n, v: True)) == 1
