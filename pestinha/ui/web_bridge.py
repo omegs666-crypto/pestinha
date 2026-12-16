@@ -33,7 +33,7 @@ from ..sense.audio import CapturaLoopback
 from ..sense.documentos import extrair_texto
 from ..sense.intencao import interpretar_resposta, prompt_intencao
 from ..automacao.ferramentas_agente import (construir_registro_completo, executar_plano_com_pausa, plano_do_modelo,
-                                            prompt_plano, parar_agente, validar_cfg)
+                                            prompt_plano, parar_agente, validar_cfg, executar_plano)
 from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
 from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz, resposta_acao, tirar_endereco, eh_pedido_de_acao
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
@@ -1384,14 +1384,17 @@ class Ponte(QObject):
             self._pedidos_nao_atendidos.append(comando)
             return self._aviso_jorge("Ainda não sei fazer isso. Anotei o pedido para você decidir criar a ação.")
         registro = construir_registro_completo(self, executor=self._executar_cfg_plano)
-        resultados, faltam = executar_plano_com_pausa(registro, passos)
-        return self._dizer_plano(registro, comando, resultados, faltam)
+        nomes = [registro.obter(p["ferramenta"])["descricao"].rstrip(".") for p in passos if registro.obter(p["ferramenta"])]
+        self._plano_pendente = (registro, passos, comando, True)
+        return self._aviso_jorge("Vou fazer: " + "; ".join(nomes) + ". Quer que eu faça?", confirmar=True)
 
     def _continuar_plano(self, sim):
-        registro, faltam, pedido = self._plano_pendente
+        registro, faltam, pedido, previa = self._plano_pendente
         self._plano_pendente = None
         if not sim:
             return self._aviso_jorge("Cancelado.")
+        if previa:
+            return self._dizer_plano(registro, pedido, executar_plano(registro, faltam, pedir_permissao=lambda n, v: True), [])
         resultados, faltam = executar_plano_com_pausa(registro, faltam, aprovar=True)
         return self._dizer_plano(registro, pedido, resultados, faltam)
 
@@ -1402,7 +1405,7 @@ class Ponte(QObject):
         texto = " ".join(partes) or "Não executei nada."
         if not faltam:
             return self._aviso_jorge(texto)
-        self._plano_pendente = (registro, faltam, pedido)
+        self._plano_pendente = (registro, faltam, pedido, False)
         proximo = registro.obter(faltam[0]["ferramenta"])["descricao"]
         return self._aviso_jorge(f"{texto} Quer que eu continue? Próximo passo: {proximo}", confirmar=True)
 

@@ -9,3 +9,7 @@
 - Esc duas vezes (em menos de 800 ms) na ilha chama `ponte.parar_agente()`: para o plano em andamento,
   descarta a confirmação pendente e avisa "Parei tudo.". Cache do `ilha.js` atualizado para `2026-12-16-esc`.
 - Teste: `test_parar_no_chat_para_o_plano_e_avisa`. Ainda não testado com a tecla no app em execução.
+- Prévia do plano: o Núcleo diz "Vou fazer: ..." com todos os passos e só executa depois de Confirmar.
+  Cancelar descarta tudo. Permissões dos passos sensíveis continuam valendo no fluxo de confirmação.
+  Testes: `test_plano_mostra_a_previa_e_nada_roda_antes_da_confirmacao`. Testes de voz, comando,
+  intenção, agente e MCP passaram (74).

@@ -190,3 +190,15 @@ def test_parar_no_chat_para_o_plano_e_avisa(tmp_path):
     finally:
         liberar_agente()
     ponte.shutdown()
+
+
+def test_plano_mostra_a_previa_e_nada_roda_antes_da_confirmacao(tmp_path):
+    app, ponte, avisos = _ponte_com_fluxo(tmp_path)
+    feitos = []
+    ponte._executar_cfg_plano = lambda cfg: feitos.append(cfg) or "ok"
+    ponte._plano_recebido("pula a música e fecha a calculadora", PLANO_MUSICA_E_FECHAR)
+    assert feitos == [] and avisos[-1]["confirmar"] is True
+    assert avisos[-1]["texto"].startswith("Vou fazer:")
+    ponte.confirmar_voz(True)
+    assert len(feitos) == 2 and ponte._plano_pendente is None
+    ponte.shutdown()
