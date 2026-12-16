@@ -31,6 +31,7 @@ from ..sense import ouvir as ouvir_mod
 from ..sense.envelope import envelope_wav
 from ..sense.audio import CapturaLoopback
 from ..sense.documentos import extrair_texto
+from ..sense.intencao import interpretar_resposta, prompt_intencao
 from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
 from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz, resposta_acao, tirar_endereco, eh_pedido_de_acao
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
@@ -110,6 +111,7 @@ class Ponte(QObject):
     modo_jorge = Signal(bool)       # conversa com o Jorge: o verde some e o amarelo anima
     jorge_humor = Signal(str)       # ocioso, escutando, pensando, falando ou erro: anima o Jorge amarelo
     documento_extraido = Signal(str)  # texto de um PDF ou Word enviado ao chat (ou None)
+    intencao_pronta = Signal(str, str)   # (pedido, JSON escolhido pelo modelo) vindo do worker
     chat_voz = Signal(str)          # cada fala da conversa por voz vai para o chat, como se fosse digitada
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
     voz_download = Signal(int)
@@ -193,6 +195,7 @@ class Ponte(QObject):
         self._ultima_resposta_acao = ""
         self._pedidos_nao_atendidos = []
         self._auditoria = []
+        self.intencao_pronta.connect(self._intencao_recebida)
         self._historico_voz = []
         self._turno_voz = None
         self._falando_ate = 0.0
@@ -1280,9 +1283,7 @@ class Ponte(QObject):
             return
         acao = acao_para(comando)
         if acao is None and eh_pedido_de_acao(comando):
-            # MUSE: pedido de ação que o Núcleo ainda não sabe fazer vira registro, não conversa
-            self._pedidos_nao_atendidos.append(comando)
-            return self._aviso_jorge("Ainda não sei fazer isso. Anotei o pedido para você decidir criar a ação.")
+            return self._pedir_intencao(comando)
         if acao is None:
             return self._perguntar_jorge(comando)
         if acao.get("sensivel"):
@@ -1320,6 +1321,40 @@ class Ponte(QObject):
             self._registrar_auditoria(cfg, self._ultima_resposta_acao)
             return self._aviso_jorge(self._ultima_resposta_acao)
         self._aviso_jorge("O fluxo de comandos está desligado. Ligue no Fluxos para eu executar.", tom="alerta")
+
+    def _pedir_intencao(self, comando):
+        """O modelo local escolhe a ação no catálogo, em segundo plano; a página não espera."""
+        modelo = escolher_modelo(self._modelos, self._modelo_preferido)
+        if self.offline or not modelo:
+            return self._intencao_recebida(comando, "")
+        mensagens = prompt_intencao(comando)
+
+        def trabalhar():
+            import json as _json
+            import urllib.request
+            from ..mind.ollama_local import OLLAMA_HOST
+            try:
+                corpo = _json.dumps({"model": modelo, "messages": mensagens, "stream": False, "format": "json"}).encode("utf-8")
+                pedido = urllib.request.Request(f"{OLLAMA_HOST}/api/chat", data=corpo, headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(pedido, timeout=60) as resposta:
+                    texto = _json.loads(resposta.read().decode("utf-8")).get("message", {}).get("content", "")
+            except Exception as erro:
+                log_module.log(f"[nucleo] escolha de ação falhou: {type(erro).__name__}")
+                texto = ""
+            if not self._fechando:
+                self.intencao_pronta.emit(comando, texto)
+
+        threading.Thread(target=trabalhar, daemon=True, name="escolha-acao").start()
+
+    def _intencao_recebida(self, comando, texto):
+        acao = interpretar_resposta(texto)
+        if acao is None:
+            self._pedidos_nao_atendidos.append(comando)
+            return self._aviso_jorge("Ainda não sei fazer isso. Anotei o pedido para você decidir criar a ação.")
+        if acao.get("sensivel"):
+            self._pendente_voz = (acao, comando)
+            return self._aviso_jorge(f"Quer que eu fechar {acao['app']}?", confirmar=True)
+        self._agir_voz(acao, comando)
 
     def _registrar_auditoria(self, cfg, resultado):
         self._auditoria = (self._auditoria + [{"acao": cfg.get("acao"), "detalhe": {k: v for k, v in cfg.items() if k != "acao"},

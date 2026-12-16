@@ -504,6 +504,7 @@ def test_catalogo_de_funcoes_cobre_as_chaves_do_hub():
 
 def test_pedido_de_acao_que_nao_sabe_fazer_vira_registro_sem_conversa(tmp_path, monkeypatch):
     app, ponte, avisos, enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    ponte._modelos = []
     ponte._ouvir_fala("Ok Nucleo, envia o relatório para a Ana")
     assert enviados == []
     assert ponte._pedidos_nao_atendidos == ["envia o relatório para a Ana"]
