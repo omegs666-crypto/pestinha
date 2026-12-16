@@ -47,3 +47,21 @@ def test_permissao_sempre_pergunta_mesmo_depois_de_aprovada_uma_vez():
     passos = [{"ferramenta": "apagar", "args": {}}, {"ferramenta": "apagar", "args": {}}]
     executar_plano(reg, passos, pedir_permissao=lambda nome, nivel: perguntas.append(nome) or True)
     assert perguntas == ["apagar", "apagar"]
+
+
+def test_ferramentas_de_consulta_reais_do_app(tmp_path, monkeypatch):
+    from tests.test_jorge_voz import _ponte_com_fluxo
+    from pestinha.automacao.ferramentas_agente import construir_registro
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    ponte._pedidos_nao_atendidos.append("envia o relatório")
+    ponte._registrar_auditoria({"acao": "musica", "comando": "tocar_pausar"}, "Pronto")
+    reg = construir_registro(ponte)
+    assert {"listar_funcoes", "ver_auditoria", "pedidos_anotados", "musica_atual"} <= set(reg.nomes())
+    assert reg.obter("ver_auditoria")["nivel"] == "livre"
+    res = executar_plano(reg, [{"ferramenta": "pedidos_anotados"}, {"ferramenta": "ver_auditoria"},
+                               {"ferramenta": "listar_funcoes"}], pedir_permissao=lambda n, v: False)
+    assert all(r["ok"] for r in res)
+    assert res[0]["resultado"] == ["envia o relatório"]
+    assert res[1]["resultado"][-1]["acao"] == "musica"
+    assert "musica" in res[2]["resultado"]
+    ponte.shutdown()
