@@ -490,3 +490,13 @@ def test_frases_diferentes_da_mesma_intencao_usam_um_no_so(tmp_path, monkeypatch
     assert len(nos_musica) == 1
     assert len(executadas) == 2 and all(c == {"acao": "musica", "comando": "tocar_pausar"} for c in executadas)
     ponte.shutdown()
+
+
+def test_catalogo_de_funcoes_cobre_as_chaves_do_hub():
+    from pestinha.automacao.funcoes import FUNCOES, descricao
+    from pestinha.ui.web_bridge import HUB_CHAVES
+    assert {"musica", "travessuras", "escuta_jorge", "letras_online", "ilha_midia"} <= set(FUNCOES)
+    assert all(descricao(chave) for chave in FUNCOES)
+    assert descricao("inexistente") == ""
+    assert {"abrir_app", "fechar_app", "capturar_tela"} <= set(FUNCOES)
+    assert HUB_CHAVES & {"travessuras", "escuta_jorge", "letras_online", "ilha_midia"} == {"travessuras", "escuta_jorge", "letras_online", "ilha_midia"}
