@@ -87,10 +87,11 @@ MAPA_ACOES = {
 }
 
 
-def construir_registro_completo(ponte, executor):
+def construir_registro_completo(ponte, executor, niveis=None):
     """Consultas (livres) e ações reais; cada ação é montada e passa pelo mesmo executor do Núcleo."""
     reg = construir_registro(ponte)
     for nome, (_acao, descricao, nivel, montar) in MAPA_ACOES.items():
+        nivel = (niveis or {}).get(nome, nivel)
         reg.adicionar(nome, descricao, nivel, lambda _m=montar, **args: executor(_m(args)))
     return reg
 

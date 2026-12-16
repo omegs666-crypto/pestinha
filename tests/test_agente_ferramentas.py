@@ -202,3 +202,16 @@ def test_plano_mostra_a_previa_e_nada_roda_antes_da_confirmacao(tmp_path):
     ponte.confirmar_voz(True)
     assert len(feitos) == 2 and ponte._plano_pendente is None
     ponte.shutdown()
+
+
+def test_niveis_do_agente_sao_editaveis_pelo_hub(tmp_path):
+    import json
+    from pestinha.automacao.ferramentas_agente import construir_registro_completo
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    ponte.hub_definir("agente_niveis", json.dumps({"fechar_app": "livre", "abrir_app": "inventado", "nao_existe": "livre"}))
+    niveis = ponte._niveis_agente()
+    assert niveis == {"fechar_app": "livre"}
+    reg = construir_registro_completo(ponte, executor=lambda cfg: "ok", niveis=niveis)
+    assert reg.obter("fechar_app")["nivel"] == "livre"
+    assert reg.obter("abrir_app")["nivel"] == "pergunta_uma_vez"
+    ponte.shutdown()

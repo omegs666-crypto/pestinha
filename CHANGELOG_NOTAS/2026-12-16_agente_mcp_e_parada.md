@@ -13,3 +13,6 @@
   Cancelar descarta tudo. Permissões dos passos sensíveis continuam valendo no fluxo de confirmação.
   Testes: `test_plano_mostra_a_previa_e_nada_roda_antes_da_confirmacao`. Testes de voz, comando,
   intenção, agente e MCP passaram (74).
+- Níveis de permissão do agente gravados no Hub (chave `agente_niveis`, JSON). Só ferramentas existentes
+  e níveis válidos são aceitos; o resto é descartado. Teste: `test_niveis_do_agente_sao_editaveis_pelo_hub`.
+  Ainda sem os controles visuais no painel Hub.

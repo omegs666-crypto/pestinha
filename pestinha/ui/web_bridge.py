@@ -33,7 +33,7 @@ from ..sense.audio import CapturaLoopback
 from ..sense.documentos import extrair_texto
 from ..sense.intencao import interpretar_resposta, prompt_intencao
 from ..automacao.ferramentas_agente import (construir_registro_completo, executar_plano_com_pausa, plano_do_modelo,
-                                            prompt_plano, parar_agente, validar_cfg, executar_plano)
+                                            prompt_plano, parar_agente, validar_cfg, executar_plano, NIVEIS as NIVEIS_AGENTE)
 from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
 from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz, resposta_acao, tirar_endereco, eh_pedido_de_acao
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
@@ -54,7 +54,7 @@ ESTILOS_ILHA = {"classica", "compacta"}
 HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_historico", "ilha_midia",
               "ilha_relogio", "ilha_mascote", "ilha_ocultar_sozinha", "ilha_estilo", "compacta_abas",
               "home_atalhos", "ativo", "inicio_windows", "pet", "travessuras", "memes", "fotos", "bilhetes",
-              "cutucar", "carinho", "arrastar", "pousar_janelas", "escuta_jorge"}
+              "cutucar", "carinho", "arrastar", "pousar_janelas", "escuta_jorge", "agente_niveis"}
 ABAS_COMPACTA = ("musica", "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
                  "controles", "tempo", "tarefas", "ferramentas", "notificacoes")
 ATALHOS_INICIO = ("monitor", "som", "grade", "fluxos", "cerebro", "painel", "neural", "chat", "musica",
@@ -1082,6 +1082,11 @@ class Ponte(QObject):
         elif chave == "home_atalhos":
             escolhidos = [atalho for atalho in ATALHOS_INICIO if atalho in str(valor).split(",")]
             self.app.apply_perms({"home_atalhos": ",".join(escolhidos)})
+        elif chave == "agente_niveis":
+            validos = construir_registro_completo(self, executor=lambda cfg: None).nomes()
+            dados = json.loads(str(valor)) if str(valor).strip() else {}
+            limpos = {k: v for k, v in dados.items() if k in validos and v in NIVEIS_AGENTE} if isinstance(dados, dict) else {}
+            self.app.apply_perms({"agente_niveis": json.dumps(limpos, ensure_ascii=False)})
         elif chave == "ilha_estilo":
             self.app.apply_perms({"ilha_estilo": "compacta" if str(valor) == "compacta" else "classica"})
         elif chave == "pet":
@@ -1344,7 +1349,7 @@ class Ponte(QObject):
 
     def _pedir_plano(self, comando):
         """Pedido que não é uma ação única: o modelo monta um plano com as ferramentas do agente."""
-        registro = construir_registro_completo(self, executor=self._executar_cfg_plano)
+        registro = construir_registro_completo(self, executor=self._executar_cfg_plano, niveis=self._niveis_agente())
         self._consultar_modelo(prompt_plano(comando, registro), self.plano_pronto, comando)
 
     def _consultar_modelo(self, mensagens, sinal, comando):
@@ -1383,7 +1388,7 @@ class Ponte(QObject):
         if not passos:
             self._pedidos_nao_atendidos.append(comando)
             return self._aviso_jorge("Ainda não sei fazer isso. Anotei o pedido para você decidir criar a ação.")
-        registro = construir_registro_completo(self, executor=self._executar_cfg_plano)
+        registro = construir_registro_completo(self, executor=self._executar_cfg_plano, niveis=self._niveis_agente())
         nomes = [registro.obter(p["ferramenta"])["descricao"].rstrip(".") for p in passos if registro.obter(p["ferramenta"])]
         self._plano_pendente = (registro, passos, comando, True)
         return self._aviso_jorge("Vou fazer: " + "; ".join(nomes) + ". Quer que eu faça?", confirmar=True)
@@ -1408,6 +1413,13 @@ class Ponte(QObject):
         self._plano_pendente = (registro, faltam, pedido, False)
         proximo = registro.obter(faltam[0]["ferramenta"])["descricao"]
         return self._aviso_jorge(f"{texto} Quer que eu continue? Próximo passo: {proximo}", confirmar=True)
+
+    def _niveis_agente(self):
+        try:
+            dados = json.loads(str(self.app.perms.get("agente_niveis", "") or "{}"))
+        except ValueError:
+            return {}
+        return dados if isinstance(dados, dict) else {}
 
     def _executar_cfg_plano(self, cfg):
         erro = validar_cfg(cfg)
