@@ -7,3 +7,8 @@
 - Próximo: ligar ferramentas reais (música, Hub, auditoria, catálogo) e o modelo como planejador.
 - Ferramentas de consulta ligadas ao app (`construir_registro`): `listar_funcoes`, `ver_auditoria`,
   `pedidos_anotados`, `musica_atual`. Todas livres (só leem). Testes em `tests/test_agente_ferramentas.py`.
+- Ferramentas de ação com permissão (`construir_registro_completo`): `musica_controlar` (livre),
+  `abrir_app` e `capturar_tela` e `hub_alternar` (pergunta uma vez), `fechar_app` (sempre pergunta).
+  Todas passam pelo mesmo executor de ações do Núcleo.
+- `plano_do_modelo`: lê o JSON `{"passos": [...]}` do modelo; formato inválido vira plano vazio.
+- `executar_plano_com_pausa`: roda os passos livres e para no primeiro que pede permissão; com `aprovar=True`, segue.

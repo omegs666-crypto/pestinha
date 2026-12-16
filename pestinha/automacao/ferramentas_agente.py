@@ -55,3 +55,65 @@ def construir_registro(ponte):
     reg.adicionar("musica_atual", "Mostra a música que está tocando no Spotify.", "livre",
                   lambda: {"titulo": (getattr(ponte, "_midia_dados", None) or {}).get("titulo")})
     return reg
+
+
+MAPA_ACOES = {
+    "musica_controlar": ("musica", "Controla a música: tocar ou pausar, próxima ou anterior.", "livre",
+                         lambda args: {"acao": "musica", "comando": args.get("comando", "tocar_pausar")}),
+    "abrir_app": ("abrir_app", "Abre um aplicativo.", "pergunta_uma_vez",
+                  lambda args: {"acao": "abrir_app", "app": str(args.get("app", ""))[:60]}),
+    "fechar_app": ("fechar_app", "Fecha um aplicativo.", "sempre",
+                   lambda args: {"acao": "fechar_app", "app": str(args.get("app", ""))[:60]}),
+    "capturar_tela": ("capturar_tela", "Tira um print da tela.", "pergunta_uma_vez",
+                      lambda args: {"acao": "capturar_tela"}),
+    "hub_alternar": ("hub_alternar", "Liga ou desliga uma função do Hub.", "pergunta_uma_vez",
+                     lambda args: {"acao": "hub_alternar", "funcao": args.get("funcao"),
+                                   "valor": "true" if args.get("valor") in (True, "true") else "false"}),
+}
+
+
+def construir_registro_completo(ponte, executor):
+    """Consultas (livres) e ações reais; cada ação é montada e passa pelo mesmo executor do Núcleo."""
+    reg = construir_registro(ponte)
+    for nome, (_acao, descricao, nivel, montar) in MAPA_ACOES.items():
+        reg.adicionar(nome, descricao, nivel, lambda _m=montar, **args: executor(_m(args)))
+    return reg
+
+
+def plano_do_modelo(texto):
+    """JSON {"passos": [...]} do modelo → lista de passos; formato ruim vira lista vazia."""
+    import json
+    try:
+        dados = json.loads(str(texto))
+    except (ValueError, TypeError):
+        return []
+    passos = dados.get("passos") if isinstance(dados, dict) else None
+    if not isinstance(passos, list):
+        return []
+    saida = []
+    for passo in passos[:8]:
+        if isinstance(passo, dict) and isinstance(passo.get("ferramenta"), str):
+            args = passo.get("args") if isinstance(passo.get("args"), dict) else {}
+            saida.append({"ferramenta": passo["ferramenta"], "args": args})
+    return saida
+
+
+def executar_plano_com_pausa(registro, passos, aprovar=False):
+    """Roda os passos até o primeiro que pede permissão; devolve (resultados, passos que faltam).
+
+    Com aprovar=True, o passo que estava parado é liberado e o plano segue até o fim ou até o próximo pedido.
+    """
+    resultados, faltam = [], list(passos)
+    liberado = False
+    while faltam:
+        passo = faltam[0]
+        ferramenta = registro.obter(passo.get("ferramenta"))
+        precisa = ferramenta is not None and ferramenta["nivel"] != "livre" and not (aprovar and not liberado)
+        if precisa:
+            return resultados, faltam
+        if aprovar:
+            liberado = True
+        parcial = executar_plano(registro, [passo], pedir_permissao=lambda n, v: True)
+        resultados.extend(parcial)
+        faltam = faltam[1:]
+    return resultados, faltam

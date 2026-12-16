@@ -65,3 +65,43 @@ def test_ferramentas_de_consulta_reais_do_app(tmp_path, monkeypatch):
     assert res[1]["resultado"][-1]["acao"] == "musica"
     assert "musica" in res[2]["resultado"]
     ponte.shutdown()
+
+
+def test_ferramentas_de_acao_tem_permissao_certa(tmp_path):
+    from tests.test_jorge_voz import _ponte_com_fluxo
+    from pestinha.automacao.ferramentas_agente import construir_registro_completo
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    chamadas = []
+    reg = construir_registro_completo(ponte, executor=lambda cfg: chamadas.append(cfg) or "feito")
+    assert reg.obter("musica_controlar")["nivel"] == "livre"
+    assert reg.obter("abrir_app")["nivel"] == "pergunta_uma_vez"
+    assert reg.obter("fechar_app")["nivel"] == "sempre"
+    res = executar_plano(reg, [{"ferramenta": "musica_controlar", "args": {"comando": "proxima"}}],
+                         pedir_permissao=lambda n, v: False)
+    assert res[0]["ok"] is True and chamadas == [{"acao": "musica", "comando": "proxima"}]
+    ponte.shutdown()
+
+
+def test_plano_do_modelo_vira_passos_validos():
+    from pestinha.automacao.ferramentas_agente import plano_do_modelo
+    texto = '{"passos": [{"ferramenta": "musica_controlar", "args": {"comando": "proxima"}}, {"ferramenta": "inventada"}]}'
+    passos = plano_do_modelo(texto)
+    assert passos == [{"ferramenta": "musica_controlar", "args": {"comando": "proxima"}}, {"ferramenta": "inventada", "args": {}}]
+    assert plano_do_modelo("não é json") == []
+
+
+def test_plano_roda_livres_e_para_no_passo_que_pede_permissao(tmp_path, monkeypatch):
+    from tests.test_jorge_voz import _ponte_com_fluxo
+    from pestinha.automacao.ferramentas_agente import construir_registro_completo, executar_plano_com_pausa
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    feitos = []
+    reg = construir_registro_completo(ponte, executor=lambda cfg: feitos.append(cfg) or "ok")
+    passos = [{"ferramenta": "musica_controlar", "args": {"comando": "proxima"}},
+              {"ferramenta": "fechar_app", "args": {"app": "calculadora"}},
+              {"ferramenta": "musica_controlar", "args": {"comando": "anterior"}}]
+    resultados, pendente = executar_plano_com_pausa(reg, passos)
+    assert feitos == [{"acao": "musica", "comando": "proxima"}]
+    assert pendente and pendente[0]["ferramenta"] == "fechar_app" and len(pendente) == 2
+    resultados2, pendente2 = executar_plano_com_pausa(reg, pendente, aprovar=True)
+    assert pendente2 == [] and feitos[-2:] == [{"acao": "fechar_app", "app": "calculadora"}, {"acao": "musica", "comando": "anterior"}]
+    ponte.shutdown()
