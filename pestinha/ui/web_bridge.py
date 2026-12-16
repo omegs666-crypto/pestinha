@@ -32,6 +32,8 @@ from ..sense.envelope import envelope_wav
 from ..sense.audio import CapturaLoopback
 from ..sense.documentos import extrair_texto
 from ..sense.intencao import interpretar_resposta, prompt_intencao
+from ..automacao.ferramentas_agente import (construir_registro_completo, executar_plano_com_pausa, plano_do_modelo,
+                                            prompt_plano, validar_cfg)
 from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
 from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz, resposta_acao, tirar_endereco, eh_pedido_de_acao
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
@@ -112,6 +114,7 @@ class Ponte(QObject):
     jorge_humor = Signal(str)       # ocioso, escutando, pensando, falando ou erro: anima o Jorge amarelo
     documento_extraido = Signal(str)  # texto de um PDF ou Word enviado ao chat (ou None)
     intencao_pronta = Signal(str, str)   # (pedido, JSON escolhido pelo modelo) vindo do worker
+    plano_pronto = Signal(str, str)      # (pedido, JSON com os passos do plano) vindo do worker
     chat_voz = Signal(str)          # cada fala da conversa por voz vai para o chat, como se fosse digitada
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
     voz_download = Signal(int)
@@ -188,6 +191,7 @@ class Ponte(QObject):
         self._voz_resposta = ""
         self._modelo_voz = ""
         self._pendente_voz = None
+        self._plano_pendente = None
         self._escuta = None
         self._armado_ate = 0.0
         self._conversa_ate = 0.0
@@ -196,6 +200,7 @@ class Ponte(QObject):
         self._pedidos_nao_atendidos = []
         self._auditoria = []
         self.intencao_pronta.connect(self._intencao_recebida)
+        self.plano_pronto.connect(self._plano_recebido)
         self._historico_voz = []
         self._turno_voz = None
         self._falando_ate = 0.0
@@ -1269,6 +1274,8 @@ class Ponte(QObject):
     def _executar_comando_voz(self, comando):
         """"Ok Nucleo": confirmação pendente, pergunta para o Jorge, ou ação do catálogo (criando o nó)."""
         if eh_confirmacao(comando):
+            if self._plano_pendente:
+                return self._continuar_plano(True)
             if not self._pendente_voz:
                 return self._aviso_jorge("Não há nada para confirmar.")
             acao, pedido = self._pendente_voz
@@ -1299,6 +1306,8 @@ class Ponte(QObject):
     @Slot(bool)
     def confirmar_voz(self, sim):
         """Botões Confirmar/Cancelar do balão: liberam ou descartam a ação sensível pendente."""
+        if self._plano_pendente:
+            return self._continuar_plano(sim)
         if not self._pendente_voz:
             return
         acao, pedido = self._pendente_voz
@@ -1324,10 +1333,17 @@ class Ponte(QObject):
 
     def _pedir_intencao(self, comando):
         """O modelo local escolhe a ação no catálogo, em segundo plano; a página não espera."""
+        self._consultar_modelo(prompt_intencao(comando), self.intencao_pronta, comando)
+
+    def _pedir_plano(self, comando):
+        """Pedido que não é uma ação única: o modelo monta um plano com as ferramentas do agente."""
+        registro = construir_registro_completo(self, executor=self._executar_cfg_plano)
+        self._consultar_modelo(prompt_plano(comando, registro), self.plano_pronto, comando)
+
+    def _consultar_modelo(self, mensagens, sinal, comando):
         modelo = escolher_modelo(self._modelos, self._modelo_preferido)
         if self.offline or not modelo:
-            return self._intencao_recebida(comando, "")
-        mensagens = prompt_intencao(comando)
+            return sinal.emit(comando, "")
 
         def trabalhar():
             import json as _json
@@ -1342,19 +1358,55 @@ class Ponte(QObject):
                 log_module.log(f"[nucleo] escolha de ação falhou: {type(erro).__name__}")
                 texto = ""
             if not self._fechando:
-                self.intencao_pronta.emit(comando, texto)
+                sinal.emit(comando, texto)
 
         threading.Thread(target=trabalhar, daemon=True, name="escolha-acao").start()
 
     def _intencao_recebida(self, comando, texto):
         acao = interpretar_resposta(texto)
         if acao is None:
-            self._pedidos_nao_atendidos.append(comando)
-            return self._aviso_jorge("Ainda não sei fazer isso. Anotei o pedido para você decidir criar a ação.")
+            return self._pedir_plano(comando)
         if acao.get("sensivel"):
             self._pendente_voz = (acao, comando)
             return self._aviso_jorge(f"Quer que eu fechar {acao['app']}?", confirmar=True)
         self._agir_voz(acao, comando)
+
+    def _plano_recebido(self, comando, texto):
+        passos = plano_do_modelo(texto)
+        if not passos:
+            self._pedidos_nao_atendidos.append(comando)
+            return self._aviso_jorge("Ainda não sei fazer isso. Anotei o pedido para você decidir criar a ação.")
+        registro = construir_registro_completo(self, executor=self._executar_cfg_plano)
+        resultados, faltam = executar_plano_com_pausa(registro, passos)
+        return self._dizer_plano(registro, comando, resultados, faltam)
+
+    def _continuar_plano(self, sim):
+        registro, faltam, pedido = self._plano_pendente
+        self._plano_pendente = None
+        if not sim:
+            return self._aviso_jorge("Cancelado.")
+        resultados, faltam = executar_plano_com_pausa(registro, faltam, aprovar=True)
+        return self._dizer_plano(registro, pedido, resultados, faltam)
+
+    def _dizer_plano(self, registro, pedido, resultados, faltam):
+        partes = [r["resultado"] if r["ok"] and isinstance(r["resultado"], str)
+                  else f"Consultei {r['ferramenta']}." if r["ok"] else f"Não fiz {r['ferramenta']}: {r['motivo']}."
+                  for r in resultados]
+        texto = " ".join(partes) or "Não executei nada."
+        if not faltam:
+            return self._aviso_jorge(texto)
+        self._plano_pendente = (registro, faltam, pedido)
+        proximo = registro.obter(faltam[0]["ferramenta"])["descricao"]
+        return self._aviso_jorge(f"{texto} Quer que eu continue? Próximo passo: {proximo}", confirmar=True)
+
+    def _executar_cfg_plano(self, cfg):
+        erro = validar_cfg(cfg)
+        if erro:
+            return erro
+        self.app._executar_acao_automacao(cfg, {})
+        texto = resposta_acao(cfg, False)
+        self._registrar_auditoria(cfg, texto)
+        return texto
 
     def _registrar_auditoria(self, cfg, resultado):
         self._auditoria = (self._auditoria + [{"acao": cfg.get("acao"), "detalhe": {k: v for k, v in cfg.items() if k != "acao"},

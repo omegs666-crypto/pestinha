@@ -127,3 +127,19 @@ def prompt_plano(pedido, registro):
                '{"passos": [{"ferramenta": "nome", "args": {}}]}. Use apenas as ferramentas abaixo. '
                'Se nenhuma servir, responda {"passos": []}.\nFerramentas:\n' + "\n".join(linhas))
     return [{"role": "system", "content": sistema}, {"role": "user", "content": pedido}]
+
+
+def validar_cfg(cfg):
+    """Confere a ação montada pelo modelo contra o catálogo: ação, opções e campos obrigatórios. None = válida."""
+    from .catalogo import ACOES
+    spec = ACOES.get(cfg.get("acao"))
+    if spec is None:
+        return "Essa ação não existe."
+    for campo in spec["campos"]:
+        valor = cfg.get(campo["chave"], campo.get("padrao"))
+        ids = [o["id"] if isinstance(o, dict) else o for o in campo.get("opcoes", [])]
+        if campo["tipo"] == "opcao" and valor not in ids:
+            return f"Opção inválida para {campo['rotulo'].lower()}."
+        if campo["tipo"] == "app" and not str(valor or "").strip():
+            return "Diga qual aplicativo."
+    return None

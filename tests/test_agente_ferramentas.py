@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from pestinha.automacao.ferramentas_agente import Registro, executar_plano  # noqa: E402
+from tests.test_jorge_voz import _ponte_com_fluxo  # noqa: E402
 
 
 def _registro():
@@ -116,4 +117,49 @@ def test_prompt_de_plano_lista_so_ferramentas_registradas(tmp_path):
     texto = " ".join(m["content"] for m in mensagens)
     assert "musica_controlar" in texto and "listar_funcoes" in texto and '"passos"' in texto
     assert mensagens[-1] == {"role": "user", "content": "pausa a música e lista as funções"}
+    ponte.shutdown()
+
+
+def test_validar_cfg_recusa_opcao_fora_do_catalogo():
+    from pestinha.automacao.ferramentas_agente import validar_cfg
+    assert validar_cfg({"acao": "hub_alternar", "funcao": "inventada", "valor": "true"}) is not None
+    assert validar_cfg({"acao": "hub_alternar", "funcao": "travessuras", "valor": "true"}) is None
+    assert validar_cfg({"acao": "abrir_app", "app": ""}) is not None
+    assert validar_cfg({"acao": "apagar_tudo"}) is not None
+
+
+PLANO_MUSICA_E_FECHAR = ('{"passos": [{"ferramenta": "musica_controlar", "args": {"comando": "proxima"}}, '
+                         '{"ferramenta": "fechar_app", "args": {"app": "calculadora"}}]}')
+
+
+def test_plano_executa_o_livre_e_pede_confirmacao_no_balao(tmp_path):
+    app, ponte, avisos = _ponte_com_fluxo(tmp_path)
+    ponte._plano_recebido("pula a música e fecha a calculadora", PLANO_MUSICA_E_FECHAR)
+    assert ponte._plano_pendente is not None
+    assert avisos[-1]["confirmar"] is True and "aplicativo" in avisos[-1]["texto"].lower()
+    ponte.shutdown()
+
+
+def test_confirmar_no_balao_continua_o_plano(tmp_path):
+    app, ponte, avisos = _ponte_com_fluxo(tmp_path)
+    ponte._plano_recebido("pula a música e fecha a calculadora", PLANO_MUSICA_E_FECHAR)
+    ponte.confirmar_voz(True)
+    assert ponte._plano_pendente is None
+    assert avisos[-1]["confirmar"] is False
+    ponte.shutdown()
+
+
+def test_cancelar_no_balao_descarta_o_plano(tmp_path):
+    app, ponte, avisos = _ponte_com_fluxo(tmp_path)
+    ponte._plano_recebido("pula a música e fecha a calculadora", PLANO_MUSICA_E_FECHAR)
+    ponte.confirmar_voz(False)
+    assert ponte._plano_pendente is None and avisos[-1]["texto"] == "Cancelado."
+    ponte.shutdown()
+
+
+def test_plano_invalido_vira_pedido_anotado(tmp_path):
+    app, ponte, avisos = _ponte_com_fluxo(tmp_path)
+    ponte._plano_recebido("faz algo estranho", "não é json")
+    assert "faz algo estranho" in ponte._pedidos_nao_atendidos
+    assert ponte._plano_pendente is None
     ponte.shutdown()
