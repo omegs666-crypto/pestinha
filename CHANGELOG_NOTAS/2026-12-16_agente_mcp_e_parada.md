@@ -16,3 +16,8 @@
 - Níveis de permissão do agente gravados no Hub (chave `agente_niveis`, JSON). Só ferramentas existentes
   e níveis válidos são aceitos; o resto é descartado. Teste: `test_niveis_do_agente_sao_editaveis_pelo_hub`.
   Ainda sem os controles visuais no painel Hub.
+- Canal Python→página (primeiro uso): ferramenta `abrir_aba` (livre). O Núcleo emite `abrir_aba` na ponte,
+  e a ilha chama `nucleoCompacta.mostrarAba` para abrir a aba (busca, IA, calendário, notas, prateleira,
+  wallpapers, clipboard, controles, tempo, tarefas, notificações, música, ferramentas).
+  Só funciona com a ilha no modo compacto. Cache de `ilha.js`: `2026-12-16-aba`.
+  Testes: `test_ferramenta_abrir_aba_chega_a_pagina`; ilha e voz: 105 passam, 1 falha pré-existente do WebEngine.

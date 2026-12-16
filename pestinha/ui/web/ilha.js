@@ -2455,6 +2455,7 @@
       });
       ponte.modo_inicial(m => aplicarModo(m));
       ponte.modo_mudou.connect(m => aplicarModo(m));
+      ponte.abrir_aba.connect(aba => { if (window.nucleoCompacta) window.nucleoCompacta.mostrarAba(aba); });
       ponte.aparencia_pet(s => mascote.configurar(JSON.parse(s)));
       ponte.estado.connect(s => aplicarEstado(JSON.parse(s)));
       ponte.modo_jorge.connect(ativo => {

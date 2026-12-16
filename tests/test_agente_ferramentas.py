@@ -215,3 +215,17 @@ def test_niveis_do_agente_sao_editaveis_pelo_hub(tmp_path):
     assert reg.obter("fechar_app")["nivel"] == "livre"
     assert reg.obter("abrir_app")["nivel"] == "pergunta_uma_vez"
     ponte.shutdown()
+
+
+def test_ferramenta_abrir_aba_chega_a_pagina(tmp_path):
+    from pestinha.automacao.ferramentas_agente import construir_registro_completo
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    recebidas = []
+    ponte.abrir_aba.connect(recebidas.append)
+    reg = construir_registro_completo(ponte, executor=ponte._executar_cfg_plano)
+    assert reg.obter("abrir_aba")["nivel"] == "livre"
+    assert "notas" in ponte._executar_cfg_plano({"acao": "abrir_aba", "aba": "notas"})
+    assert recebidas == ["notas"]
+    recusada = ponte._executar_cfg_plano({"acao": "abrir_aba", "aba": "inexistente"})
+    assert recebidas == ["notas"] and "aba" in recusada.lower()
+    ponte.shutdown()

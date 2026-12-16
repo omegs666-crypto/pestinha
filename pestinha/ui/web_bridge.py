@@ -115,6 +115,7 @@ class Ponte(QObject):
     documento_extraido = Signal(str)  # texto de um PDF ou Word enviado ao chat (ou None)
     intencao_pronta = Signal(str, str)   # (pedido, JSON escolhido pelo modelo) vindo do worker
     plano_pronto = Signal(str, str)      # (pedido, JSON com os passos do plano) vindo do worker
+    abrir_aba = Signal(str)              # nome da aba da ilha compacta para a página mostrar
     chat_voz = Signal(str)          # cada fala da conversa por voz vai para o chat, como se fosse digitada
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
     voz_download = Signal(int)
@@ -1422,6 +1423,14 @@ class Ponte(QObject):
         return dados if isinstance(dados, dict) else {}
 
     def _executar_cfg_plano(self, cfg):
+        if cfg.get("acao") == "abrir_aba":
+            aba = cfg.get("aba")
+            if aba not in ABAS_COMPACTA:
+                return "Não tenho uma aba com esse nome."
+            self.abrir_aba.emit(aba)
+            texto = f"Abri a aba {aba}."
+            self._registrar_auditoria(cfg, texto)
+            return texto
         erro = validar_cfg(cfg)
         if erro:
             return erro

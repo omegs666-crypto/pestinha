@@ -81,6 +81,8 @@ MAPA_ACOES = {
                    lambda args: {"acao": "fechar_app", "app": str(args.get("app", ""))[:60]}),
     "capturar_tela": ("capturar_tela", "Tira um print da tela.", "pergunta_uma_vez",
                       lambda args: {"acao": "capturar_tela"}),
+    "abrir_aba": ("abrir_aba", "Abre uma aba da ilha compacta: busca, ia, calendario, notas, prateleira, wallpapers, clipboard, controles, tempo, tarefas, notificacoes, musica ou ferramentas.", "livre",
+                   lambda args: {"acao": "abrir_aba", "aba": str(args.get("aba", ""))}),
     "hub_alternar": ("hub_alternar", "Liga ou desliga uma função do Hub.", "pergunta_uma_vez",
                      lambda args: {"acao": "hub_alternar", "funcao": args.get("funcao"),
                                    "valor": "true" if args.get("valor") in (True, "true") else "false"}),
