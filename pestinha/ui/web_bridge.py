@@ -1077,6 +1077,20 @@ class Ponte(QObject):
         return [atalho for atalho in ATALHOS_INICIO if atalho in salvas.split(",")]
 
     @Slot(result=str)
+    def agente_historico(self):
+        """Auditoria das ações do Núcleo e os pedidos que ele não soube fazer."""
+        return json.dumps({"feito": self._auditoria[-40:],
+                           "pedidos": [{"indice": i, "pedido": p}
+                                       for i, p in enumerate(self._pedidos_nao_atendidos)]},
+                          ensure_ascii=False)
+
+    @Slot(int)
+    def agente_descartar_pedido(self, indice):
+        """Remove um pedido anotado da fila (botão Descartar no Hub)."""
+        if 0 <= indice < len(self._pedidos_nao_atendidos):
+            self._pedidos_nao_atendidos.pop(indice)
+
+    @Slot(result=str)
     def agente_ferramentas(self):
         """Lista as ferramentas do agente com descrição e nível de permissão, para o Hub."""
         registro = construir_registro_completo(self, executor=lambda cfg: None, niveis=self._niveis_agente())

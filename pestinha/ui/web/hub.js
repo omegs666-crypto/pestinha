@@ -134,6 +134,10 @@
       itens: [],
     },
     {
+      id: 'historico', nome: 'Histórico', sub: 'O que o Núcleo fez e os pedidos que ele não soube fazer.',
+      itens: [],
+    },
+    {
       id: 'outras', nome: 'Outras', sub: 'Funções que guardam algo no seu PC.',
       itens: [
         { chave: 'clipboard_historico', titulo: 'Histórico do clipboard', ligado: e => !!e.clipboard_historico,
@@ -257,11 +261,11 @@
   function pintarLateral() {
     const lateral = $('#hub-lateral');
     lateral.replaceChildren(...GRUPOS.map(g => {
-      const interruptores = g.itens.filter(i => i.tipo !== 'pet' && i.tipo !== 'pessoa' && g.id !== 'nucleo');
+      const interruptores = g.itens.filter(i => i.tipo !== 'pet' && i.tipo !== 'pessoa' && g.id !== 'nucleo' && g.id !== 'historico');
       const ativas = interruptores.filter(i => i.ligado(estado)).length;
       const b = el('button', grupo === g.id ? 'ativo' : '');
       b.type = 'button';
-      b.append(el('b', '', g.nome), el('small', '', g.id === 'nucleo' ? 'ferramentas' : `${ativas}/${interruptores.length} ativas`));
+      b.append(el('b', '', g.nome), el('small', '', (g.id === 'nucleo' || g.id === 'historico') ? 'agente' : `${ativas}/${interruptores.length} ativas`));
       b.addEventListener('click', () => { grupo = g.id; pintar(); });
       return b;
     }));
@@ -275,6 +279,11 @@
     lista.classList.remove('paginas');
     if (g.id === 'nucleo') {
       pintarNucleo(lista);
+      pintarInicio();
+      return;
+    }
+    if (g.id === 'historico') {
+      pintarHistorico(lista);
       pintarInicio();
       return;
     }
@@ -334,6 +343,38 @@
     });
     linha.append(texto, sel);
     return linha;
+  }
+
+  function pintarHistorico(lista) {
+    const ponte = G && G.ponte();
+    if (!ponte) { lista.replaceChildren(el('small', '', 'O Núcleo ainda não está pronto.')); return; }
+    lista.replaceChildren(el('small', '', 'Carregando o histórico…'));
+    ponte.agente_historico(j => {
+      const dados = JSON.parse(j);
+      const linhas = [el('b', 'hub-secao', 'Feito')];
+      (dados.feito || []).slice().reverse().forEach(acao => {
+        const linha = el('div', 'hub-item');
+        const texto = el('div', 'hub-item-texto');
+        texto.append(el('div', 'hub-item-titulo', `${acao.acao || ''}`),
+                     el('small', '', `${acao.quando || ''} — ${acao.resultado || ''}`));
+        linha.append(texto);
+        linhas.push(linha);
+      });
+      if (!(dados.feito || []).length) linhas.push(el('small', '', 'O Núcleo ainda não fez nada.'));
+      linhas.push(el('b', 'hub-secao', 'Não soube fazer'));
+      (dados.pedidos || []).forEach(pedido => {
+        const linha = el('div', 'hub-item');
+        const texto = el('div', 'hub-item-texto');
+        texto.append(el('div', 'hub-item-titulo', pedido.pedido));
+        const botao = el('button', 'hub-acao', 'Descartar');
+        botao.type = 'button';
+        botao.addEventListener('click', () => { ponte.agente_descartar_pedido(pedido.indice); pintar(); });
+        linha.append(texto, botao);
+        linhas.push(linha);
+      });
+      if (!(dados.pedidos || []).length) linhas.push(el('small', '', 'Nenhum pedido ficou sem resposta.'));
+      lista.replaceChildren(...linhas);
+    });
   }
 
   function linhaPessoa(item) {

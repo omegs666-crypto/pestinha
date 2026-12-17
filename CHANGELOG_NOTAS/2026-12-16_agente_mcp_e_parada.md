@@ -45,3 +45,7 @@
   notificações do Windows; `wallpaper_definir` (pergunta uma vez) troca o papel de parede por uma imagem
   local (jpg, png, bmp, webp). Teste do wallpaper usa função simulada e nunca toca no papel de parede real.
   Testes: `test_agente_le_e_adiciona_na_prateleira`, `test_agente_le_notificacoes_e_define_wallpaper` (33).
+- Histórico do Núcleo no Hub: grupo novo "Histórico" com duas seções — "Feito" (auditoria: ação, hora e
+  resultado, últimas 40, mais recente em cima) e "Não soube fazer" (pedidos anotados, com botão Descartar).
+  Slots novos na ponte: `agente_historico` e `agente_descartar_pedido`. Estilo `.hub-secao`.
+  Testes: `test_historico_do_nucleo_lista_feito_e_pedidos`, `test_hub_tem_grupo_historico_do_nucleo` (85).

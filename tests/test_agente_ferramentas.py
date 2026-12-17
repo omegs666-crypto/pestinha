@@ -326,3 +326,22 @@ def test_agente_le_notificacoes_e_define_wallpaper(tmp_path, monkeypatch):
     assert "imagem" in ponte._executar_cfg_plano({"acao": "wallpaper_definir", "caminho": str(tmp_path / "doc.txt")}).lower() or \
         "não existe" in ponte._executar_cfg_plano({"acao": "wallpaper_definir", "caminho": str(tmp_path / "nada.png")}).lower()
     ponte.shutdown()
+
+
+def test_historico_do_nucleo_lista_feito_e_pedidos(tmp_path):
+    import json
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    ponte._registrar_auditoria({"acao": "musica", "comando": "proxima"}, "Pulei para a próxima música.")
+    ponte._pedidos_nao_atendidos.append("envia o relatório")
+    historico = json.loads(ponte.agente_historico())
+    assert historico["feito"][-1]["resultado"] == "Pulei para a próxima música."
+    assert historico["feito"][-1]["quando"]
+    assert historico["pedidos"] == [{"indice": 0, "pedido": "envia o relatório"}]
+    ponte.agente_descartar_pedido(0)
+    assert json.loads(ponte.agente_historico())["pedidos"] == []
+    ponte.shutdown()
+
+
+def test_hub_tem_grupo_historico_do_nucleo():
+    hub = (ROOT / "pestinha" / "ui" / "web" / "hub.js").read_text(encoding="utf-8")
+    assert "'historico'" in hub and "agente_historico" in hub and "agente_descartar_pedido" in hub
