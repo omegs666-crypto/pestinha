@@ -293,3 +293,36 @@ def test_hub_recebe_a_lista_de_ferramentas_e_o_estado_tem_os_niveis(tmp_path):
 def test_hub_tem_grupo_nucleo_com_nivel_por_ferramenta():
     hub = (ROOT / "pestinha" / "ui" / "web" / "hub.js").read_text(encoding="utf-8")
     assert "'nucleo'" in hub and "agente_niveis" in hub and "agente_ferramentas" in hub
+
+
+def test_agente_le_e_adiciona_na_prateleira(tmp_path):
+    from pestinha.automacao.ferramentas_agente import construir_registro_completo
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    reg = construir_registro_completo(ponte, executor=ponte._executar_cfg_plano)
+    assert reg.obter("prateleira_adicionar")["nivel"] == "pergunta_uma_vez"
+    assert "vazia" in ponte._executar_cfg_plano({"acao": "prateleira_ler"}).lower()
+    arquivo = tmp_path / "foto.png"
+    arquivo.write_text("x", encoding="utf-8")
+    assert "Guardei" in ponte._executar_cfg_plano({"acao": "prateleira_adicionar", "caminho": str(arquivo)})
+    assert "foto.png" in ponte._executar_cfg_plano({"acao": "prateleira_ler"})
+    assert "não existe" in ponte._executar_cfg_plano({"acao": "prateleira_adicionar", "caminho": str(tmp_path / "nada.png")}).lower()
+    ponte.shutdown()
+
+
+def test_agente_le_notificacoes_e_define_wallpaper(tmp_path, monkeypatch):
+    import json
+    from pestinha.automacao.ferramentas_agente import construir_registro_completo
+    from pestinha.compacta import wallpapers
+    monkeypatch.setattr(wallpapers, "aplicar_imagem", lambda caminho: True)  # nunca toca no papel de parede real
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    reg = construir_registro_completo(ponte, executor=ponte._executar_cfg_plano)
+    assert reg.obter("notificacoes_ler")["nivel"] == "livre"
+    assert reg.obter("wallpaper_definir")["nivel"] == "pergunta_uma_vez"
+    assert isinstance(ponte._executar_cfg_plano({"acao": "notificacoes_ler"}), str)
+    imagem = tmp_path / "fundo.jpg"
+    imagem.write_text("x", encoding="utf-8")
+    resposta = ponte._executar_cfg_plano({"acao": "wallpaper_definir", "caminho": str(imagem)})
+    assert resposta == "Papel de parede trocado."
+    assert "imagem" in ponte._executar_cfg_plano({"acao": "wallpaper_definir", "caminho": str(tmp_path / "doc.txt")}).lower() or \
+        "não existe" in ponte._executar_cfg_plano({"acao": "wallpaper_definir", "caminho": str(tmp_path / "nada.png")}).lower()
+    ponte.shutdown()

@@ -1427,6 +1427,38 @@ class Ponte(QObject):
         proximo = registro.obter(faltam[0]["ferramenta"])["descricao"]
         return self._aviso_jorge(f"{texto} Quer que eu continue? Próximo passo: {proximo}", confirmar=True)
 
+    def _extras_agente(self, cfg):
+        acao = cfg["acao"]
+        memoria = Path(self.app.paths.memory)
+        if acao in ("prateleira_ler", "prateleira_adicionar"):
+            from ..compacta.prateleira import Prateleira
+            prateleira = Prateleira(memoria / "prateleira.json")
+            if acao == "prateleira_ler":
+                nomes = [i["nome"] for i in prateleira.listar()][:12]
+                return "Na Prateleira: " + "; ".join(nomes) if nomes else "A Prateleira está vazia."
+            caminho = Path(str(cfg.get("caminho", "")).strip('"'))
+            if not caminho.exists():
+                return "Esse arquivo não existe."
+            if prateleira.adicionar([caminho]):
+                return f"Guardei {caminho.name} na Prateleira."
+            return "Isso já está na Prateleira."
+        if acao == "notificacoes_ler":
+            from ..sense import notificacoes_windows
+            dados = notificacoes_windows.listar()
+            itens = dados.get("itens", [])
+            if not itens:
+                estado = {"sem_permissao": "sem permissão do Windows", "requer_msix": "indisponível sem identidade do app"}.get(dados.get("estado"), "nenhuma")
+                return f"Sem notificações ({estado})."
+            linhas = [f"{i['app']}: {i['titulo']}" for i in itens[:5]]
+            return f"{len(itens)} notificação(ões): " + "; ".join(linhas)[:400]
+        caminho = Path(str(cfg.get("caminho", "")).strip('"'))
+        if not caminho.exists():
+            return "Essa imagem não existe."
+        if caminho.suffix.lower() not in {".jpg", ".jpeg", ".png", ".bmp", ".webp"}:
+            return "Isso não é uma imagem que eu aceito como papel de parede."
+        from ..compacta import wallpapers
+        return "Papel de parede trocado." if wallpapers.aplicar_imagem(caminho) else "Não consegui trocar o papel de parede."
+
     def _clipboard_agente(self):
         try:
             dados = json.loads((Path(self.app.paths.memory) / "clipboard.json").read_text(encoding="utf-8"))
@@ -1480,6 +1512,10 @@ class Ponte(QObject):
         return dados if isinstance(dados, dict) else {}
 
     def _executar_cfg_plano(self, cfg):
+        if cfg.get("acao") in ("prateleira_ler", "prateleira_adicionar", "notificacoes_ler", "wallpaper_definir"):
+            texto = self._extras_agente(cfg)
+            self._registrar_auditoria(cfg, texto)
+            return texto
         if cfg.get("acao") == "tela_ler":
             from ..sense import tela
             hwnd, titulo, processo = tela.janela_ativa()

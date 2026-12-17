@@ -40,3 +40,8 @@
   Campos de senha nunca são lidos. Ferramenta `tela_ler` (livre). Reaproveita comtypes/pywin32,
   sem dependência nova. Testes: `tests/test_tela.py`, incluindo leitura real da janela ativa.
   Clique e digitação não implementados (etapa seguinte, com confirmação).
+- Prateleira, wallpaper e notificações no agente: `prateleira_ler` (livre) lista os itens;
+  `prateleira_adicionar` (pergunta uma vez) guarda arquivo ou pasta; `notificacoes_ler` (livre) lê as
+  notificações do Windows; `wallpaper_definir` (pergunta uma vez) troca o papel de parede por uma imagem
+  local (jpg, png, bmp, webp). Teste do wallpaper usa função simulada e nunca toca no papel de parede real.
+  Testes: `test_agente_le_e_adiciona_na_prateleira`, `test_agente_le_notificacoes_e_define_wallpaper` (33).
