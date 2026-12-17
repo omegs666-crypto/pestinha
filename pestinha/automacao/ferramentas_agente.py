@@ -89,6 +89,8 @@ MAPA_ACOES = {
                      lambda args: {"acao": "notas_anotar", "texto": str(args.get("texto", ""))}),
     "evento_criar": ("evento_criar", "Marca um evento ou lembrete no calendário, com data e hora no texto.", "pergunta_uma_vez",
                      lambda args: {"acao": "evento_criar", "texto": str(args.get("texto", ""))}),
+    "tela_ler": ("tela_ler", "Descreve o que está na janela ativa (botões, campos, textos), sem clicar.", "livre",
+                  lambda args: {"acao": "tela_ler"}),
     "clipboard_ler": ("clipboard_ler", "Mostra os últimos itens copiados.", "livre",
                        lambda args: {"acao": "clipboard_ler"}),
     "tarefa_encerrar": ("tarefa_encerrar", "Encerra um programa ou processo pelo nome.", "sempre",

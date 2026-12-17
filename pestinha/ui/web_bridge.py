@@ -1480,6 +1480,12 @@ class Ponte(QObject):
         return dados if isinstance(dados, dict) else {}
 
     def _executar_cfg_plano(self, cfg):
+        if cfg.get("acao") == "tela_ler":
+            from ..sense import tela
+            hwnd, titulo, processo = tela.janela_ativa()
+            texto = tela.resumir(tela.ler_janela(hwnd), titulo, processo)
+            self._registrar_auditoria(cfg, texto)
+            return texto
         if cfg.get("acao") == "clipboard_ler":
             texto = self._clipboard_agente()
             self._registrar_auditoria(cfg, texto)

@@ -35,3 +35,8 @@
   mudar grava `agente_niveis` via `hub_definir`. Snapshot ganhou a chave `agente_niveis`.
   Estilo do select reaproveita o do personagem. Cache: `hub.js?v=2026-12-17-nucleo`.
   Testes: `test_hub_recebe_a_lista_de_ferramentas...`, `test_hub_tem_grupo_nucleo...` (81 no conjunto).
+- Leitura de tela (etapa 1 do controle de tela): `pestinha/sense/tela.py` lê a janela ativa por UIA —
+  botões, campos, links e textos com nome e posição — sem captura de imagem e sem clicar.
+  Campos de senha nunca são lidos. Ferramenta `tela_ler` (livre). Reaproveita comtypes/pywin32,
+  sem dependência nova. Testes: `tests/test_tela.py`, incluindo leitura real da janela ativa.
+  Clique e digitação não implementados (etapa seguinte, com confirmação).
