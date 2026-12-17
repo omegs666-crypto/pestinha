@@ -132,7 +132,7 @@
   background: #000; box-shadow: inset 0 0 0 1px var(--fio); }
 .anexos button::after { content: "×"; position: absolute; top: 1px; right: 3px; color: #fff; font: 700 13px/1 var(--fonte); text-shadow: 0 1px 4px #000; }
 .anexos img { width: 100%; height: 100%; object-fit: cover; }
-.hub-pet select { flex: none; min-width: 150px; padding: 7px 10px; border-radius: 9px; border: 0; cursor: pointer;
+.hub-pet select, .hub-nivel { flex: none; min-width: 150px; padding: 7px 10px; border-radius: 9px; border: 0; cursor: pointer;
   color: var(--texto); background: rgba(255,255,255,.09); box-shadow: inset 0 0 0 1px var(--fio); font: 600 11.5px/1.2 var(--fonte-num); }
 .hub-item.bloqueado { opacity: .45; }
 .hub-chave:disabled { cursor: not-allowed; }

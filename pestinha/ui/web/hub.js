@@ -130,6 +130,10 @@
       })),
     },
     {
+      id: 'nucleo', nome: 'Núcleo', sub: 'O que o agente faz de graça, o que pergunta uma vez e o que sempre pergunta.',
+      itens: [],
+    },
+    {
       id: 'outras', nome: 'Outras', sub: 'Funções que guardam algo no seu PC.',
       itens: [
         { chave: 'clipboard_historico', titulo: 'Histórico do clipboard', ligado: e => !!e.clipboard_historico,
@@ -253,11 +257,11 @@
   function pintarLateral() {
     const lateral = $('#hub-lateral');
     lateral.replaceChildren(...GRUPOS.map(g => {
-      const interruptores = g.itens.filter(i => i.tipo !== 'pet' && i.tipo !== 'pessoa');
+      const interruptores = g.itens.filter(i => i.tipo !== 'pet' && i.tipo !== 'pessoa' && g.id !== 'nucleo');
       const ativas = interruptores.filter(i => i.ligado(estado)).length;
       const b = el('button', grupo === g.id ? 'ativo' : '');
       b.type = 'button';
-      b.append(el('b', '', g.nome), el('small', '', `${ativas}/${interruptores.length} ativas`));
+      b.append(el('b', '', g.nome), el('small', '', g.id === 'nucleo' ? 'ferramentas' : `${ativas}/${interruptores.length} ativas`));
       b.addEventListener('click', () => { grupo = g.id; pintar(); });
       return b;
     }));
@@ -267,13 +271,18 @@
     const g = GRUPOS.find(x => x.id === grupo) || GRUPOS[0];
     $('#hub-titulo').textContent = g.nome;
     $('#hub-sub').textContent = g.sub;
+    const lista = $('#hub-lista');
+    lista.classList.remove('paginas');
+    if (g.id === 'nucleo') {
+      pintarNucleo(lista);
+      pintarInicio();
+      return;
+    }
     if (g.id === 'paginas') {
       pintarPaginas(g);
       pintarInicio();
       return;
     }
-    const lista = $('#hub-lista');
-    lista.classList.remove('paginas');
     lista.replaceChildren(...g.itens.map(item => {
       if (item.tipo === 'pet') return linhaPersonagem(item);
       if (item.tipo === 'pessoa') return linhaPessoa(item);
@@ -295,6 +304,36 @@
       return linha;
     }));
     pintarInicio();
+  }
+
+  let ferramentasCache = null;
+  function niveisSalvos() {
+    try { return JSON.parse(estado.agente_niveis || '{}') || {}; } catch { return {}; }
+  }
+  function pintarNucleo(lista) {
+    const ponte = G && G.ponte();
+    if (!ferramentasCache && ponte) {
+      ponte.agente_ferramentas(j => { ferramentasCache = JSON.parse(j); pintar(); });
+    }
+    const linhas = (ferramentasCache || []).map(linhaNivel);
+    lista.replaceChildren(...(linhas.length ? linhas : [el('small', '', 'Carregando as ferramentas do Núcleo…')]));
+  }
+  function linhaNivel(f) {
+    const linha = el('div', 'hub-item ligado');
+    const texto = el('div', 'hub-item-texto');
+    const salvo = niveisSalvos()[f.nome] || f.nivel;
+    texto.append(el('div', 'hub-item-titulo', f.nome), el('small', '', f.descricao));
+    const sel = el('select', 'hub-nivel');
+    sel.setAttribute('aria-label', `Permissão de ${f.nome}`);
+    [['livre', 'Sem perguntar'], ['pergunta_uma_vez', 'Pergunta uma vez'], ['sempre', 'Sempre pergunta']]
+      .forEach(([v, r]) => { const o = el('option', '', r); o.value = v; o.selected = v === salvo; sel.append(o); });
+    sel.addEventListener('change', () => {
+      const mapa = { ...niveisSalvos(), [f.nome]: sel.value };
+      estado = { ...estado, agente_niveis: JSON.stringify(mapa) };
+      enviarDefinicao('agente_niveis', estado.agente_niveis);
+    });
+    linha.append(texto, sel);
+    return linha;
   }
 
   function linhaPessoa(item) {

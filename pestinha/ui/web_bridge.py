@@ -966,6 +966,7 @@ class Ponte(QObject):
             "compacta_abas": self._abas_compacta(),
             "home_atalhos": self._atalhos_inicio(),
             "ativo": bool(self.app.perms.get("ativo", True)),
+            "agente_niveis": str(self.app.perms.get("agente_niveis", "") or "")[:4000],
             "inicio_windows": self._inicio_windows(),
             "pet_escolhido": str(self.app.perms.get("pet", "bryan"))[:40],
             "pets": self._pets(),
@@ -1074,6 +1075,14 @@ class Ponte(QObject):
     def _atalhos_inicio(self):
         salvas = str(self.app.perms.get("home_atalhos", "") or "")
         return [atalho for atalho in ATALHOS_INICIO if atalho in salvas.split(",")]
+
+    @Slot(result=str)
+    def agente_ferramentas(self):
+        """Lista as ferramentas do agente com descrição e nível de permissão, para o Hub."""
+        registro = construir_registro_completo(self, executor=lambda cfg: None, niveis=self._niveis_agente())
+        return json.dumps([{"nome": nome, "descricao": registro.obter(nome)["descricao"],
+                            "nivel": registro.obter(nome)["nivel"]} for nome in registro.nomes()],
+                          ensure_ascii=False)
 
     @Slot(str, str)
     def hub_definir(self, chave, valor):

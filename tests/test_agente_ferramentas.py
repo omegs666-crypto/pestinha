@@ -276,3 +276,20 @@ def test_agente_encerra_tarefa_com_protecao(tmp_path, monkeypatch):
     assert "protegido" in ponte._executar_cfg_plano({"acao": "tarefa_encerrar", "nome": "explorer.exe"}).lower()
     assert "encontrei" in ponte._executar_cfg_plano({"acao": "tarefa_encerrar", "nome": "programa-que-nao-existe-x"}).lower()
     ponte.shutdown()
+
+
+def test_hub_recebe_a_lista_de_ferramentas_e_o_estado_tem_os_niveis(tmp_path):
+    import json
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    ferramentas = {f["nome"]: f for f in json.loads(ponte.agente_ferramentas())}
+    assert ferramentas["musica_controlar"]["nivel"] == "livre"
+    assert ferramentas["fechar_app"]["nivel"] == "sempre"
+    assert "descricao" in ferramentas["abrir_aba"]
+    estado = json.loads(ponte.obter_estado())
+    assert "agente_niveis" in estado
+    ponte.shutdown()
+
+
+def test_hub_tem_grupo_nucleo_com_nivel_por_ferramenta():
+    hub = (ROOT / "pestinha" / "ui" / "web" / "hub.js").read_text(encoding="utf-8")
+    assert "'nucleo'" in hub and "agente_niveis" in hub and "agente_ferramentas" in hub

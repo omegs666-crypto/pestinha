@@ -30,3 +30,8 @@
 - Tarefas: `tarefa_encerrar` (sempre pergunta) encerra programas pelo nome via psutil; nomes protegidos do
   sistema e o próprio app são recusados.
 - Testes: `test_agente_le_a_area_de_transferencia`, `test_agente_encerra_tarefa_com_protecao` (23 no total).
+- Painel do Hub "Núcleo": grupo novo na lateral com uma linha por ferramenta do agente e um select de
+  permissão (Sem perguntar / Pergunta uma vez / Sempre pergunta). A lista vem do slot `agente_ferramentas`;
+  mudar grava `agente_niveis` via `hub_definir`. Snapshot ganhou a chave `agente_niveis`.
+  Estilo do select reaproveita o do personagem. Cache: `hub.js?v=2026-12-17-nucleo`.
+  Testes: `test_hub_recebe_a_lista_de_ferramentas...`, `test_hub_tem_grupo_nucleo...` (81 no conjunto).
