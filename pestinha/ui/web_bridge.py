@@ -13,6 +13,7 @@ import re
 import threading
 import time
 from pathlib import Path
+import os
 
 from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
@@ -1417,6 +1418,33 @@ class Ponte(QObject):
         proximo = registro.obter(faltam[0]["ferramenta"])["descricao"]
         return self._aviso_jorge(f"{texto} Quer que eu continue? Próximo passo: {proximo}", confirmar=True)
 
+    def _clipboard_agente(self):
+        try:
+            dados = json.loads((Path(self.app.paths.memory) / "clipboard.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            dados = []
+        textos = [i["texto"][:120] for i in dados if isinstance(i, dict) and i.get("texto")][:5]
+        return "Últimos itens copiados: " + "; ".join(textos) if textos else "A área de transferência está vazia."
+
+    def _tarefa_agente(self, cfg):
+        from ..compacta.tarefas import PROTEGIDOS
+        nome = str(cfg.get("nome", "")).strip().lower()
+        if not nome:
+            return "Diga o nome do programa."
+        if nome in PROTEGIDOS:
+            return f"{nome} é protegido e não posso encerrar."
+        import psutil
+        terminou = 0
+        for proc in psutil.process_iter(["pid", "name"]):
+            alvo = str(proc.info["name"] or "").lower()
+            if proc.pid != os.getpid() and nome in alvo:
+                try:
+                    proc.terminate()
+                    terminou += 1
+                except (psutil.Error, OSError):
+                    pass
+        return f"Encerrei {terminou} processo(s) de {nome}." if terminou else f"Não encontrei um programa chamado {nome}."
+
     def _evento_agente(self, cfg):
         item = Lembretes(Path(self.app.paths.memory) / "lembretes.json").adicionar(str(cfg.get("texto", "")))
         if not item:
@@ -1443,6 +1471,14 @@ class Ponte(QObject):
         return dados if isinstance(dados, dict) else {}
 
     def _executar_cfg_plano(self, cfg):
+        if cfg.get("acao") == "clipboard_ler":
+            texto = self._clipboard_agente()
+            self._registrar_auditoria(cfg, texto)
+            return texto
+        if cfg.get("acao") == "tarefa_encerrar":
+            texto = self._tarefa_agente(cfg)
+            self._registrar_auditoria(cfg, texto)
+            return texto
         if cfg.get("acao") == "evento_criar":
             texto = self._evento_agente(cfg)
             self._registrar_auditoria(cfg, texto)

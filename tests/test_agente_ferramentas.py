@@ -256,3 +256,23 @@ def test_agente_cria_evento_no_calendario(tmp_path):
     assert any("reunião" in i["texto"] for i in (itens["itens"] if isinstance(itens, dict) else itens))
     assert "Não entendi" in ponte._executar_cfg_plano({"acao": "evento_criar", "texto": "   "})
     ponte.shutdown()
+
+
+def test_agente_le_a_area_de_transferencia(tmp_path):
+    import json
+    from pestinha.automacao.ferramentas_agente import construir_registro_completo
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    (Path(app.paths.memory) / "clipboard.json").write_text(
+        json.dumps([{"id": "1", "texto": "link importante", "quando": 1}]), encoding="utf-8")
+    assert construir_registro_completo(ponte, executor=ponte._executar_cfg_plano).obter("clipboard_ler")["nivel"] == "livre"
+    assert "link importante" in ponte._executar_cfg_plano({"acao": "clipboard_ler"})
+    ponte.shutdown()
+
+
+def test_agente_encerra_tarefa_com_protecao(tmp_path, monkeypatch):
+    from pestinha.automacao.ferramentas_agente import construir_registro_completo
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    assert construir_registro_completo(ponte, executor=ponte._executar_cfg_plano).obter("tarefa_encerrar")["nivel"] == "sempre"
+    assert "protegido" in ponte._executar_cfg_plano({"acao": "tarefa_encerrar", "nome": "explorer.exe"}).lower()
+    assert "encontrei" in ponte._executar_cfg_plano({"acao": "tarefa_encerrar", "nome": "programa-que-nao-existe-x"}).lower()
+    ponte.shutdown()

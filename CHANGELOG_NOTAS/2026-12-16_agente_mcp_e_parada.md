@@ -26,3 +26,7 @@
 - Calendário pelo agente: `evento_criar` (pergunta uma vez) grava um lembrete em `lembretes.json` com a data
   e hora do texto, usando o mesmo módulo da aba Calendário. Teste: `test_agente_cria_evento_no_calendario`.
 - Testes de voz, comando, intenção, agente e MCP: 78 passam.
+- Área de transferência: `clipboard_ler` (livre) mostra os últimos itens copiados.
+- Tarefas: `tarefa_encerrar` (sempre pergunta) encerra programas pelo nome via psutil; nomes protegidos do
+  sistema e o próprio app são recusados.
+- Testes: `test_agente_le_a_area_de_transferencia`, `test_agente_encerra_tarefa_com_protecao` (23 no total).
