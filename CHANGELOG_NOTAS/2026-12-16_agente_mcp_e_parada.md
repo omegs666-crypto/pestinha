@@ -49,3 +49,8 @@
   resultado, últimas 40, mais recente em cima) e "Não soube fazer" (pedidos anotados, com botão Descartar).
   Slots novos na ponte: `agente_historico` e `agente_descartar_pedido`. Estilo `.hub-secao`.
   Testes: `test_historico_do_nucleo_lista_feito_e_pedidos`, `test_hub_tem_grupo_historico_do_nucleo` (85).
+- Clique e digitação na tela (etapa 2): `tela_clicar` invoca botões, abas e itens da janela ativa pelo nome,
+  e `tela_digitar` escreve em campos de texto — tudo pelos padrões UIA (Invoke e Value), sem mover o mouse.
+  As duas são "sempre pergunta": cada clique passa pelo balão de confirmação. Campos de senha e campos
+  somente leitura são recusados. Testes: `tests/test_tela.py` (94 no conjunto de voz, comando, agente e tela).
+  Ainda não testado clicando em um app real; o primeiro teste deve ser com algo sem importância.

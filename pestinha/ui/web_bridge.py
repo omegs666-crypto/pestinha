@@ -1526,6 +1526,20 @@ class Ponte(QObject):
         return dados if isinstance(dados, dict) else {}
 
     def _executar_cfg_plano(self, cfg):
+        if cfg.get("acao") in ("tela_clicar", "tela_digitar"):
+            from ..sense import tela
+            hwnd, _titulo, _processo = tela.janela_ativa()
+            if cfg["acao"] == "tela_clicar":
+                texto = (f"Cliquei em {cfg['nome']}." if tela.clicar(hwnd, cfg.get("nome"))
+                         else f"Não achei {cfg.get('nome')} na janela ativa.")
+            else:
+                if not str(cfg.get("texto", "")).strip():
+                    texto = "Digitar o quê?"
+                else:
+                    texto = (f"Digitei em {cfg['campo']}." if tela.digitar(hwnd, cfg.get("campo"), cfg["texto"])
+                             else f"Não achei o campo {cfg.get('campo')}, ou ele é protegido.")
+            self._registrar_auditoria(cfg, texto)
+            return texto
         if cfg.get("acao") in ("prateleira_ler", "prateleira_adicionar", "notificacoes_ler", "wallpaper_definir"):
             texto = self._extras_agente(cfg)
             self._registrar_auditoria(cfg, texto)

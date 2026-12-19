@@ -72,3 +72,71 @@ def resumir(elementos, titulo="", processo=""):
         return f"Não consegui ler a janela {titulo or 'ativa'}."
     linhas = [f"{e['tipo']} «{e['nome']}»" for e in elementos]
     return (f"Janela {titulo or processo}: " + "; ".join(linhas))[:900]
+
+
+def nomes_parecidos(pedido, nome):
+    """O nome pedido está dentro do nome do elemento (ignora maiúsculas)."""
+    return str(pedido or "").casefold() in str(nome or "").casefold()
+
+
+def _uia():
+    from comtypes.client import CreateObject, GetModule
+    GetModule(os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "System32", "UIAutomationCore.dll"))
+    from comtypes.gen.UIAutomationClient import CUIAutomation, IUIAutomation
+    return CreateObject(CUIAutomation, interface=IUIAutomation)
+
+
+def _achar_elemento(uia, hwnd, tipos, nome, limite=300):
+    """Primeiro elemento do tipo pedido cujo nome contém `nome`; senha nunca é devolvida."""
+    from comtypes.gen.UIAutomationClient import (TreeScope_Descendants, UIA_ControlTypePropertyId,
+                                                 UIA_IsPasswordPropertyId)
+    raiz = uia.ElementFromHandle(hwnd)
+    vistos = 0
+    for tipo_id in tipos:
+        achados = raiz.FindAll(TreeScope_Descendants, uia.CreatePropertyCondition(UIA_ControlTypePropertyId, tipo_id))
+        for i in range(achados.Length):
+            elemento = achados.GetElement(i)
+            vistos += 1
+            if vistos > limite:
+                return None
+            if elemento.GetCurrentPropertyValue(UIA_IsPasswordPropertyId):
+                continue
+            if nomes_parecidos(nome, elemento.CurrentName):
+                return elemento
+    return None
+
+
+def clicar(hwnd, nome):
+    """Invoca o elemento chamado `nome` (botão, aba, item) sem mexer o mouse. True se clicou."""
+    if sys.platform != "win32" or not hwnd or not nome:
+        return False
+    try:
+        from comtypes.gen.UIAutomationClient import UIA_InvokePatternId, IUIAutomationInvokePattern
+        elemento = _achar_elemento(_uia(), hwnd,
+                                   [t for t, n in TIPOS_INTERATIVOS.items() if n != "documento"], nome)
+        if elemento is None:
+            return False
+        padrao = elemento.GetCurrentPattern(UIA_InvokePatternId).QueryInterface(IUIAutomationInvokePattern)
+        padrao.Invoke()
+        return True
+    except Exception:
+        return False
+
+
+def digitar(hwnd, campo, texto):
+    """Escreve `texto` no campo chamado `campo` pelo padrão de valor. Campos de senha são recusados."""
+    if sys.platform != "win32" or not hwnd or not campo:
+        return False
+    try:
+        from comtypes.gen.UIAutomationClient import (IUIAutomationValuePattern, UIA_EditControlTypeId,
+                                                     UIA_DocumentControlTypeId, UIA_ValuePatternId)
+        elemento = _achar_elemento(_uia(), hwnd, [UIA_EditControlTypeId, UIA_DocumentControlTypeId], campo)
+        if elemento is None:
+            return False
+        padrao = elemento.GetCurrentPattern(UIA_ValuePatternId).QueryInterface(IUIAutomationValuePattern)
+        if padrao.CurrentIsPassword or padrao.CurrentIsReadOnly:
+            return False
+        padrao.SetValue(str(texto))
+        return True
+    except Exception:
+        return False
