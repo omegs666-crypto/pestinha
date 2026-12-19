@@ -62,3 +62,6 @@
   que pede permissão.
 - No chat digitado, consulta mostra "Consultando…" e a resposta chega no próprio chat além do balão.
   Testes: consulta, fallback para o chat, plano livre direto (97 no conjunto).
+- Resposta longa do Núcleo vai para o chat: se o texto passa de 160 caracteres (`LIMITE_BALAO`), a
+  resposta completa vai como mensagem no chat e o balão mostra só "Respondi no chat.". Respostas curtas
+  continuam no balão. Testes: `tests/test_resposta_longa.py` (99 no conjunto).

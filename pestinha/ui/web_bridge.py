@@ -54,6 +54,7 @@ VOZ_MAX_CHARS = 900          # o áudio de uma resposta é gerado frase a frase;
 APARENCIA_ILHA = {"ilha_mascote", "ilha_relogio", "ilha_midia", "ilha_ocultar_sozinha",
                   "letras_online", "clipboard_historico"}
 ESTILOS_ILHA = {"classica", "compacta"}
+LIMITE_BALAO = 160   # respostas maiores que isso vão para o chat; o balão só avisa
 HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_historico", "ilha_midia",
               "ilha_relogio", "ilha_mascote", "ilha_ocultar_sozinha", "ilha_estilo", "compacta_abas",
               "home_atalhos", "ativo", "inicio_windows", "pet", "travessuras", "memes", "fotos", "bilhetes",
@@ -1446,14 +1447,16 @@ class Ponte(QObject):
                   else f"Consultei {r['ferramenta']}." if r["ok"] else f"Não fiz {r['ferramenta']}: {r['motivo']}."
                   for r in resultados]
         texto = " ".join(partes) or "Não executei nada."
-        if para_chat:
+        longo = len(texto) > LIMITE_BALAO
+        if para_chat or longo:
             self.chat_voz.emit(json.dumps({"role": "assistant", "texto": texto}, ensure_ascii=False))
             self.chat_fim.emit()
+        balao = "Respondi no chat." if longo else texto
         if not faltam:
-            return self._aviso_jorge(texto)
+            return self._aviso_jorge(balao)
         self._plano_pendente = (registro, faltam, pedido, False, para_chat)
         proximo = registro.obter(faltam[0]["ferramenta"])["descricao"]
-        return self._aviso_jorge(f"{texto} Quer que eu continue? Próximo passo: {proximo}", confirmar=True)
+        return self._aviso_jorge(f"{balao} Quer que eu continue? Próximo passo: {proximo}", confirmar=True)
 
     def _extras_agente(self, cfg):
         acao = cfg["acao"]
