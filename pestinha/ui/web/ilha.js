@@ -2377,8 +2377,13 @@
       /* braços mecânicos (mesma leitura do mascote: membro atrás da casca, mão por cima).
          Dormindo caem largados; acordado balançam de leve; respondendo gesticula explicando. */
       const tm = t / 1000, falando = respondendo || estado.processando;
+      const escutando = humorAtual === 'escutando';
       const alvoEsq = {}, alvoDir = {};
-      if (falando && abertura > .5) {
+      if (escutando && abertura > .5) {
+        // ouvindo: as mãos sobem até as orelhas, com um tremor leve de atenção
+        alvoEsq.x = 4 + Math.sin(tm * 6) * .4;        alvoEsq.y = 27 + Math.sin(tm * 3) * 1.2;
+        alvoDir.x = 36 + Math.sin(tm * 6 + 1) * .4;   alvoDir.y = 27 + Math.cos(tm * 3) * 1.2;
+      } else if (falando && abertura > .5) {
         alvoEsq.x = 6 - Math.abs(Math.sin(tm * 2.3)) * 2.5; alvoEsq.y = 21 + Math.sin(tm * 5.1) * 4.5;
         alvoDir.x = 34 + Math.abs(Math.cos(tm * 1.9)) * 2.5; alvoDir.y = 19 + Math.cos(tm * 4.3) * 4.5;
       } else {
@@ -2401,8 +2406,17 @@
       // casca dourada + tela escura (a cara do pets/jorge.json)
       ctx.fillStyle = '#e2b13c';
       ctx.beginPath(); ctx.roundRect(4, 6, 32, 33, 10); ctx.fill();
+      if (escutando) {
+        // anel de atenção que pulsa em volta da casca
+        ctx.strokeStyle = `rgba(255,209,102,${.25 + .25 * Math.sin(t / 220)})`; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.roundRect(1.6, 3.6, 36.8, 38.8, 12); ctx.stroke();
+      }
       ctx.fillStyle = '#1c1a12';
       ctx.beginPath(); ctx.roundRect(7, 9, 26, 24, 7); ctx.fill();
+      if (escutando && abertura > .5 && Math.sin(t / 300) > 0) {
+        // luz de gravação piscando no canto da tela: o Núcleo está ouvindo
+        ctx.fillStyle = '#ff5a6e'; ctx.beginPath(); ctx.arc(29, 12, 1.4, 0, 7); ctx.fill();
+      }
       // olhos: arcos fechados dormindo → elipses douradas acordado
       const ab = Math.max(0, Math.min(1, abertura));
       const pisca = ab > .9 && (t % 3400) < 160 ? .15 : 1;
@@ -2415,7 +2429,7 @@
         ctx.fillStyle = '#ffd166';
         for (const ex of [14.5, 25.5]) {
           ctx.fillStyle = humorAtual === 'erro' ? '#ff6b6b' : humorAtual === 'pensando' ? '#b07bff' : '#ffd166';
-          ctx.beginPath(); ctx.ellipse(ex, 19, 2.9, 3.2 * ab * pisca * olhoEscala(), 0, 0, 7); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(ex, 19, 2.9, 3.2 * ab * pisca * olhoEscala() * (escutando ? 1 + .12 * Math.sin(t / 260) : 1), 0, 0, 7); ctx.fill();
           if (ab * pisca > .5) { ctx.fillStyle = '#fff3c4'; ctx.fillRect(ex - .7, 17.6, 1.3, 1.3); ctx.fillStyle = '#ffd166'; }
         }
       }

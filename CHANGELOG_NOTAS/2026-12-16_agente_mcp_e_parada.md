@@ -65,3 +65,7 @@
 - Resposta longa do Núcleo vai para o chat: se o texto passa de 160 caracteres (`LIMITE_BALAO`), a
   resposta completa vai como mensagem no chat e o balão mostra só "Respondi no chat.". Respostas curtas
   continuam no balão. Testes: `tests/test_resposta_longa.py` (99 no conjunto).
+- Animação de escuta do Jorge amarelo (`ilha.js`, estado `escutando`): antes só os olhos cresciam 15%.
+  Agora: as mãos sobem até as orelhas com tremor leve; um anel dourado pulsa em volta da casca; os olhos
+  pulsam; e uma luz de gravação vermelha pisca no canto da tela. Cache: `ilha.js?v=2026-12-19-escuta`.
+  Testes: `tests/test_animacao_escuta.py` (marcadores no JS; animação em si não é testada automaticamente).
