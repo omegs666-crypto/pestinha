@@ -346,7 +346,10 @@ def test_humor_do_jorge_segue_a_conversa_e_so_avisa_a_mudanca(tmp_path, monkeypa
     assert ponte._humor_jorge(agora) == "falando"
     ponte._falando_ate = 0.0
     ponte._escuta = SimpleNamespace(isRunning=lambda: True)
+    assert ponte._humor_jorge(agora) == "ocioso"          # escuta contínua sem "Ok Núcleo" não anima
+    ponte._ouvindo_ate = agora + 5
     assert ponte._humor_jorge(agora) == "escutando"
+    ponte._ouvindo_ate = 0.0
     ponte._escuta = None
     ponte._erro_ate = agora + 2
     assert ponte._humor_jorge(agora) == "erro"
@@ -356,9 +359,10 @@ def test_humor_do_jorge_segue_a_conversa_e_so_avisa_a_mudanca(tmp_path, monkeypa
     ponte._emitir_modo_jorge()
     ponte._emitir_modo_jorge()
     assert recebidos == ["ocioso"]
-    ponte._escuta = SimpleNamespace(isRunning=lambda: True)
+    ponte._ouvindo_ate = float("inf")
     ponte._emitir_modo_jorge()
     assert recebidos == ["ocioso", "escutando"]
+    ponte._ouvindo_ate = 0.0
     ponte._escuta = None
     ponte.shutdown()
 

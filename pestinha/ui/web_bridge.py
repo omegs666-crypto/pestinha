@@ -35,7 +35,7 @@ from ..sense.documentos import extrair_texto
 from ..sense.intencao import interpretar_resposta, prompt_intencao
 from ..compacta import notas as notas_arquivo
 from ..compacta.lembretes import Lembretes
-from ..automacao.ferramentas_agente import (construir_registro_completo, executar_plano_com_pausa, plano_do_modelo,
+from ..automacao.ferramentas_agente import (construir_registro_completo, executar_plano_com_pausa, ferramenta_direta, plano_do_modelo,
                                             prompt_plano, parar_agente, validar_cfg, executar_plano, NIVEIS as NIVEIS_AGENTE)
 from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
 from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz, resposta_acao, tirar_endereco, eh_consulta_ferramenta, eh_pedido_de_acao
@@ -55,6 +55,8 @@ APARENCIA_ILHA = {"ilha_mascote", "ilha_relogio", "ilha_midia", "ilha_ocultar_so
                   "letras_online", "clipboard_historico"}
 ESTILOS_ILHA = {"classica", "compacta"}
 LIMITE_BALAO = 160   # respostas maiores que isso vão para o chat; o balão só avisa
+PERGUNTA_TELA = ("Descreva o que está visível nesta tela em português do Brasil: a janela em foco, os textos "
+                 "escritos (inclusive o conteúdo de editores e bloco de notas), botões e campos. Seja objetivo, sem markdown.")
 HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_historico", "ilha_midia",
               "ilha_relogio", "ilha_mascote", "ilha_ocultar_sozinha", "ilha_estilo", "compacta_abas",
               "home_atalhos", "ativo", "inicio_windows", "pet", "travessuras", "memes", "fotos", "bilhetes",
@@ -120,6 +122,7 @@ class Ponte(QObject):
     intencao_pronta = Signal(str, str)   # (pedido, JSON escolhido pelo modelo) vindo do worker
     plano_pronto = Signal(str, str)      # (pedido, JSON com os passos do plano) vindo do worker
     abrir_aba = Signal(str)              # nome da aba da ilha compacta para a página mostrar
+    visao_pronta = Signal(str)           # descrição da tela vinda do modelo com visão
     chat_voz = Signal(str)          # cada fala da conversa por voz vai para o chat, como se fosse digitada
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
     voz_download = Signal(int)
@@ -198,6 +201,7 @@ class Ponte(QObject):
         self._pendente_voz = None
         self._plano_pendente = None
         self._plano_origem = {}
+        self._ouvindo_ate = 0.0
         self._escuta = None
         self._armado_ate = 0.0
         self._conversa_ate = 0.0
@@ -207,6 +211,7 @@ class Ponte(QObject):
         self._auditoria = []
         self.intencao_pronta.connect(self._intencao_recebida)
         self.plano_pronto.connect(self._plano_recebido)
+        self.visao_pronta.connect(self._visao_recebida)
         self._historico_voz = []
         self._turno_voz = None
         self._falando_ate = 0.0
@@ -1228,7 +1233,7 @@ class Ponte(QObject):
             return "falando"
         if self._turno_voz:
             return "pensando"
-        if self._escuta is not None and self._escuta.isRunning():
+        if agora < self._ouvindo_ate or agora < self._armado_ate:
             return "escutando"
         if self._modo_jorge_ativo(agora):
             return "conversa"
@@ -1259,6 +1264,7 @@ class Ponte(QObject):
                 return self._perguntar_jorge(texto)
             return None
         self._armado_ate = 0.0
+        self._ouvindo_ate = agora + 3.0   # "Ok Núcleo" ouvido: o Núcleo entra em modo escuta
         self.app.disparar_automacao("voz", texto)
         if eh_descanso(comando):
             return self._dormir_jorge()
@@ -1315,7 +1321,7 @@ class Ponte(QObject):
             acao, pedido = self._pendente_voz
             self._pendente_voz = None
             return self._agir_voz(acao, pedido)
-        if eh_consulta_ferramenta(comando) and acao_para(comando) is None:
+        if (eh_consulta_ferramenta(comando) or ferramenta_direta(comando)) and acao_para(comando) is None:
             return self._pedir_plano(comando, de_pergunta=True)
         if eh_pergunta(comando):
             return self._perguntar_jorge(comando)
@@ -1381,6 +1387,9 @@ class Ponte(QObject):
     def _pedir_plano(self, comando, de_pergunta=False, para_chat=False):
         """Pedido que não é uma ação única: o modelo monta um plano com as ferramentas do agente."""
         self._plano_origem[comando] = {"pergunta": de_pergunta, "chat": para_chat}
+        direta = ferramenta_direta(comando)
+        if direta:
+            return self._plano_recebido(comando, json.dumps({"passos": direta}))
         registro = construir_registro_completo(self, executor=self._executar_cfg_plano, niveis=self._niveis_agente())
         self._consultar_modelo(prompt_plano(comando, registro), self.plano_pronto, comando)
 
@@ -1535,6 +1544,34 @@ class Ponte(QObject):
         notas_arquivo.gravar(arquivo, (atual + chr(10) if atual else "") + f"- {anotacao}" + chr(10))
         return f"Anotei: {anotacao}."
 
+    def _ver_tela(self):
+        """Tira o print e pede ao modelo com visão; a descrição chega depois no chat."""
+        from ..sense import tela
+        visao = [m for m in self._modelos if any(k in m.lower() for k in ("-vl", ":vl", "llava", "vision", "gemma3"))]
+        if not visao:
+            return "Não tenho um modelo com visão instalado. Instale o qwen3-vl para eu ver a tela."
+        modelo = sorted(visao, key=lambda m: 0 if "qwen3-vl" in m else 1)[0]
+        png = tela.capturar_png()
+        if not png:
+            return "Não consegui capturar a tela."
+
+        def trabalhar():
+            try:
+                texto = tela.descrever_com_visao(modelo, PERGUNTA_TELA, png)
+            except Exception as erro:
+                log_module.log(f"[nucleo] visão falhou: {type(erro).__name__}")
+                texto = "Não consegui olhar a tela agora."
+            if not self._fechando:
+                self.visao_pronta.emit(texto or "Não vi nada útil na tela.")
+
+        threading.Thread(target=trabalhar, daemon=True, name="visao-tela").start()
+        return "Olhando a tela…"
+
+    def _visao_recebida(self, texto):
+        self.chat_voz.emit(json.dumps({"role": "assistant", "texto": texto}, ensure_ascii=False))
+        self.chat_fim.emit()
+        self._aviso_jorge("Respondi no chat." if len(texto) > LIMITE_BALAO else texto)
+
     def _niveis_agente(self):
         try:
             dados = json.loads(str(self.app.perms.get("agente_niveis", "") or "{}"))
@@ -1581,6 +1618,10 @@ class Ponte(QObject):
             return texto
         if cfg.get("acao") in ("notas_ler", "notas_anotar"):
             texto = self._notas_agente(cfg)
+            self._registrar_auditoria(cfg, texto)
+            return texto
+        if cfg.get("acao") == "tela_ver":
+            texto = self._ver_tela()
             self._registrar_auditoria(cfg, texto)
             return texto
         if cfg.get("acao") == "abrir_aba":
@@ -1724,7 +1765,8 @@ class Ponte(QObject):
             self.chat_fim.emit()
             return
         texto_chat = tirar_endereco(str(ultima.get("content", ""))) if ultima else ""
-        if ultima and 0 < len(texto_chat) <= 200 and eh_consulta_ferramenta(texto_chat) and acao_para(texto_chat) is None:
+        if ultima and 0 < len(texto_chat) <= 200 and (eh_consulta_ferramenta(texto_chat) or ferramenta_direta(texto_chat)) \
+                and acao_para(texto_chat) is None:
             # pergunta sobre tela, notas, notificações etc.: consulta a ferramenta, não o modelo
             self._pedir_plano(texto_chat, de_pergunta=True, para_chat=True)
             self.chat_voz.emit(json.dumps({"role": "assistant", "texto": "Consultando…"}, ensure_ascii=False))

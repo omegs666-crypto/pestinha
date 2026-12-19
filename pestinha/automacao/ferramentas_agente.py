@@ -94,6 +94,8 @@ MAPA_ACOES = {
     "tela_digitar": ("tela_digitar", "Digita um texto num campo da janela ativa pelo nome do campo.", "sempre",
                      lambda args: {"acao": "tela_digitar", "campo": str(args.get("campo", ""))[:80],
                                    "texto": str(args.get("texto", ""))[:300]}),
+    "tela_ver": ("tela_ver", "Olha a tela inteira com o modelo com visão (qwen3-vl) e descreve o que aparece.", "livre",
+                  lambda args: {"acao": "tela_ver"}),
     "tela_ler": ("tela_ler", "Descreve o que está na janela ativa (botões, campos, textos), sem clicar.", "livre",
                   lambda args: {"acao": "tela_ler"}),
     "prateleira_ler": ("prateleira_ler", "Mostra o que está guardado na Prateleira.", "livre",
@@ -185,4 +187,29 @@ def validar_cfg(cfg):
             return f"Opção inválida para {campo['rotulo'].lower()}."
         if campo["tipo"] == "app" and not str(valor or "").strip():
             return "Diga qual aplicativo."
+    return None
+
+
+def ferramenta_direta(comando):
+    """Frases comuns que já sabem a ferramenta, sem perguntar ao modelo. None quando não reconhece."""
+    from ..sense.comando_voz import normalizado
+    texto = normalizado(comando)
+    palavras = texto.split()
+    conjunto = set(palavras)
+    if palavras and palavras[0] in {"clica", "clicar", "clique", "clicue"}:
+        nome = [w for w in palavras[1:] if w not in {"em", "no", "na", "o", "a", "botao", "de", "do", "da"}]
+        return [{"ferramenta": "tela_clicar", "args": {"nome": " ".join(nome)}}] if nome else None
+    if conjunto & {"tela", "janela", "vejo", "vendo", "escrito"} and conjunto & {
+            "veja", "olha", "olhe", "ve", "ver", "mostra", "mostre", "le", "descreve", "descreva", "tem", "esta",
+            "aberto", "abertos", "vendo", "vejo"} or "o que voce ve" in texto or "o que vc ve" in texto:
+        descrever = conjunto & {"descreve", "descreva", "descricao", "imagem", "foto", "visual"}
+        return [{"ferramenta": "tela_ver" if descrever else "tela_ler", "args": {}}]
+    if "notificacoes" in conjunto or "notificacao" in conjunto:
+        return [{"ferramenta": "notificacoes_ler", "args": {}}]
+    if "notas" in conjunto and conjunto & {"le", "mostra", "mostre", "quais", "minhas", "ver", "veja", "tem"}:
+        return [{"ferramenta": "notas_ler", "args": {}}]
+    if conjunto & {"copiei", "copiado", "copiada", "clipboard", "transferencia"}:
+        return [{"ferramenta": "clipboard_ler", "args": {}}]
+    if "prateleira" in conjunto and not conjunto & {"guarda", "coloca", "adiciona", "bota", "poe"}:
+        return [{"ferramenta": "prateleira_ler", "args": {}}]
     return None

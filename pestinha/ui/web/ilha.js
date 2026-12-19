@@ -31,6 +31,7 @@
   const VISTAS_GRANDES = new Set(['som', 'painel', 'grade', 'fluxos', 'chat', 'cerebro', 'hub']);
   const HUMORES = {
     calmo: ['#45e6ff', '#7c6bff'],
+    escuta: ['#45e6ff', '#2ad8ff'],
     processando: ['#4dffb0', '#45a3ff'],
     pensando: ['#b07bff', '#ff6bd6'],
     alerta: ['#ffb547', '#ff5a6e'],
@@ -40,6 +41,7 @@
   const MAX_HISTORICO = 20;
 
   let ponte = null;
+  let ouvindoNucleo = false;   // "Ok Núcleo" ouvido: o orbe vira o modo escuta
   const DIAGRAMAS = ['persona', 'automacao', 'automacao_apps'];
   let modoTopo = true;                    // encostada no topo da tela (false: livre, arrastável)
   let modoRodape = false;                 // encostada no rodapé: mini-faixa, desgruda puxando para cima
@@ -323,6 +325,7 @@
 
   function humorAtual() {
     if (performance.now() < alertaAte) return 'alerta';
+    if (ouvindoNucleo) return 'escuta';
     if (respondendo || pensandoNarrador) return 'pensando';
     if (estado.processando) return 'processando';
     if (audioAtivo && rms > .004) return 'som';
@@ -772,6 +775,7 @@
 
     const PARAM = {
       calmo: { vel: .7, amp: .06, part: 6, onda: 0 },
+      escuta: { vel: 3.2, amp: .14, part: 12, onda: 1.4 },
       processando: { vel: 2.6, amp: .10, part: 14, onda: .9 },
       pensando: { vel: 1.7, amp: .16, part: 10, onda: .35 },
       alerta: { vel: 3.4, amp: .12, part: 8, onda: 1.8 },
@@ -2494,7 +2498,11 @@
         if (a.origem === 'jorge') jorgeIlha.acordar(4000);
         if (a.confirmar) $('#balao-confirma').hidden = false;
       });
-      ponte.jorge_humor.connect(h => jorgeIlha.humor(h));
+      ponte.jorge_humor.connect(h => {
+        jorgeIlha.humor(h);
+        ouvindoNucleo = h === 'escutando';
+        document.getElementById('nucleo').classList.toggle('ouvindo', ouvindoNucleo);
+      });
       $('#confirma-sim').addEventListener('click', e => { e.stopPropagation(); $('#balao-confirma').hidden = true; if (ponte) ponte.confirmar_voz(true); });
       $('#confirma-nao').addEventListener('click', e => { e.stopPropagation(); $('#balao-confirma').hidden = true; if (ponte) ponte.confirmar_voz(false); });
       ponte.narrador_estado.connect(s => { pensandoNarrador = s === 'pensando'; });

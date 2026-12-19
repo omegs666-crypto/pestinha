@@ -69,3 +69,17 @@
   Agora: as mãos sobem até as orelhas com tremor leve; um anel dourado pulsa em volta da casca; os olhos
   pulsam; e uma luz de gravação vermelha pisca no canto da tela. Cache: `ilha.js?v=2026-12-19-escuta`.
   Testes: `tests/test_animacao_escuta.py` (marcadores no JS; animação em si não é testada automaticamente).
+- Modo escuta do Núcleo: só entra quando você fala "Ok Núcleo" (ou logo depois, por 8 s). A escuta contínua
+  sozinha não anima mais o Jorge. No orbe, o estado `escuta` usa a cor ciano e o movimento mais rápido
+  (como o estado "pensando"), e barras ciano aparecem abaixo do núcleo, como na foto de referência.
+  `ouvindoNucleo` em `ilha.js` liga a classe `.nucleo.ouvindo`. Cache: `ilha.js?v=2026-12-19-ouvir`.
+- Frases diretas (`ferramenta_direta`): "veja minha tela", "olha minha tela", "o que você vê", "o que eu
+  estou vendo", "lê minhas notas", "quais notificações", "o que eu copiei", "o que tem na prateleira",
+  "clica em X" e "descreve a tela" viram ferramentas sem perguntar ao modelo. Antes, "veja minha tela"
+  caía na conversa e o modelo respondia que não via a tela.
+- Visão da tela (`tela_ver`, livre): tira o print da tela principal e manda ao modelo com visão (prefere
+  qwen3-vl). A descrição chega no chat. Sem modelo com visão, avisa qual instalar. Ollama precisa estar ligado.
+- Leitura de texto na janela: `tela.py` agora lê o valor dos campos e o texto de documentos (ValuePattern e
+  TextPattern), para o conteúdo do bloco de notas aparecer, não só o nome da janela.
+- Testes: `tests/test_escuta_visao_frases.py` (14 no total com animação); ajuste em `test_jorge_voz` porque a
+  escuta contínua não vale mais como "escutando". Só falha o teste de arrasto da grade (WebEngine).

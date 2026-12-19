@@ -16,4 +16,4 @@ def test_escuta_mao_sobe_para_a_orelha_e_luz_de_gravacao():
 
 def test_cache_do_ilha_js_foi_atualizado():
     html = (ROOT / "pestinha" / "ui" / "web" / "index.html").read_text(encoding="utf-8")
-    assert "ilha.js?v=2026-12-19-escuta" in html
+    assert "ilha.js?v=2026-12-19-ouvir" in html

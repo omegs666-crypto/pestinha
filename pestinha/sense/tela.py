@@ -51,14 +51,16 @@ def ler_janela(hwnd, limite=40):
                 except Exception:
                     continue   # dúvida em campo de texto = não lê, por segurança
                 nome = str(elemento.CurrentName or "").strip()
-                if not nome:
+                valor = _valor(elemento, tipo_id)
+                if not nome and not valor:
                     continue
                 try:
                     ret = elemento.CurrentBoundingRectangle
                     x, y = (ret.left + ret.right) // 2, (ret.top + ret.bottom) // 2
                 except Exception:
                     continue
-                elementos.append({"tipo": TIPOS_INTERATIVOS[tipo_id], "nome": nome[:80], "x": int(x), "y": int(y)})
+                elementos.append({"tipo": TIPOS_INTERATIVOS[tipo_id], "nome": nome[:80], "valor": valor[:600],
+                                  "x": int(x), "y": int(y)})
                 if len(elementos) >= limite:
                     return elementos
         return elementos
@@ -70,8 +72,11 @@ def resumir(elementos, titulo="", processo=""):
     """Uma linha de texto com o que está na janela, para o Núcleo falar e o modelo ler."""
     if not elementos:
         return f"Não consegui ler a janela {titulo or 'ativa'}."
-    linhas = [f"{e['tipo']} «{e['nome']}»" for e in elementos]
-    return (f"Janela {titulo or processo}: " + "; ".join(linhas))[:900]
+    linhas = []
+    for e in elementos:
+        rotulo = f"{e['tipo']} «{e['nome']}»" if e.get("nome") else e["tipo"]
+        linhas.append(rotulo + (f": {e['valor']}" if e.get("valor") else ""))
+    return (f"Janela {titulo or processo}: " + "; ".join(linhas))[:3000]
 
 
 def nomes_parecidos(pedido, nome):
@@ -140,3 +145,51 @@ def digitar(hwnd, campo, texto):
         return True
     except Exception:
         return False
+
+
+PERGUNTA_TELA = ("Descreva o que está visível nesta tela em português do Brasil: a janela em foco, os textos escritos "
+                 "(inclusive o conteúdo de editores e bloco de notas), botões e campos. Seja objetivo, sem markdown.")
+
+
+def _valor(elemento, tipo_id):
+    """Texto que o campo guarda (ValuePattern) ou o texto inteiro de um documento (TextPattern)."""
+    try:
+        from comtypes.gen.UIAutomationClient import (IUIAutomationTextPattern, IUIAutomationValuePattern,
+                                                     UIA_TextPatternId, UIA_ValuePatternId)
+        try:
+            return str(elemento.GetCurrentPattern(UIA_ValuePatternId).QueryInterface(IUIAutomationValuePattern).CurrentValue or "")
+        except Exception:
+            pass
+        if tipo_id == 50030:
+            padrao = elemento.GetCurrentPattern(UIA_TextPatternId).QueryInterface(IUIAutomationTextPattern)
+            return str(padrao.DocumentRange.GetText(1500) or "")
+    except Exception:
+        pass
+    return ""
+
+
+def capturar_png():
+    """Print da tela principal em PNG (bytes). Precisa rodar na thread principal do Qt."""
+    from PySide6.QtCore import QBuffer, QIODevice
+    from PySide6.QtGui import QGuiApplication
+    tela_principal = QGuiApplication.primaryScreen()
+    if tela_principal is None:
+        return b""
+    imagem = tela_principal.grabWindow(0).toImage()
+    buffer = QBuffer()
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    imagem.save(buffer, "PNG")
+    return bytes(buffer.data())
+
+
+def descrever_com_visao(modelo, pergunta, png):
+    """Manda a imagem ao modelo local com visão (Ollama, só na sua máquina) e devolve a descrição."""
+    import base64
+    import json
+    import urllib.request
+    from ..mind.ollama_local import OLLAMA_HOST
+    corpo = json.dumps({"model": modelo, "stream": False, "messages": [
+        {"role": "user", "content": pergunta, "images": [base64.b64encode(png).decode("ascii")]}]}).encode("utf-8")
+    pedido = urllib.request.Request(f"{OLLAMA_HOST}/api/chat", data=corpo, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(pedido, timeout=120) as resposta:
+        return json.loads(resposta.read().decode("utf-8")).get("message", {}).get("content", "").strip()
