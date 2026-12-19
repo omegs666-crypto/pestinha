@@ -80,3 +80,33 @@ def test_elemento_encontrado_por_nome_parcial():
     assert nomes_parecidos("enviar", "Enviar mensagem")
     assert nomes_parecidos("OK", "Ok")
     assert not nomes_parecidos("cancelar", "Enviar")
+
+
+def test_pergunta_sobre_a_tela_vai_pelas_ferramentas_e_nao_pelo_chat():
+    from pestinha.sense.comando_voz import eh_consulta_ferramenta
+    assert eh_consulta_ferramenta("o que está na tela?")
+    assert eh_consulta_ferramenta("mostra minhas notas")
+    assert eh_consulta_ferramenta("quais notificações eu tenho?")
+    assert not eh_consulta_ferramenta("como está o tempo lá fora?")
+    assert not eh_consulta_ferramenta("como está a música?")   # pergunta sobre música continua no modelo
+
+
+def test_pergunta_de_consulta_sem_ferramenta_cai_no_chat(tmp_path, monkeypatch):
+    from tests.test_jorge_voz import _ponte_com_fluxo
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    chamados = []
+    ponte._perguntar_jorge = lambda p, exibido=None: chamados.append(p)
+    ponte._plano_origem["o que é uma nota promissória?"] = {"pergunta": True}
+    ponte._plano_recebido("o que é uma nota promissória?", "não é json")
+    assert chamados == ["o que é uma nota promissória?"]
+    assert "o que é uma nota promissória?" not in ponte._pedidos_nao_atendidos
+    ponte.shutdown()
+
+
+def test_plano_todo_livre_executa_sem_confirmar(tmp_path):
+    from tests.test_jorge_voz import _ponte_com_fluxo
+    app, ponte, avisos = _ponte_com_fluxo(tmp_path)
+    ponte._plano_recebido("o que está na tela", '{"passos": [{"ferramenta": "tela_ler", "args": {}}]}')
+    assert ponte._plano_pendente is None
+    assert avisos[-1]["confirmar"] is False
+    ponte.shutdown()

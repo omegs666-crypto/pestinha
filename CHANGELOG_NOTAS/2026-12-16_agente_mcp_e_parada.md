@@ -54,3 +54,11 @@
   As duas são "sempre pergunta": cada clique passa pelo balão de confirmação. Campos de senha e campos
   somente leitura são recusados. Testes: `tests/test_tela.py` (94 no conjunto de voz, comando, agente e tela).
   Ainda não testado clicando em um app real; o primeiro teste deve ser com algo sem importância.
+- Correção "não vejo tela": perguntas sobre tela, notas, notificações, clipboard, prateleira, wallpaper,
+  tarefas, histórico e funções agora passam pelas ferramentas (`eh_consulta_ferramenta`), e não pelo modelo
+  de conversa. Só vale quando não é uma ação conhecida — "fecha o bloco de notas" continua sendo fechar app.
+  Se nenhuma ferramenta servir, a pergunta cai na conversa normal (não vira pedido anotado).
+- Plano só com passos livres executa direto, sem prévia nem confirmação. Prévia continua quando há passo
+  que pede permissão.
+- No chat digitado, consulta mostra "Consultando…" e a resposta chega no próprio chat além do balão.
+  Testes: consulta, fallback para o chat, plano livre direto (97 no conjunto).

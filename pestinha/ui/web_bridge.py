@@ -38,7 +38,7 @@ from ..compacta.lembretes import Lembretes
 from ..automacao.ferramentas_agente import (construir_registro_completo, executar_plano_com_pausa, plano_do_modelo,
                                             prompt_plano, parar_agente, validar_cfg, executar_plano, NIVEIS as NIVEIS_AGENTE)
 from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
-from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz, resposta_acao, tirar_endereco, eh_pedido_de_acao
+from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz, resposta_acao, tirar_endereco, eh_consulta_ferramenta, eh_pedido_de_acao
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
 
 PERSISTIVEIS = {"layout", "voz"}
@@ -196,6 +196,7 @@ class Ponte(QObject):
         self._modelo_voz = ""
         self._pendente_voz = None
         self._plano_pendente = None
+        self._plano_origem = {}
         self._escuta = None
         self._armado_ate = 0.0
         self._conversa_ate = 0.0
@@ -1313,6 +1314,8 @@ class Ponte(QObject):
             acao, pedido = self._pendente_voz
             self._pendente_voz = None
             return self._agir_voz(acao, pedido)
+        if eh_consulta_ferramenta(comando) and acao_para(comando) is None:
+            return self._pedir_plano(comando, de_pergunta=True)
         if eh_pergunta(comando):
             return self._perguntar_jorge(comando)
         passos = passos_voz(comando)
@@ -1374,8 +1377,9 @@ class Ponte(QObject):
         """O modelo local escolhe a ação no catálogo, em segundo plano; a página não espera."""
         self._consultar_modelo(prompt_intencao(comando), self.intencao_pronta, comando)
 
-    def _pedir_plano(self, comando):
+    def _pedir_plano(self, comando, de_pergunta=False, para_chat=False):
         """Pedido que não é uma ação única: o modelo monta um plano com as ferramentas do agente."""
+        self._plano_origem[comando] = {"pergunta": de_pergunta, "chat": para_chat}
         registro = construir_registro_completo(self, executor=self._executar_cfg_plano, niveis=self._niveis_agente())
         self._consultar_modelo(prompt_plano(comando, registro), self.plano_pronto, comando)
 
@@ -1411,33 +1415,43 @@ class Ponte(QObject):
         self._agir_voz(acao, comando)
 
     def _plano_recebido(self, comando, texto):
+        origem = self._plano_origem.pop(comando, {})
         passos = plano_do_modelo(texto)
+        registro = construir_registro_completo(self, executor=self._executar_cfg_plano, niveis=self._niveis_agente())
         if not passos:
+            if origem.get("pergunta"):
+                return self._perguntar_jorge(comando)
             self._pedidos_nao_atendidos.append(comando)
             return self._aviso_jorge("Ainda não sei fazer isso. Anotei o pedido para você decidir criar a ação.")
-        registro = construir_registro_completo(self, executor=self._executar_cfg_plano, niveis=self._niveis_agente())
+        para_chat = bool(origem.get("chat"))
+        if all((registro.obter(p["ferramenta"]) or {}).get("nivel") == "livre" for p in passos):
+            resultados = executar_plano(registro, passos, pedir_permissao=lambda n, v: True)
+            return self._dizer_plano(registro, comando, resultados, [], para_chat)
         nomes = [registro.obter(p["ferramenta"])["descricao"].rstrip(".") for p in passos if registro.obter(p["ferramenta"])]
-        self._plano_pendente = (registro, passos, comando, True)
+        self._plano_pendente = (registro, passos, comando, True, para_chat)
         return self._aviso_jorge("Vou fazer: " + "; ".join(nomes) + ". Quer que eu faça?", confirmar=True)
 
     def _continuar_plano(self, sim):
-        registro, faltam, pedido, previa = self._plano_pendente
+        registro, faltam, pedido, previa, para_chat = self._plano_pendente
         self._plano_pendente = None
         if not sim:
             return self._aviso_jorge("Cancelado.")
         if previa:
-            return self._dizer_plano(registro, pedido, executar_plano(registro, faltam, pedir_permissao=lambda n, v: True), [])
+            return self._dizer_plano(registro, pedido, executar_plano(registro, faltam, pedir_permissao=lambda n, v: True), [], para_chat)
         resultados, faltam = executar_plano_com_pausa(registro, faltam, aprovar=True)
-        return self._dizer_plano(registro, pedido, resultados, faltam)
+        return self._dizer_plano(registro, pedido, resultados, faltam, para_chat)
 
-    def _dizer_plano(self, registro, pedido, resultados, faltam):
+    def _dizer_plano(self, registro, pedido, resultados, faltam, para_chat=False):
         partes = [r["resultado"] if r["ok"] and isinstance(r["resultado"], str)
                   else f"Consultei {r['ferramenta']}." if r["ok"] else f"Não fiz {r['ferramenta']}: {r['motivo']}."
                   for r in resultados]
         texto = " ".join(partes) or "Não executei nada."
+        if para_chat:
+            self.chat_voz.emit(json.dumps({"role": "assistant", "texto": texto}, ensure_ascii=False))
+            self.chat_fim.emit()
         if not faltam:
             return self._aviso_jorge(texto)
-        self._plano_pendente = (registro, faltam, pedido, False)
+        self._plano_pendente = (registro, faltam, pedido, False, para_chat)
         proximo = registro.obter(faltam[0]["ferramenta"])["descricao"]
         return self._aviso_jorge(f"{texto} Quer que eu continue? Próximo passo: {proximo}", confirmar=True)
 
@@ -1707,6 +1721,12 @@ class Ponte(QObject):
             self.chat_fim.emit()
             return
         texto_chat = tirar_endereco(str(ultima.get("content", ""))) if ultima else ""
+        if ultima and 0 < len(texto_chat) <= 200 and eh_consulta_ferramenta(texto_chat) and acao_para(texto_chat) is None:
+            # pergunta sobre tela, notas, notificações etc.: consulta a ferramenta, não o modelo
+            self._pedir_plano(texto_chat, de_pergunta=True, para_chat=True)
+            self.chat_voz.emit(json.dumps({"role": "assistant", "texto": "Consultando…"}, ensure_ascii=False))
+            self.chat_fim.emit()
+            return
         if ultima and 0 < len(texto_chat) <= 200 and not eh_pergunta(texto_chat) and (
                 acao_para(texto_chat) is not None or len(passos_voz(texto_chat)) > 1):
             # pedido de ação digitado (toca música, abre o calendário): executa, em vez de conversar

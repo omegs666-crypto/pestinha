@@ -164,3 +164,18 @@ def eh_pedido_de_acao(comando):
     """Frase que começa com verbo de ação (faz, envia, cria...) e não é pergunta: é pedido para o Núcleo fazer."""
     palavras = normalizado(comando).split()
     return bool(palavras) and palavras[0] in VERBOS_DE_ACAO and not eh_pergunta(comando)
+
+
+CONSULTAS_FERRAMENTA = {"tela", "janela", "nota", "notas", "notificacao", "notificacoes", "clipboard",
+                        "transferencia", "prateleira", "wallpaper", "parede", "tarefa", "tarefas",
+                        "processo", "processos", "auditoria", "historico", "funcoes", "copiei", "copiado"}
+
+
+def eh_consulta_ferramenta(comando):
+    """Frase que pede algo que uma ferramenta de leitura responde (tela, notas, notificações...).
+
+    "Música" fica fora de propósito: perguntas sobre música continuam indo ao modelo de conversa.
+    """
+    texto = normalizado(comando)
+    palavras = set(texto.split())
+    return bool(palavras & CONSULTAS_FERRAMENTA)
