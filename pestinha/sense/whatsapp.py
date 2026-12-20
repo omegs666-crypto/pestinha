@@ -122,12 +122,18 @@ class _WhatsAppUI:
         self.uia = None
         self._cache_campo = (0.0, None)
         self._cache_linhas = (0.0, [])
+        self._minimizado_antes = False
 
     def abrir(self):
         if sys.platform != "win32":
             return False
         self.hwnd = self._achar_janela()
         if self.hwnd:
+            try:
+                import win32gui
+                self._minimizado_antes = bool(win32gui.IsIconic(self.hwnd))
+            except Exception:
+                self._minimizado_antes = False
             return True
         try:
             os.startfile(APP_ID_WHATSAPP)
@@ -138,6 +144,7 @@ class _WhatsAppUI:
             time.sleep(.4)
             self.hwnd = self._achar_janela()
             if self.hwnd:
+                self._minimizado_antes = False   # quem abriu fomos nós: ele apareceu por nossa causa
                 return True
         return False
 
@@ -511,6 +518,44 @@ class _WhatsAppUI:
         return botao is not None and self._invocar(botao)
 
 
+def _janela_em_frente(excluir=0):
+    """Hwnd da janela em primeiro plano agora; None se for o próprio WhatsApp."""
+    try:
+        import win32gui
+        hwnd = win32gui.GetForegroundWindow()
+        return None if not hwnd or hwnd == excluir else hwnd
+    except Exception:
+        return None
+
+
+def _devolver_tela(ui, anterior):
+    """Devolve a janela anterior ao primeiro plano e re-minimiza o WhatsApp se já estava assim."""
+    try:
+        import ctypes
+        import win32api
+        import win32con
+        import win32gui
+        import win32process
+        if getattr(ui, "_minimizado_antes", False) and ui.hwnd:
+            win32gui.ShowWindow(ui.hwnd, win32con.SW_MINIMIZE)
+            time.sleep(.1)
+        if not anterior or not win32gui.IsWindow(anterior):
+            return
+        atual = win32gui.GetForegroundWindow()
+        if atual == anterior:
+            return
+        minha = win32api.GetCurrentThreadId()
+        outra = win32process.GetWindowThreadProcessId(atual)[0] if atual else 0
+        ligado = bool(outra and outra != minha and ctypes.windll.user32.AttachThreadInput(minha, outra, True))
+        try:
+            win32gui.SetForegroundWindow(anterior)
+        finally:
+            if ligado:
+                ctypes.windll.user32.AttachThreadInput(minha, outra, False)
+    except Exception:
+        pass
+
+
 def _resultado(status, *, contato="", mensagem="", texto="", opcoes=None):
     resultado = {"status": status, "contato": contato, "mensagem": mensagem, "texto": texto}
     if opcoes is not None:
@@ -563,9 +608,11 @@ def preparar(contato, mensagem, ui=None):
     if not mensagem or len(mensagem) > MAX_MENSAGEM or not _sem_controles(mensagem):
         return _resultado("mensagem_invalida", texto=f"A mensagem precisa ter de 1 a {MAX_MENSAGEM} caracteres, em uma única linha.")
     ui = ui or _WhatsAppUI()
+    anterior = None
     try:
         if not ui.abrir():
             return _resultado("whatsapp_indisponivel", texto="Não encontrei uma janela acessível do WhatsApp Desktop.")
+        anterior = _janela_em_frente(excluir=getattr(ui, "hwnd", 0))
         encontrados = ui.buscar_contatos(contato)
         if encontrados is None:
             return _resultado("interface_indisponivel", texto="Não encontrei o campo de busca do WhatsApp.")
@@ -602,6 +649,9 @@ def preparar(contato, mensagem, ui=None):
                           texto=f"Destinatário: {resolvido}\nMensagem: {mensagem}")
     except Exception:
         return _resultado("erro", texto="A interface do WhatsApp mudou ou está indisponível. Nada foi enviado.")
+    finally:
+        if getattr(ui, "hwnd", 0):
+            _devolver_tela(ui, anterior)
 
 
 def enviar(contato, mensagem, ui=None):
@@ -609,6 +659,7 @@ def enviar(contato, mensagem, ui=None):
     contato = str(contato or "").strip()
     mensagem = str(mensagem or "")
     ui = ui or _WhatsAppUI()
+    anterior = _janela_em_frente(excluir=getattr(ui, "hwnd", 0))
     try:
         if not _aguardar_correspondencia(lambda: ui.contato_atual(contato), contato):
             return _resultado("conversa_alterada", texto="Não enviei: a conversa atual mudou.")
@@ -622,3 +673,6 @@ def enviar(contato, mensagem, ui=None):
         return _resultado("enviado", contato=contato, texto=f"Mensagem enviada para {contato}.")
     except Exception:
         return _resultado("erro", texto="Não confirmei o envio com segurança. A mensagem não foi enviada.")
+    finally:
+        if getattr(ui, "hwnd", 0):
+            _devolver_tela(ui, anterior)

@@ -543,3 +543,26 @@ def test_digitar_tenta_as_estrategias_de_foco_ate_o_texto_ser_confirmado(monkeyp
     monkeypatch.setattr(whatsapp.time, "monotonic", lambda: next(clock) / 10)
     assert ui._digitar(object(), "oi", lambda: len(estrategias) == 3) is True
     assert estrategias == ["uia", "ancora", "clique"]
+
+
+def test_preparar_e_enviar_devolvem_o_foco_para_a_janela_anterior(monkeypatch):
+    """Depois de mexer no WhatsApp, a janela que o usuário usava volta ao primeiro plano."""
+    ui = UIWhatsappFalsa()
+    ui.hwnd = 999
+    chamadas = []
+    monkeypatch.setattr(whatsapp, "_janela_em_frente", lambda excluir=0: 1234)
+    monkeypatch.setattr(whatsapp, "_devolver_tela", lambda u, a: chamadas.append((u, a)))
+    assert whatsapp.preparar("Ana", "Oi", ui=ui)["status"] == "pronto"
+    assert whatsapp.enviar("Ana Silva", "Oi", ui=ui)["status"] == "enviado"
+    assert chamadas == [(ui, 1234), (ui, 1234)]
+
+
+def test_falha_na_preparacao_tambem_devolve_o_foco(monkeypatch):
+    """Mesmo quando a preparação falha no meio, o foco volta para a janela anterior."""
+    ui = UIWhatsappFalsa()
+    ui.hwnd = 999
+    chamadas = []
+    monkeypatch.setattr(whatsapp, "_janela_em_frente", lambda excluir=0: 1234)
+    monkeypatch.setattr(whatsapp, "_devolver_tela", lambda u, a: chamadas.append((u, a)))
+    assert whatsapp.preparar("Ninguém", "Oi", ui=ui)["status"] == "nao_encontrado"
+    assert chamadas == [(ui, 1234)]
