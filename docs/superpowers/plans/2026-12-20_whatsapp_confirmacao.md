@@ -69,4 +69,4 @@
 - [x] **Step 1: Run** the relevant agent, bridge, and UI suites; report unrelated full-suite failures.
 - [x] **Step 2: Review** the diff to ensure tests cannot invoke a real WhatsApp send and message content is not logged.
 - [x] **Step 3: Write** the project changelog note.
-- [ ] **Step 4: Commit locally**; do not push.
+- [x] **Step 4: Commit locally**; do not push.
