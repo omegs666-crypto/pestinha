@@ -924,9 +924,9 @@
     if (!aberta) requestAnimationFrame(() => moverPara(tamanhoAtual()));
   }
 
-  function falar(texto, origem, tom) {
+  function falar(texto, origem, tom, confirmar = false) {
     if (!texto) return;
-    filaBalao.push({ texto, origem, tom });
+    filaBalao.push({ texto, origem, tom, confirmar });
     adicionarFala(texto, origem);
     if (tom === 'alerta') alertaAte = performance.now() + 3500;
     if (!balaoOcupado) proximoBalao();
@@ -935,6 +935,8 @@
   function proximoBalao() {
     const item = filaBalao.shift();
     const balao = $('#balao');
+    clearTimeout(balao._tBalao);
+    $('#balao-confirma').hidden = true;   // nunca deixa botão de confirmação antiga no balão seguinte
     if (!item) { balaoOcupado = false; mostrarMidiaNoBalao(); return; }
     balaoOcupado = true;
     balao.classList.remove('midia');
@@ -947,7 +949,9 @@
     balao.classList.add('ativo');
     if (!aberta) requestAnimationFrame(() => moverPara(tamanhoAtual()));
     orbe.explodir();
-    setTimeout(proximoBalao, lim(item.texto.length * 70, 3800, 8000));
+    $('#balao-confirma').hidden = !item.confirmar;
+    // confirmação espera o clique; o limite ~110 s acompanha a expiração da prévia no núcleo (120 s)
+    balao._tBalao = setTimeout(proximoBalao, item.confirmar ? 110000 : lim(item.texto.length * 70, 3800, 8000));
   }
 
   function adicionarFala(texto, origem) {
@@ -2587,17 +2591,16 @@
       });
       ponte.aviso.connect(s => {
         const a = JSON.parse(s);
-        falar(a.texto, a.origem, a.tom);
+        falar(a.texto, a.origem, a.tom, !!a.confirmar);
         if (a.origem === 'jorge') jorgeIlha.acordar(4000);
-        $('#balao-confirma').hidden = !a.confirmar;
       });
       ponte.jorge_humor.connect(h => {
         jorgeIlha.humor(h);
         ouvindoNucleo = h === 'escutando';
         atualizarOuvindo();
       });
-      $('#confirma-sim').addEventListener('click', e => { e.stopPropagation(); $('#balao-confirma').hidden = true; if (ponte) ponte.confirmar_voz(true); });
-      $('#confirma-nao').addEventListener('click', e => { e.stopPropagation(); $('#balao-confirma').hidden = true; if (ponte) ponte.confirmar_voz(false); });
+      $('#confirma-sim').addEventListener('click', e => { e.stopPropagation(); if (ponte) ponte.confirmar_voz(true); proximoBalao(); });
+      $('#confirma-nao').addEventListener('click', e => { e.stopPropagation(); if (ponte) ponte.confirmar_voz(false); proximoBalao(); });
       ponte.narrador_estado.connect(s => { pensandoNarrador = s === 'pensando'; });
       ponte.niveis.connect(s => aoReceberNiveis(JSON.parse(s)));
       ponte.audio_estado.connect(aoEstadoAudio);

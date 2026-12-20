@@ -30,3 +30,8 @@
 - GLM: repetição 1305, 1113 sem repetição, 429, imagem, fallbacks para Ollama.
 - Interface (WebEngine): troca de provedor no menu do chat e campos do GLM no Hub sem vazar a chave nem usar `<select>` nativo.
 - Verificação ao vivo: preparar mensagem para um contato real chegou a `pronto` (contato, cabeçalho, rascunho lido de volta e botão Enviar presentes); o rascunho foi limpo em seguida. O clique em Enviar não foi exercitado de propósito.
+
+
+## Balão de confirmação não some mais sozinho
+- `ilha.js`: todo balão da fila era descartado após 3,8–8 s — incluindo o de confirmação do WhatsApp, que sumia antes do usuário clicar. Agora balões com `confirmar` ficam ~110 s (a prévia expira no núcleo em 120 s e o aviso de expiração assume o balão), e os botões Confirmar/Cancelar são exibidos/escondidos junto com o balão que os possui (um aviso comum na fila não podia escondê-los). Clicar em Confirmar/Cancelar chama `confirmar_voz` e já avança a fila; o timer do balão é limpo para não pular o próximo item.
+- Novo teste WebEngine `test_balao_de_confirmacao_fica_ate_o_usuario_clicar`: emite a prévia, espera 4,5 s (o balão antigo teria sumido), emite aviso comum, clica em Cancelar e confere o "Envio cancelado" do núcleo. 101 testes passam; única falha segue sendo o arrasto WebEngine/GPU conhecido.

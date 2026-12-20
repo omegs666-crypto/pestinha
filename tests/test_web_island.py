@@ -2,6 +2,7 @@
 import json
 import re
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -1247,5 +1248,45 @@ def test_hub_mostra_campos_do_glm_free_sem_vazar_a_chave(tmp_path):
     assert "GLM-4.7-Flash" in dados["texto"] or "Modelo de texto e raciocínio" in dados["texto"]
     assert dados["senha"] and dados["senhaVazia"] and dados["nativos"] == 0 and dados["menus"] >= 2
     assert dados["html"] is False
+    ilha.shutdown()
+    ilha.close()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_balao_de_confirmacao_fica_ate_o_usuario_clicar(tmp_path):
+    """A prévia do WhatsApp não pode sumir sozinha do balão; Cancelar avisa o núcleo."""
+    _qt()
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    ilha.show()
+    _js(ilha, "1")
+    avisos = []
+    ilha.ponte.aviso.connect(lambda s: avisos.append(json.loads(s)))
+    ilha.ponte._whatsapp_pendente = {"contato": "Amiguitos", "mensagem": "oi",
+                                   "expira": time.monotonic() + 90}
+    ilha.ponte.aviso.emit(json.dumps({"texto": "Confira no chat. Destinatário: Amiguitos. Clique em Confirmar.",
+                                    "origem": "jorge", "tom": "calmo", "confirmar": True}))
+    espera = QEventLoop()
+    QTimer.singleShot(4500, espera.quit)
+    espera.exec()                                            # 4,5 s: o balão antigo já teria sumido
+    codigo = """(() => {
+        const balao = document.querySelector('#balao');
+        return JSON.stringify({ativo: balao.classList.contains('ativo'),
+            botoes: !document.querySelector('#balao-confirma').hidden,
+            texto: document.querySelector('#balao-txt').textContent});
+    })()"""
+    dados = json.loads(_js_pagina(ilha, codigo))
+    assert dados["ativo"] and dados["botoes"] and "Amiguitos" in dados["texto"]
+    # aviso comum enfileirado não pode esconder os botões nem trocar o balão pendente
+    ilha.ponte.aviso.emit(json.dumps({"texto": "Notícia qualquer.", "origem": "sistema", "tom": "calmo"}))
+    espera = QEventLoop()
+    QTimer.singleShot(700, espera.quit)
+    espera.exec()
+    dados = json.loads(_js_pagina(ilha, codigo))
+    assert dados["botoes"] and "Amiguitos" in dados["texto"]
+    _js_pagina(ilha, "document.querySelector('#confirma-nao').click(); 1")
+    espera = QEventLoop()
+    QTimer.singleShot(700, espera.quit)
+    espera.exec()
+    assert any("cancelad" in a["texto"].lower() for a in avisos)
     ilha.shutdown()
     ilha.close()
