@@ -63,14 +63,22 @@ def test_whatsapp_abre_com_o_texto_e_nao_envia_sozinho(monkeypatch):
 
 
 def test_ok_nucleo_abre_o_que_nao_esta_cadastrado_e_manda_whatsapp(tmp_path, monkeypatch):
+    import time
+    from PySide6.QtWidgets import QApplication
     from tests.test_jorge_voz import _ponte_com_fluxo
+    from pestinha.sense import whatsapp
     app, ponte, avisos = _ponte_com_fluxo(tmp_path)
     monkeypatch.setattr(pc, "abrir", lambda nome: f"Abrindo {nome}.")
     ponte._ouvir_fala("Ok Núcleo, abre o league of legends")
     assert avisos[-1]["texto"] == "Abrindo league of legends."
-    abertos = []
-    monkeypatch.setattr(pc, "_iniciar", abertos.append)
+    monkeypatch.setattr(whatsapp, "preparar", lambda contato, mensagem: {
+        "status": "pronto", "contato": "João Silva", "mensagem": mensagem, "texto": "Prévia"})
     ponte._ouvir_fala("Ok Núcleo, manda no whatsapp para o João dizendo já vou")
-    assert abertos and abertos[0].startswith("whatsapp://send?text=")
+    fim = time.monotonic() + 2
+    while time.monotonic() < fim and ponte._whatsapp_pendente is None:
+        QApplication.processEvents()
+        time.sleep(.02)
+    assert ponte._whatsapp_pendente["contato"] == "João Silva"
+    assert avisos[-1]["confirmar"] is True
     assert "João" in avisos[-1]["texto"]
     ponte.shutdown()

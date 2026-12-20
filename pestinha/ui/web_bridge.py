@@ -39,7 +39,7 @@ from ..compacta.lembretes import Lembretes
 from ..automacao.ferramentas_agente import (construir_registro_completo, executar_plano_com_pausa, ferramenta_direta, plano_do_modelo,
                                             prompt_plano, parar_agente, validar_cfg, executar_plano, NIVEIS as NIVEIS_AGENTE)
 from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
-from ..sense.comando_voz import acao_para, eh_acordar, eh_confirmacao, eh_descanso, eh_pergunta, eh_ruido, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz, resposta_acao, tirar_endereco, eh_consulta_ferramenta, eh_pedido_de_acao
+from ..sense.comando_voz import acao_para, eh_acordar, eh_confirmacao, eh_descanso, eh_pergunta, eh_ruido, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz, resposta_acao, tirar_endereco, eh_consulta_ferramenta, eh_pedido_de_acao, normalizado
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
 
 PERSISTIVEIS = {"layout", "voz"}
@@ -128,6 +128,8 @@ class Ponte(QObject):
     abrir_aba = Signal(str)              # nome da aba da ilha compacta para a página mostrar
     visao_pronta = Signal(str)           # descrição da tela vinda do modelo com visão
     nuvem_voz_pronta = Signal(str)       # resposta de voz vinda da nuvem (provedor openrouter)
+    whatsapp_preparacao_pronta = Signal(str)  # prévia local da mensagem, em JSON
+    whatsapp_envio_pronto = Signal(str)       # resultado do envio confirmado, em JSON
     chat_voz = Signal(str)          # cada fala da conversa por voz vai para o chat, como se fosse digitada
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
     voz_download = Signal(int)
@@ -204,6 +206,9 @@ class Ponte(QObject):
         self._voz_resposta = ""
         self._modelo_voz = ""
         self._pendente_voz = None
+        self._whatsapp_pendente = None
+        self._whatsapp_operacao = 0
+        self._whatsapp_preparando = False
         self._plano_pendente = None
         self._plano_origem = {}
         self._ouvindo_ate = 0.0
@@ -218,6 +223,11 @@ class Ponte(QObject):
         self.plano_pronto.connect(self._plano_recebido)
         self.visao_pronta.connect(self._visao_recebida)
         self.nuvem_voz_pronta.connect(self._voz_nuvem_recebida)
+        self.whatsapp_preparacao_pronta.connect(self._whatsapp_preparado)
+        self.whatsapp_envio_pronto.connect(self._whatsapp_enviado)
+        self._timer_whatsapp = QTimer(self)
+        self._timer_whatsapp.setSingleShot(True)
+        self._timer_whatsapp.timeout.connect(self._expirar_whatsapp)
         self._dormindo = False           # "vai dormir": ignora a conversa ambiente até "Ok Núcleo, acorda"
         self._historico_voz = []
         self._turno_voz = None
@@ -293,6 +303,10 @@ class Ponte(QObject):
         """Encerra workers de rede, voz e áudio ao fechar a ilha."""
         self._fechando = True
         self._timer_modo_jorge.stop()
+        self._timer_whatsapp.stop()
+        self._whatsapp_pendente = None
+        self._whatsapp_operacao += 1
+        self._whatsapp_preparando = False
         self.parar()
         self._leitor_midia.wait(3000)
         for buscador in self._buscadores_midia:
@@ -1343,6 +1357,18 @@ class Ponte(QObject):
 
     def _executar_comando_voz(self, comando):
         """"Ok Nucleo": confirmação pendente, pergunta para o Jorge, ou ação do catálogo (criando o nó)."""
+        if self._whatsapp_preparando and pc.pedido_whatsapp(comando) is None:
+            # Uma nova intenção invalida o resultado atrasado da busca; ele nunca pode abrir confirmação antiga.
+            self._whatsapp_operacao += 1
+            self._whatsapp_preparando = False
+        if self._whatsapp_pendente:
+            if eh_confirmacao(comando):
+                return self._aviso_jorge("A prévia está no chat. Clique em Confirmar no balão para enviar.")
+            if normalizado(comando) in {"cancela", "cancelar", "cancela envio", "nao", "nao enviar"}:
+                return self.confirmar_voz(False)
+            # Uma nova intenção substitui a prévia antiga; o rascunho fica no WhatsApp, sem envio.
+            self._whatsapp_pendente = None
+            self._timer_whatsapp.stop()
         if eh_confirmacao(comando):
             if self._plano_pendente:
                 return self._continuar_plano(True)
@@ -1353,11 +1379,7 @@ class Ponte(QObject):
             return self._agir_voz(acao, pedido)
         zap = pc.pedido_whatsapp(comando)
         if zap is not None:
-            # mensagem pronta no WhatsApp: o Núcleo escreve, quem envia é você
-            texto = pc.whatsapp(zap["mensagem"], zap["contato"])
-            self._ultima_resposta_acao = texto
-            self._registrar_auditoria({"acao": "whatsapp", **zap}, texto)
-            return self._aviso_jorge(texto)
+            return self._pedir_whatsapp(zap)
         if (eh_consulta_ferramenta(comando) or ferramenta_direta(comando)) and acao_para(comando) is None:
             return self._pedir_plano(comando, de_pergunta=True)
         if eh_pergunta(comando):
@@ -1387,11 +1409,30 @@ class Ponte(QObject):
         """Esc duas vezes: para o plano em andamento e descarta a confirmação pendente."""
         parar_agente()
         self._plano_pendente = None
+        self._whatsapp_pendente = None
+        self._whatsapp_operacao += 1
+        self._whatsapp_preparando = False
+        self._timer_whatsapp.stop()
         self._aviso_jorge("Parei tudo.")
 
     @Slot(bool)
     def confirmar_voz(self, sim):
         """Botões Confirmar/Cancelar do balão: liberam ou descartam a ação sensível pendente."""
+        if self._whatsapp_pendente:
+            pendente, self._whatsapp_pendente = self._whatsapp_pendente, None
+            self._timer_whatsapp.stop()
+            if time.monotonic() >= pendente["expira"]:
+                return self._aviso_jorge("A confirmação expirou. Nada foi enviado; o texto continua como rascunho.")
+            if not sim:
+                return self._aviso_jorge("Envio cancelado. O texto continua como rascunho no WhatsApp.")
+            from ..sense import whatsapp
+
+            def enviar():
+                resultado = whatsapp.enviar(pendente["contato"], pendente["mensagem"])
+                self.whatsapp_envio_pronto.emit(json.dumps(resultado, ensure_ascii=False))
+
+            threading.Thread(target=enviar, daemon=True, name="whatsapp-envio").start()
+            return
         if self._plano_pendente:
             return self._continuar_plano(sim)
         if not self._pendente_voz:
@@ -1401,6 +1442,74 @@ class Ponte(QObject):
         if sim:
             return self._agir_voz(acao, pedido)
         self._aviso_jorge("Cancelado.")
+
+    def _pedir_whatsapp(self, pedido):
+        """Resolve contato e prepara rascunho em background; a confirmação é sempre outra interação."""
+        contato, mensagem = pedido.get("contato", "").strip(), pedido.get("mensagem", "").strip()
+        if not contato or not mensagem:
+            return self._aviso_jorge("Diga o contato e o texto completo da mensagem.")
+        if self._whatsapp_preparando:
+            return self._aviso_jorge("Ainda estou procurando o contato anterior. Aguarde um instante.")
+        self._whatsapp_operacao += 1
+        operacao = self._whatsapp_operacao
+        self._whatsapp_pendente = None
+        self._pendente_voz = None
+        self._plano_pendente = None
+        self._whatsapp_preparando = True
+        self._timer_whatsapp.stop()
+        self._aviso_jorge(f"Procurando {contato} no WhatsApp…")
+
+        def preparar():
+            from ..sense import whatsapp
+            try:
+                resultado = whatsapp.preparar(contato, mensagem)
+            except Exception:
+                resultado = {"status": "erro", "texto": "Falha ao preparar a mensagem. Nada foi enviado."}
+            resultado["operacao"] = operacao
+            self.whatsapp_preparacao_pronta.emit(json.dumps(resultado, ensure_ascii=False))
+
+        threading.Thread(target=preparar, daemon=True, name="whatsapp-preparar").start()
+
+    @Slot(str)
+    def _whatsapp_preparado(self, payload):
+        try:
+            resultado = json.loads(payload)
+        except (TypeError, ValueError):
+            return
+        if resultado.get("operacao") != self._whatsapp_operacao or self._fechando:
+            return
+        self._whatsapp_preparando = False
+        if resultado.get("status") != "pronto":
+            return self._aviso_jorge(resultado.get("texto") or "Não consegui preparar a mensagem.")
+        contato, mensagem = resultado.get("contato", ""), resultado.get("mensagem", "")
+        if not contato or not mensagem:
+            return self._aviso_jorge("A prévia não ficou completa; nada foi enviado.", tom="alerta")
+        self._whatsapp_pendente = {
+            "contato": contato, "mensagem": mensagem, "expira": time.monotonic() + 120,
+        }
+        previa = f"Prévia de envio pelo WhatsApp\nDestinatário: {contato}\n\nMensagem:\n{mensagem}"
+        self.chat_voz.emit(json.dumps({"role": "assistant", "texto": previa}, ensure_ascii=False))
+        self.chat_fim.emit()
+        self._timer_whatsapp.start(120_000)
+        self._aviso_jorge(f"Confira o destinatário e a mensagem no chat. Confirmar envia para {contato}.",
+                          confirmar=True)
+
+    @Slot()
+    def _expirar_whatsapp(self):
+        if self._whatsapp_pendente and time.monotonic() >= self._whatsapp_pendente["expira"]:
+            self._whatsapp_pendente = None
+            self._aviso_jorge("A confirmação expirou. Nada foi enviado; o texto continua como rascunho.")
+
+    @Slot(str)
+    def _whatsapp_enviado(self, payload):
+        try:
+            resultado = json.loads(payload)
+        except (TypeError, ValueError):
+            return
+        texto = resultado.get("texto") or "O WhatsApp não confirmou o envio. Confira a conversa antes de tentar novamente."
+        self.chat_voz.emit(json.dumps({"role": "assistant", "texto": texto}, ensure_ascii=False))
+        self.chat_fim.emit()
+        self._aviso_jorge(texto, tom="calmo" if resultado.get("status") == "enviado" else "alerta")
 
     def _agir_voz(self, acao, comando):
         cfg = {k: v for k, v in acao.items() if k != "sensivel"}
@@ -1909,9 +2018,12 @@ class Ponte(QObject):
                 acao_para(texto_chat) is not None or len(passos_voz(texto_chat)) > 1
                 or pc.pedido_whatsapp(texto_chat) is not None):
             # pedido de ação digitado (toca música, abre o calendário): executa, em vez de conversar
+            pedido_whatsapp = pc.pedido_whatsapp(texto_chat) is not None
             self._ultima_resposta_acao = ""
             self._executar_comando_voz(texto_chat)
-            resposta = "Preciso da sua confirmação no balão." if self._pendente_voz else (self._ultima_resposta_acao or "Feito.")
+            resposta = ("Preparando mensagem para WhatsApp…" if pedido_whatsapp else
+                        "Preciso da sua confirmação no balão." if self._pendente_voz else
+                        (self._ultima_resposta_acao or "Feito."))
             self.chat_voz.emit(json.dumps({"role": "assistant", "texto": resposta}, ensure_ascii=False))
             self.chat_fim.emit()
             return

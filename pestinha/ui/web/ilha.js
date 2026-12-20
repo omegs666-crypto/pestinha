@@ -2500,7 +2500,7 @@
         const a = JSON.parse(s);
         falar(a.texto, a.origem, a.tom);
         if (a.origem === 'jorge') jorgeIlha.acordar(4000);
-        if (a.confirmar) $('#balao-confirma').hidden = false;
+        $('#balao-confirma').hidden = !a.confirmar;
       });
       ponte.jorge_humor.connect(h => {
         jorgeIlha.humor(h);
