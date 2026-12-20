@@ -1774,6 +1774,36 @@
     return b;   // o elemento de conteúdo: texto puro (usuário) ou markdown (assistente)
   }
 
+  function adicionarOpcoesWhatsapp(bolhaElemento, opcoes, token) {
+    if (!Array.isArray(opcoes) || opcoes.length < 2) return;
+    const lista = document.createElement('div');
+    lista.className = 'whatsapp-contatos';
+    opcoes.forEach((nome, indice) => {
+      const opcao = document.createElement('button');
+      opcao.type = 'button';
+      opcao.className = 'whatsapp-opcao';
+      opcao.setAttribute('aria-label', 'Selecionar contato ' + nome);
+      const inicial = document.createElement('span');
+      inicial.className = 'whatsapp-opcao-inicial';
+      inicial.textContent = String(nome).trim().slice(0, 1).toUpperCase() || '?';
+      const rotulo = document.createElement('span');
+      rotulo.className = 'whatsapp-opcao-nome';
+      rotulo.textContent = nome;
+      const seta = document.createElement('span');
+      seta.className = 'whatsapp-opcao-seta';
+      seta.textContent = '›';
+      opcao.append(inicial, rotulo, seta);
+      opcao.addEventListener('click', e => {
+        e.stopPropagation();
+        if (!ponte || opcao.disabled) return;
+        lista.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        ponte.selecionar_contato_whatsapp(Number(token), indice);
+      });
+      lista.append(opcao);
+    });
+    bolhaElemento.append(lista);
+  }
+
   // ----- markdown mínimo e seguro: negrito/itálico/código/listas + blocos cercados -----
   const escHtml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const inlineMd = s => escHtml(s)
@@ -2478,6 +2508,7 @@
       ponte.modo_inicial(m => aplicarModo(m));
       ponte.modo_mudou.connect(m => aplicarModo(m));
       ponte.abrir_aba.connect(aba => { if (window.nucleoCompacta) window.nucleoCompacta.mostrarAba(aba); });
+      ponte.mostrar_chat.connect(() => { abrir(true); mostrarVista('chat'); });
       ponte.aparencia_pet(s => mascote.configurar(JSON.parse(s)));
       ponte.estado.connect(s => aplicarEstado(JSON.parse(s)));
       ponte.modo_jorge.connect(ativo => {
@@ -2492,7 +2523,8 @@
       });
       ponte.chat_voz.connect(s => {
         const m = JSON.parse(s);
-        bolha(m.role === 'user' ? 'usuario' : 'assistente', m.texto);
+        const b = bolha(m.role === 'user' ? 'usuario' : 'assistente', m.texto);
+        if (m.whatsapp_opcoes) adicionarOpcoesWhatsapp(b, m.whatsapp_opcoes, m.whatsapp_token);
         historico.push({ role: m.role, content: m.texto });
         historico = historico.slice(-MAX_HISTORICO);
       });

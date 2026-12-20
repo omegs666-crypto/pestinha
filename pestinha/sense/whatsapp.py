@@ -232,8 +232,11 @@ class _WhatsAppUI:
         return len(botoes) == 1 and self._invocar(botoes[0])
 
 
-def _resultado(status, *, contato="", mensagem="", texto=""):
-    return {"status": status, "contato": contato, "mensagem": mensagem, "texto": texto}
+def _resultado(status, *, contato="", mensagem="", texto="", opcoes=None):
+    resultado = {"status": status, "contato": contato, "mensagem": mensagem, "texto": texto}
+    if opcoes is not None:
+        resultado["opcoes"] = list(opcoes)
+    return resultado
 
 
 def preparar(contato, mensagem, ui=None):
@@ -253,13 +256,20 @@ def preparar(contato, mensagem, ui=None):
             return _resultado("interface_indisponivel", texto="Não encontrei o campo de busca do WhatsApp.")
         candidatos = [str(c).strip() for c in encontrados if str(c).strip()]
         needle = normalizar(contato)
-        exatos = [c for c in candidatos if normalizar(c) == needle]
-        elegiveis = exatos or [c for c in candidatos if needle in normalizar(c)]
+        elegiveis = [c for c in candidatos if needle in normalizar(c)]
         if not elegiveis:
             return _resultado("nao_encontrado", texto=f"Não achei um contato chamado {contato}.")
         if len(elegiveis) != 1:
-            opcoes = ", ".join(list(dict.fromkeys(elegiveis))[:5])
-            return _resultado("ambiguo", texto=f"Encontrei mais de um contato: {opcoes}. Diga o nome completo.")
+            opcoes = list(dict.fromkeys(elegiveis))[:5]
+            if len(opcoes) < 2:
+                return _resultado(
+                    "ambiguo", contato=contato, mensagem=mensagem, opcoes=[],
+                    texto="Encontrei contatos com o mesmo nome. Diga outro detalhe para diferenciar.",
+                )
+            return _resultado(
+                "ambiguo", contato=contato, mensagem=mensagem, opcoes=opcoes,
+                texto=f"Qual {contato}?",
+            )
         resolvido = elegiveis[0]
         if not ui.selecionar_contato(resolvido):
             return _resultado("selecao_falhou", texto="Não consegui abrir o contato com segurança.")

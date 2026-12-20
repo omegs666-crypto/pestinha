@@ -131,6 +131,7 @@ class Ponte(QObject):
     whatsapp_preparacao_pronta = Signal(str)  # prévia local da mensagem, em JSON
     whatsapp_envio_pronto = Signal(str)       # resultado do envio confirmado, em JSON
     chat_voz = Signal(str)          # cada fala da conversa por voz vai para o chat, como se fosse digitada
+    mostrar_chat = Signal()         # abre o chat quando uma escolha interativa precisa ser mostrada
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
     voz_download = Signal(int)
     tts_estado = Signal(str)        # voz fixa (Kokoro): "pronto", "ausente", "baixando", erro
@@ -207,6 +208,7 @@ class Ponte(QObject):
         self._modelo_voz = ""
         self._pendente_voz = None
         self._whatsapp_pendente = None
+        self._whatsapp_escolha_pendente = None
         self._whatsapp_operacao = 0
         self._whatsapp_preparando = False
         self._plano_pendente = None
@@ -305,6 +307,7 @@ class Ponte(QObject):
         self._timer_modo_jorge.stop()
         self._timer_whatsapp.stop()
         self._whatsapp_pendente = None
+        self._whatsapp_escolha_pendente = None
         self._whatsapp_operacao += 1
         self._whatsapp_preparando = False
         self.parar()
@@ -1357,6 +1360,17 @@ class Ponte(QObject):
 
     def _executar_comando_voz(self, comando):
         """"Ok Nucleo": confirmação pendente, pergunta para o Jorge, ou ação do catálogo (criando o nó)."""
+        if self._whatsapp_escolha_pendente:
+            if normalizado(comando) in {"cancela", "cancelar", "cancela envio", "nao", "nao enviar"}:
+                self._whatsapp_escolha_pendente = None
+                self._timer_whatsapp.stop()
+                return self._aviso_jorge("Busca de contato cancelada. Nada foi enviado.")
+            selecionado = normalizado(comando)
+            for indice, nome in enumerate(self._whatsapp_escolha_pendente["opcoes"]):
+                if selecionado == normalizado(nome):
+                    return self.selecionar_contato_whatsapp(self._whatsapp_escolha_pendente["token"], indice)
+            self._whatsapp_escolha_pendente = None
+            self._timer_whatsapp.stop()
         if self._whatsapp_preparando and pc.pedido_whatsapp(comando) is None:
             # Uma nova intenção invalida o resultado atrasado da busca; ele nunca pode abrir confirmação antiga.
             self._whatsapp_operacao += 1
@@ -1410,6 +1424,7 @@ class Ponte(QObject):
         parar_agente()
         self._plano_pendente = None
         self._whatsapp_pendente = None
+        self._whatsapp_escolha_pendente = None
         self._whatsapp_operacao += 1
         self._whatsapp_preparando = False
         self._timer_whatsapp.stop()
@@ -1453,6 +1468,7 @@ class Ponte(QObject):
         self._whatsapp_operacao += 1
         operacao = self._whatsapp_operacao
         self._whatsapp_pendente = None
+        self._whatsapp_escolha_pendente = None
         self._pendente_voz = None
         self._plano_pendente = None
         self._whatsapp_preparando = True
@@ -1479,6 +1495,27 @@ class Ponte(QObject):
         if resultado.get("operacao") != self._whatsapp_operacao or self._fechando:
             return
         self._whatsapp_preparando = False
+        if resultado.get("status") == "ambiguo":
+            opcoes = [str(o).strip() for o in resultado.get("opcoes", []) if str(o).strip()]
+            if len(opcoes) >= 2:
+                token = resultado["operacao"]
+                self._whatsapp_escolha_pendente = {
+                    "token": token,
+                    "opcoes": opcoes,
+                    "mensagem": resultado.get("mensagem", ""),
+                    "expira": time.monotonic() + 120,
+                }
+                self.mostrar_chat.emit()
+                self.chat_voz.emit(json.dumps({
+                    "role": "assistant",
+                    "texto": resultado.get("texto") or "Qual contato?",
+                    "whatsapp_opcoes": opcoes,
+                    "whatsapp_token": token,
+                }, ensure_ascii=False))
+                self.chat_fim.emit()
+                self._timer_whatsapp.start(120_000)
+                return self._aviso_jorge("Escolha o contato na lista. Ainda não preparei nem enviei a mensagem.")
+            return self._aviso_jorge(resultado.get("texto") or "Diga outro detalhe para diferenciar os contatos.")
         if resultado.get("status") != "pronto":
             return self._aviso_jorge(resultado.get("texto") or "Não consegui preparar a mensagem.")
         contato, mensagem = resultado.get("contato", ""), resultado.get("mensagem", "")
@@ -1496,9 +1533,30 @@ class Ponte(QObject):
 
     @Slot()
     def _expirar_whatsapp(self):
+        if self._whatsapp_escolha_pendente and time.monotonic() >= self._whatsapp_escolha_pendente["expira"]:
+            self._whatsapp_escolha_pendente = None
+            return self._aviso_jorge("A lista de contatos expirou. Nada foi preparado ou enviado.")
         if self._whatsapp_pendente and time.monotonic() >= self._whatsapp_pendente["expira"]:
             self._whatsapp_pendente = None
             self._aviso_jorge("A confirmação expirou. Nada foi enviado; o texto continua como rascunho.")
+
+    @Slot(int, int)
+    def selecionar_contato_whatsapp(self, token, indice):
+        """Uma opção da lista apenas inicia nova verificação; nunca confirma o envio."""
+        pendente = self._whatsapp_escolha_pendente
+        if not pendente or token != pendente["token"]:
+            return self._aviso_jorge("Essa lista de contatos não está mais ativa.")
+        if time.monotonic() >= pendente["expira"]:
+            self._whatsapp_escolha_pendente = None
+            self._timer_whatsapp.stop()
+            return self._aviso_jorge("A lista de contatos expirou. Nada foi preparado ou enviado.")
+        if indice < 0 or indice >= len(pendente["opcoes"]):
+            return self._aviso_jorge("Essa opção não é válida. Escolha um contato da lista.")
+        contato = pendente["opcoes"][indice]
+        mensagem = pendente["mensagem"]
+        self._whatsapp_escolha_pendente = None
+        self._timer_whatsapp.stop()
+        self._pedir_whatsapp({"contato": contato, "mensagem": mensagem})
 
     @Slot(str)
     def _whatsapp_enviado(self, payload):

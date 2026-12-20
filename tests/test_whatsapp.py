@@ -71,6 +71,14 @@ def test_preparar_contato_ambiguo_nao_escolhe_automaticamente():
     assert ui.selecionados == [] and ui.rascunho == "" and ui.envios == 0
 
 
+def test_preparar_ambiguo_devolve_opcoes_de_nome_para_o_chat():
+    ui = UIWhatsappFalsa(contatos=["Gabriel", "Gabriel Lucas Mercado Livre", "Gabriel Venturim"])
+    resultado = whatsapp.preparar("Gabriel", "Mandei o arquivo.", ui=ui)
+    assert resultado["status"] == "ambiguo"
+    assert resultado["opcoes"] == ["Gabriel", "Gabriel Lucas Mercado Livre", "Gabriel Venturim"]
+    assert ui.selecionados == [] and ui.rascunho == "" and ui.envios == 0
+
+
 def test_preparar_nao_deduplica_contatos_distintos_com_mesmo_nome():
     ui = UIWhatsappFalsa(contatos=["Ana Silva", "Ana Silva"])
     resultado = whatsapp.preparar("Ana Silva", "Oi", ui=ui)
@@ -281,3 +289,74 @@ def test_chat_digitado_mostra_status_de_preparacao_sem_dizer_que_ja_fez(tmp_path
     assert _esperar(lambda: ponte._whatsapp_pendente is not None)
     assert avisos[-1]["confirmar"] is True
     ponte.shutdown()
+
+
+def test_lista_ambiguo_permite_escolher_nome_e_prepara_sem_enviar(tmp_path, monkeypatch):
+    from pestinha.sense import whatsapp as wa
+    app, ponte, avisos = _ponte(tmp_path)
+    chats, envios, mostrados = [], [], []
+    ponte.chat_voz.connect(lambda s: chats.append(json.loads(s)))
+    ponte.mostrar_chat.connect(lambda: mostrados.append(True))
+    monkeypatch.setattr(wa, "preparar", lambda c, m: (
+        {"status": "ambiguo", "contato": c, "mensagem": m,
+         "opcoes": ["Gabriel", "Gabriel Lucas Mercado Livre", "Gabriel Venturim"], "texto": "Qual Gabriel?"}
+        if c == "Gabriel" else
+        {"status": "pronto", "contato": "Gabriel Venturim", "mensagem": m, "texto": "Prévia pronta"}))
+    monkeypatch.setattr(wa, "enviar", lambda c, m: envios.append((c, m)) or {"status": "enviado"})
+    ponte._executar_comando_voz("manda no WhatsApp para Gabriel dizendo cheguei")
+    assert _esperar(lambda: ponte._whatsapp_escolha_pendente is not None)
+    lista = chats[-1]
+    assert lista["whatsapp_opcoes"] == ["Gabriel", "Gabriel Lucas Mercado Livre", "Gabriel Venturim"]
+    assert mostrados == [True]
+    assert avisos[-1]["confirmar"] is False
+    ponte.selecionar_contato_whatsapp(lista["whatsapp_token"], 2)
+    assert _esperar(lambda: ponte._whatsapp_pendente is not None)
+    assert ponte._whatsapp_pendente["contato"] == "Gabriel Venturim"
+    assert ponte._whatsapp_pendente["mensagem"] == "cheguei"
+    assert envios == []
+    ponte.shutdown()
+
+
+def test_opcao_whatsapp_antiga_nao_seleciona_contato(tmp_path, monkeypatch):
+    from pestinha.sense import whatsapp as wa
+    app, ponte, avisos = _ponte(tmp_path)
+    monkeypatch.setattr(wa, "preparar", lambda c, m: {
+        "status": "ambiguo", "contato": c, "mensagem": m,
+        "opcoes": ["Gabriel Silva", "Gabriel Costa"], "texto": "Qual Gabriel?"})
+    ponte._executar_comando_voz("manda no WhatsApp para Gabriel dizendo oi")
+    assert _esperar(lambda: ponte._whatsapp_escolha_pendente is not None)
+    token = ponte._whatsapp_escolha_pendente["token"]
+    ponte._whatsapp_escolha_pendente = None
+    ponte.selecionar_contato_whatsapp(token, 0)
+    assert ponte._whatsapp_pendente is None and not ponte._whatsapp_preparando
+    assert "expir" in avisos[-1]["texto"].lower() or "ativa" in avisos[-1]["texto"].lower()
+    ponte.shutdown()
+
+
+def test_contato_da_lista_tambem_pode_ser_escolhido_por_voz(tmp_path, monkeypatch):
+    from pestinha.sense import whatsapp as wa
+    app, ponte, avisos = _ponte(tmp_path)
+    preparacoes, perguntas = [], []
+
+    def preparar(contato, mensagem):
+        preparacoes.append((contato, mensagem))
+        if len(preparacoes) == 1:
+            return {"status": "ambiguo", "contato": contato, "mensagem": mensagem,
+                    "opcoes": ["Gabriel Silva", "Gabriel Venturim"], "texto": "Qual Gabriel?"}
+        return {"status": "pronto", "contato": contato, "mensagem": mensagem, "texto": "Prévia pronta"}
+
+    monkeypatch.setattr(wa, "preparar", preparar)
+    monkeypatch.setattr(ponte, "_perguntar_jorge", lambda c, *a, **k: perguntas.append(c))
+    ponte._executar_comando_voz("manda no WhatsApp para Gabriel dizendo cheguei")
+    assert _esperar(lambda: ponte._whatsapp_escolha_pendente is not None)
+    ponte._executar_comando_voz("Gabriel Venturim")
+    assert _esperar(lambda: ponte._whatsapp_pendente is not None)
+    assert preparacoes == [("Gabriel", "cheguei"), ("Gabriel Venturim", "cheguei")]
+    assert perguntas == []
+    ponte.shutdown()
+
+
+def test_chat_whatsapp_usa_botoes_de_nome_texto_sem_html_dinamico():
+    js = (ROOT / "pestinha" / "ui" / "web" / "ilha.js").read_text(encoding="utf-8")
+    assert "whatsapp_opcoes" in js and "selecionar_contato_whatsapp" in js
+    assert "rotulo.textContent = nome" in js
