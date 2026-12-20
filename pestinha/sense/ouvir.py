@@ -202,12 +202,13 @@ class EscutaContinua(QThread):
 
     fala = Signal(str)              # cada fala transcrita; a Ponte decide se é para o Jorge
     erro = Signal(str)
+    nivel = Signal(float)           # volume do microfone, bloco a bloco (move a onda do Núcleo)
 
     def run(self):
         try:
             import sounddevice as sd
             with sd.InputStream(samplerate=TAXA, channels=1, dtype="float32", blocksize=BLOCO) as fluxo:
-                blocos = _blocos(fluxo)
+                blocos = _blocos(fluxo, self.nivel.emit)
                 while not self.isInterruptionRequested():
                     recorte = gravar(blocos, self.isInterruptionRequested, Recorte())
                     if not recorte.falando or self.isInterruptionRequested():

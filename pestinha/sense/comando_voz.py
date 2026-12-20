@@ -86,7 +86,15 @@ def acao_para(comando):
     return None
 
 
-DESCANSO = {"pode dormir", "pode descansar", "pode parar", "tchau", "encerra", "dorme"}
+DESCANSO = {"pode dormir", "pode descansar", "pode parar", "tchau", "encerra", "dorme",
+            "para de ouvir", "para de escutar", "para de me ouvir", "para de me escutar",
+            "vai dormir", "fica quieto", "fica quieta", "cala a boca", "silencio",
+            "para de falar", "para de conversar"}
+ACORDAR = {"acorda", "acordar", "acorda jorge", "acorde", "acorda nucleo", "desperta",
+           "despertar", "bom dia", "volta jorge"}
+RUIDOS = {"obrigado", "obrigada", "obrigado por assistir", "thank you", "thanks", "you",
+          "legendas", "legendas pela comunidade", "amara", "amara org", "hmm", "hm",
+          "ah", "uh", "uhm", "ahn", "ha", "e", "ai", "aff", "shh"}
 TAREFAS = {"analisa", "analise", "analisar", "resuma", "resumir", "revise", "revisar", "organize", "organizar",
            "leia", "le"}
 
@@ -101,6 +109,18 @@ def eh_descanso(comando):
 def eh_tarefa(comando):
     palavras = normalizado(comando).split()
     return bool(palavras) and palavras[0] in TAREFAS
+
+
+def eh_acordar(comando):
+    """"Ok Nucleo, acorda": tira o Jorge do modo quieto."""
+    return normalizado(comando) in ACORDAR
+
+
+def eh_ruido(texto):
+    """Transcrição de respiração/ambiente (o reconhecedor inventa 'obrigado', 'legendas', 'hmm'
+    em silêncio): não vale seguir conversa com isso. Duas letras ou menos também são ruído."""
+    t = normalizado(texto)
+    return not t or len(t) <= 2 or t in RUIDOS
 
 
 LEITURA = {"le", "leia", "abre", "abra"}

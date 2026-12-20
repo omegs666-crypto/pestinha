@@ -2527,13 +2527,19 @@
         clearTimeout(comp._fimFala);
         comp._fimFala = setTimeout(() => comp.classList.remove('falando'), Number(d.duracao) || 1500);
       });
-      // onda do campo de texto: segue o volume do seu microfone, como o visualizador de áudio
+      // onda do campo de texto e barras do núcleo: seguem o volume do seu microfone
       const barrasOnda = [...document.querySelectorAll('.onda i')];
+      const barrasNucleo = [...document.querySelectorAll('#nucleo-ondas i')];
       ponte.voz_nivel.connect(v => {
         nivelVoz = v; nivelT = performance.now();
         barrasOnda.forEach(b => {
           b.style.animation = 'none';
           b.style.height = Math.max(4, Math.min(24, 4 + v * 90 * (.4 + Math.random() * .8))).toFixed(1) + 'px';
+        });
+        barrasNucleo.forEach(b => {
+          b.style.animation = 'none';
+          b.style.height = Math.max(3, Math.min(22, 3 + v * 160 * (.4 + Math.random() * .8))).toFixed(1) + 'px';
+          b.style.opacity = v > .015 ? '1' : '.45';
         });
       });
       ponte.voz_estado.connect(s => {

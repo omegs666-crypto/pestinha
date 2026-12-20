@@ -38,7 +38,7 @@ from ..compacta.lembretes import Lembretes
 from ..automacao.ferramentas_agente import (construir_registro_completo, executar_plano_com_pausa, ferramenta_direta, plano_do_modelo,
                                             prompt_plano, parar_agente, validar_cfg, executar_plano, NIVEIS as NIVEIS_AGENTE)
 from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
-from ..sense.comando_voz import acao_para, eh_confirmacao, eh_descanso, eh_pergunta, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz, resposta_acao, tirar_endereco, eh_consulta_ferramenta, eh_pedido_de_acao
+from ..sense.comando_voz import acao_para, eh_acordar, eh_confirmacao, eh_descanso, eh_pergunta, eh_ruido, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz, resposta_acao, tirar_endereco, eh_consulta_ferramenta, eh_pedido_de_acao
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
 
 PERSISTIVEIS = {"layout", "voz"}
@@ -55,8 +55,10 @@ APARENCIA_ILHA = {"ilha_mascote", "ilha_relogio", "ilha_midia", "ilha_ocultar_so
                   "letras_online", "clipboard_historico"}
 ESTILOS_ILHA = {"classica", "compacta"}
 LIMITE_BALAO = 160   # respostas maiores que isso vão para o chat; o balão só avisa
-PERGUNTA_TELA = ("Descreva o que está visível nesta tela em português do Brasil: a janela em foco, os textos "
-                 "escritos (inclusive o conteúdo de editores e bloco de notas), botões e campos. Seja objetivo, sem markdown.")
+PERGUNTA_TELA = ("Analise com calma esta captura de tela e descreva em português do Brasil: qual janela ou "
+                 "programa está em foco, o que a pessoa parece estar fazendo, os textos escritos (inclusive "
+                 "o conteúdo de editores e bloco de notas) e os botões ou campos importantes. "
+                 "Objetivo, em poucas frases, sem markdown.")
 HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_historico", "ilha_midia",
               "ilha_relogio", "ilha_mascote", "ilha_ocultar_sozinha", "ilha_estilo", "compacta_abas",
               "home_atalhos", "ativo", "inicio_windows", "pet", "travessuras", "memes", "fotos", "bilhetes",
@@ -124,6 +126,7 @@ class Ponte(QObject):
     plano_pronto = Signal(str, str)      # (pedido, JSON com os passos do plano) vindo do worker
     abrir_aba = Signal(str)              # nome da aba da ilha compacta para a página mostrar
     visao_pronta = Signal(str)           # descrição da tela vinda do modelo com visão
+    nuvem_voz_pronta = Signal(str)       # resposta de voz vinda da nuvem (provedor openrouter)
     chat_voz = Signal(str)          # cada fala da conversa por voz vai para o chat, como se fosse digitada
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
     voz_download = Signal(int)
@@ -213,6 +216,8 @@ class Ponte(QObject):
         self.intencao_pronta.connect(self._intencao_recebida)
         self.plano_pronto.connect(self._plano_recebido)
         self.visao_pronta.connect(self._visao_recebida)
+        self.nuvem_voz_pronta.connect(self._voz_nuvem_recebida)
+        self._dormindo = False           # "vai dormir": ignora a conversa ambiente até "Ok Núcleo, acorda"
         self._historico_voz = []
         self._turno_voz = None
         self._falando_ate = 0.0
@@ -1262,7 +1267,13 @@ class Ponte(QObject):
         """Cada fala da escuta contínua: com "Ok Nucleo" age; sem a palavra, só segue uma conversa aberta."""
         agora = time.monotonic()
         comando = extrair_comando(texto)
+        if self._dormindo and comando is not None and eh_acordar(comando):
+            self._dormindo = False
+            return self._aviso_jorge("Acordei! Pode falar.")
         if comando is None:
+            # dormindo: ignora a conversa ambiente; o reconhecedor inventa frases da respiração
+            if self._dormindo or eh_ruido(texto):
+                return None
             if agora < self._armado_ate:
                 self._armado_ate = 0.0
                 self.app.disparar_automacao("voz", texto)
@@ -1275,6 +1286,13 @@ class Ponte(QObject):
         self._armado_ate = 0.0
         self._ouvindo_ate = agora + 3.0   # "Ok Núcleo" ouvido: o Núcleo entra em modo escuta
         self.app.disparar_automacao("voz", texto)
+        if self._turno_voz or agora < self._falando_ate:
+            # "Ok Núcleo" no meio da resposta: você interrompeu — a resposta para e o pedido novo manda
+            self.parar_audio()
+            self._ollama_voz.cancel_chat()
+            self._turno_voz = None
+            self._voz_resposta = ""
+            self._falando_ate = 0.0
         if eh_descanso(comando):
             return self._dormir_jorge()
         if not comando:
@@ -1304,7 +1322,8 @@ class Ponte(QObject):
         self._conversa_ate = 0.0
         self._historico_voz = []
         self._turno_voz = None
-        self._aviso_jorge("Tá bom, fico quieto.")
+        self._dormindo = True
+        self._aviso_jorge("Tá bom, fico quieto. Para eu voltar, fala 'Ok Núcleo, acorda'.")
 
     def _sincronizar_escuta(self):
         """Liga a escuta contínua se a permissão estiver ligada e o botão de voz não estiver em uso."""
@@ -1316,6 +1335,7 @@ class Ponte(QObject):
             self._escuta = ouvir_mod.EscutaContinua(self)
             self._escuta.fala.connect(self._ouvir_fala)
             self._escuta.erro.connect(self.erro)
+            self._escuta.nivel.connect(self.voz_nivel)
             self._escuta.start()
         elif not querida and ativa:
             self._escuta.requestInterruption()
@@ -1743,9 +1763,16 @@ class Ponte(QObject):
         self.falar_resposta(self._modelo_voz, texto)
 
     def _perguntar_jorge(self, pergunta, exibido=None):
-        modelo = escolher_modelo(self._modelos, self._modelo_preferido)
+        from ..mind import nuvem
+        self._dormindo = False
+        provedor = str(self.app.perms.get("provedor_llm", "ollama"))
+        chave_api = nuvem.chave(self.app.perms) if provedor == "openrouter" else ""
+        if chave_api:
+            modelo = str(self.app.perms.get("openrouter_modelo") or "openrouter/auto")
+        else:
+            modelo = escolher_modelo(self._modelos, self._modelo_preferido)
         if self.offline or not modelo:
-            return self._aviso_jorge("Não tenho um modelo local pronto para responder agora.", tom="alerta")
+            return self._aviso_jorge("Não tenho um modelo pronto para responder agora.", tom="alerta")
         self._voz_resposta = ""
         self._modelo_voz = modelo
         self._turno_voz = exibido or pergunta
@@ -1753,8 +1780,27 @@ class Ponte(QObject):
         curta = {"role": "system", "content": "Responda em no máximo duas frases curtas, em português do Brasil, "
                                               "sem markdown, como se estivesse falando em voz alta."}
         sistema = self._sistema_mente() or {"role": "system", "content": "Você é o Jorge, assistente do Pestinha."}
-        self._ollama_voz.chat_stream_async(modelo, [sistema, curta, *self._historico_voz,
-                                                    {"role": "user", "content": pergunta}])
+        mensagens = [sistema, curta, *self._historico_voz, {"role": "user", "content": pergunta}]
+        if chave_api:
+            def trabalhar():
+                try:
+                    texto = nuvem.chat(mensagens, modelo, chave_api, timeout=90)
+                except Exception as erro:
+                    log_module.log(f"[jorge-voz] nuvem falhou: {type(erro).__name__}")
+                    texto = ""
+                if not self._fechando:
+                    self.nuvem_voz_pronta.emit(texto)
+            threading.Thread(target=trabalhar, daemon=True, name="jorge-nuvem").start()
+            return
+        self._ollama_voz.chat_stream_async(modelo, mensagens)
+
+    def _voz_nuvem_recebida(self, texto):
+        """Resposta inteira da nuvem (sem stream): segue o mesmo fim de turno da voz local."""
+        self._voz_resposta = str(texto or "")
+        if not self._voz_resposta.strip():
+            return self._voz_erro("a nuvem não respondeu")
+        self._voz_fim()
+        self.chat_fim.emit()
 
     @Slot(str, str)
     def extrair_documento(self, nome, dados_b64):

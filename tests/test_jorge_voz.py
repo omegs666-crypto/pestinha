@@ -109,6 +109,7 @@ def test_escuta_continua_so_liga_com_a_permissao_e_o_modelo_de_voz(tmp_path, mon
             self.iniciada = False
             self.fala = SimpleNamespace(connect=lambda funcao: None)
             self.erro = SimpleNamespace(connect=lambda funcao: None)
+            self.nivel = SimpleNamespace(connect=lambda funcao: None)
             criadas.append(self)
 
         def start(self):
