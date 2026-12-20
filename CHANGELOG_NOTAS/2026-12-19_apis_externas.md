@@ -51,3 +51,12 @@
 - Modelo da nuvem corrigido: `nvidia/nemotron-3.5-decision-8b` não serve para conversa
   (só responde pela Decisions API). Permissões passaram a `meta-llama/llama-3.3-70b-instruct:free`.
 - Cache: `hub.js?v=2026-12-19-escolha`, `hub.css?v=2026-12-19-escolha`.
+
+## Modelos ajustados para velocidade (sempre grátis)
+
+- `openrouter_modelo`: `qwen/qwen3-next-80b-a3b-instruct:free` — 80B MoE com ~3B ativos,
+  modo instruct (sem etapa de raciocínio) = respostas rápidas e JSON de plano limpo.
+- `openrouter_visao`: `google/gemma-4-31b-it:free` — multimodal (texto+imagem+vídeo),
+  sem raciocínio obrigatório = descrição de tela mais rápida.
+- Alternativas rápidas e grátis anotadas para teste: `nvidia/nemotron-3.5-lightning:free`
+  (agentes, 3B ativos) e `openrouter/free` (o roteador escolhe um grátis por pedido).
