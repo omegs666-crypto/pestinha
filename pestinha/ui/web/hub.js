@@ -538,7 +538,7 @@
     caixa.replaceChildren();
     if (!incluidos.length) return;
     const cab = el('div', 'home-atalhos-cab');
-    cab.append(el('b', '', 'Seus atalhos'), el('small', '', 'Organizados em coluna · gerencie no Hub'));
+    cab.append(el('b', '', 'Seus atalhos'), el('small', '', 'gerencie no Hub'));
     const lista = el('div', 'home-atalhos-lista');
     incluidos.forEach(([id, titulo, desc]) => {
       const item = el('button', 'home-atalho');

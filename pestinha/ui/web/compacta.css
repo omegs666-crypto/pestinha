@@ -41,6 +41,7 @@
 .cp-lista > li:not(.cp-vazio):hover, .cp-lista > li.sel { background: rgba(255, 255, 255, .06); }
 .cp-lista > li > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cp-duas { display: grid; grid-template-columns: 1fr 1fr; align-content: start; }
+.cp-abrir-spotify { margin-top: 10px; color: var(--texto); cursor: pointer; }
 .cp-duas .cp-vazio { grid-column: 1 / -1; }
 .cp-lista i[class^="cp-ico-"] { flex: none; width: 14px; height: 16px; border-radius: 3px; background: rgba(255, 255, 255, .14); }
 .cp-ico-app { background: color-mix(in srgb, var(--a1) 45%, transparent) !important; border-radius: 5px !important; }

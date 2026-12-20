@@ -107,6 +107,7 @@
     const frac = Math.min(1, Math.max(0, (e.clientX - r.left - 6) / (r.width - 12)));
     G.ponte().midia_buscar(frac * Number(m.duracao || 0), `cp-${Date.now()}`);
   });
+  $('#cp-abrir-spotify').addEventListener('click', () => G && G.ponte() && G.ponte().abrir_spotify());
   $$('#cp-musica-cheia [data-midia]').forEach(b => b.addEventListener('click', () => G && G.ponte() && G.ponte().midia_comando(b.dataset.midia)));
   $('#cp-m-volume').addEventListener('change', e => {
     if (G && G.ponte()) G.ponte().midia_volume('Spotify', Number(e.target.value) / 100, `cp-${Date.now()}`);

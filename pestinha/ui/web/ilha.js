@@ -1146,6 +1146,8 @@
     $('#st-energia').textContent = (estado.energia ?? 0) + '%';
     $('#st-estimulo').textContent = (estado.estimulacao ?? 0) + '%';
     $('#st-insatisfacao').textContent = (estado.insatisfacao ?? 0) + '%';
+    [['#st-energia', estado.energia], ['#st-estimulo', estado.estimulacao], ['#st-insatisfacao', estado.insatisfacao]]
+      .forEach(([id, v]) => $(id).parentElement.style.setProperty('--p', Math.max(0, Math.min(100, v ?? 0)) + '%'));
     $('#anel-energia').style.strokeDashoffset = (163.4 * (1 - (estado.energia ?? 0) / 100)).toFixed(1);
     $('#bt-pausa').textContent = estado.pausado ? 'Retomar' : 'Pausar';
     $('#bt-voz').classList.toggle('ligada', !!estado.voz);
@@ -2033,6 +2035,7 @@
   }
 
   entrada.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviarPelaCaixa(); } });
+  $$('#chat-sugestoes .pilula').forEach(b => b.addEventListener('click', () => { entrada.value = b.textContent; enviarPelaCaixa(); }));
   $('#parar').addEventListener('click', () => { if (ponte) ponte.cancelar_chat(); });
   // itens do menu ⋮ que só repetem um botão da ficha (exportar, limpar)
   $$('[data-clicar]').forEach(b => b.addEventListener('click', () => { $(b.dataset.clicar).click(); $('#menu-chat').open = false; }));

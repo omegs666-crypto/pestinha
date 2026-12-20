@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pestinha · Núcleo</title>
-<link rel="stylesheet" href="ilha.css?v=2026-12-20-escuta">
-<link rel="stylesheet" href="compacta.css?v=2026-12-12-notificacoes">
+<link rel="stylesheet" href="ilha.css?v=2026-12-20-geral">
+<link rel="stylesheet" href="compacta.css?v=2026-12-20-geral">
 <link rel="stylesheet" href="hub.css?v=2026-12-19-escolha">
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 </head>
@@ -208,7 +208,7 @@
         </nav>
 
         <div class="cp-painel" data-aba="musica">
-          <p class="cp-vazio" id="cp-musica-vazia">Abra o Spotify e toque uma música.</p>
+          <p class="cp-vazio" id="cp-musica-vazia">Nada tocando agora.<br><button type="button" class="pilula cp-abrir-spotify" id="cp-abrir-spotify">Abrir Spotify</button></p>
           <div class="cp-musica" id="cp-musica-cheia" hidden>
             <img class="cp-m-capa" id="cp-m-capa" alt="" hidden>
             <div class="cp-m-texto"><b id="cp-m-titulo">—</b><span id="cp-m-artista"></span></div>
@@ -489,6 +489,15 @@
               </div>
             </div>
             <div class="mensagens" id="mensagens"></div>
+            <div class="chat-sugestoes" id="chat-sugestoes" aria-label="Sugestões de pedido">
+              <small>Experimente pedir</small>
+              <button type="button" class="pilula">Veja minha tela</button>
+              <button type="button" class="pilula">Como está o clima?</button>
+              <button type="button" class="pilula">Quais as notícias?</button>
+              <button type="button" class="pilula">Cotação do dólar</button>
+              <button type="button" class="pilula">O que eu copiei?</button>
+              <button type="button" class="pilula">Leia minhas notas</button>
+            </div>
             <div class="anexos" id="anexos" hidden></div>
             <div class="composer">
               <input type="file" id="arquivo-imagem" accept="image/*,.pdf,.docx,.txt,.md,.py,.js,.jsx,.ts,.tsx,.json,.csv,.log,.html,.css,.xml,.yaml,.yml,.ini,.toml,.sql,.bat,.ps1,.sh,.c,.cpp,.h,.java,.go,.rs" multiple hidden>
@@ -540,8 +549,8 @@
     <i class="contagem" id="contagem" aria-hidden="true" hidden></i>
   </div>
 </div>
-<script src="compacta.js?v=2026-12-12-fluidez"></script>
-<script src="hub.js?v=2026-12-19-escolha"></script>
-<script src="ilha.js?v=2026-12-20-escuta"></script>
+<script src="compacta.js?v=2026-12-20-geral"></script>
+<script src="hub.js?v=2026-12-20-geral"></script>
+<script src="ilha.js?v=2026-12-20-geral"></script>
 </body>
 </html>

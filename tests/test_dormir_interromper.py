@@ -127,3 +127,29 @@ class _Resp:
 
     def __exit__(self, *a):
         return False
+
+
+def test_sugestoes_do_chat_passam_pelas_ferramentas_e_nao_pelo_modelo():
+    from pestinha.sense.comando_voz import eh_consulta_ferramenta
+    html = (ROOT / "pestinha" / "ui" / "web" / "index.html").read_text(encoding="utf-8")
+    bloco = html[html.index('id="chat-sugestoes"'):html.index('id="anexos"')]
+    import re
+    frases = re.findall(r'class="pilula">([^<]+)<', bloco)
+    assert len(frases) >= 5
+    for frase in frases:
+        assert eh_consulta_ferramenta(frase), frase
+
+
+def test_botao_abrir_spotify_tenta_o_app_e_depois_a_web(tmp_path, monkeypatch):
+    from tests.test_jorge_voz import _ponte_com_fluxo
+    from pestinha.ui import web_bridge
+    app, ponte, _ = _ponte_com_fluxo(tmp_path)
+    abertos = []
+    def falso(alvo):
+        abertos.append(alvo)
+        if alvo == "spotify:":
+            raise OSError("sem spotify")
+    monkeypatch.setattr(web_bridge.os, "startfile", falso, raising=False)
+    ponte.abrir_spotify()
+    assert abertos == ["spotify:", "https://open.spotify.com"]
+    ponte.shutdown()

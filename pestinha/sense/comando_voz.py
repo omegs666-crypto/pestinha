@@ -188,7 +188,9 @@ def eh_pedido_de_acao(comando):
 
 CONSULTAS_FERRAMENTA = {"tela", "janela", "nota", "notas", "notificacao", "notificacoes", "clipboard",
                         "transferencia", "prateleira", "wallpaper", "parede", "tarefa", "tarefas",
-                        "processo", "processos", "auditoria", "historico", "funcoes", "copiei", "copiado"}
+                        "processo", "processos", "auditoria", "historico", "funcoes", "copiei", "copiado",
+                        "clima", "chover", "chuva", "temperatura", "previsao", "cotacao", "dolar", "euro",
+                        "noticia", "noticias", "manchetes"}
 
 
 def eh_consulta_ferramenta(comando):

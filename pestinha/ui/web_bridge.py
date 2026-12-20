@@ -1915,6 +1915,16 @@ class Ponte(QObject):
         self._ollama.chat_stream_async(modelo, lista)
 
     @Slot()
+    def abrir_spotify(self):
+        """Botão do estado vazio da aba Música: abre o Spotify instalado; sem ele, o player da web."""
+        for alvo in ("spotify:", "https://open.spotify.com"):
+            try:
+                os.startfile(alvo)
+                return
+            except OSError:
+                continue
+
+    @Slot()
     def cancelar_chat(self):
         self._ollama.cancel_chat()
 
