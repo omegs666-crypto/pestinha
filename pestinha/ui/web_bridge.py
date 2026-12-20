@@ -1583,43 +1583,51 @@ class Ponte(QObject):
         return f"Anotei: {anotacao}."
 
     def _ver_tela(self):
-        """Tira o print e pede ao modelo com visão; a descrição chega depois no chat.
+        """Tira o print e pede a um modelo com visão; a descrição chega depois no chat.
 
-        Com provedor "openrouter", chave salva e um modelo em openrouter_visao, o print vai
-        para a nuvem. Sem modelo de visão configurado, segue no modelo local (qwen3-vl).
+        Ordem: modelo local com visão (qwen3-vl no Ollama: grátis, sem fila e sem limite) primeiro; se faltar ou
+        falhar, tenta a nuvem (openrouter_visao). Os modelos grátis da nuvem vivem com limite de uso e filtros
+        de conteúdo fora do ar, por isso ficam como reserva.
         """
         from ..mind import nuvem
         from ..sense import tela
         chave_api = nuvem.chave(self.app.perms) if str(self.app.perms.get("provedor_llm")) == "openrouter" else ""
         modelo_nuvem = str(self.app.perms.get("openrouter_visao") or "")
-        local = not (chave_api and modelo_nuvem)
-        if local:
-            visao = [m for m in self._modelos if any(k in m.lower() for k in ("-vl", ":vl", "llava", "vision", "gemma3"))]
-            if not visao:
-                # Sem modelo de visão: leio a estrutura da janela e peço ao modelo de
-                # conversa que resuma em prosa — a lista crua de elementos é difícil de ler.
-                hwnd, titulo, processo = tela.janela_ativa()
-                estrutura = tela.resumir(tela.ler_janela(hwnd), titulo, processo)
-                self._perguntar_jorge("Resuma em duas frases o que está nesta janela: " + estrutura)
-                return "Descrevi no chat."
-            modelo = sorted(visao, key=lambda m: 0 if "qwen3-vl" in m else 1)[0]
-        else:
-            modelo = modelo_nuvem
+        visao = [m for m in self._modelos if any(k in m.lower() for k in ("-vl", ":vl", "llava", "vision", "gemma3"))]
+        tentativas = []
+        if visao and not self.offline:
+            tentativas.append(("local", sorted(visao, key=lambda m: 0 if "qwen3-vl" in m else 1)[0]))
+        if chave_api and modelo_nuvem:
+            tentativas.append(("nuvem", modelo_nuvem))
+            if modelo_nuvem != "google/gemma-4-26b-a4b-it:free":
+                tentativas.append(("nuvem", "google/gemma-4-26b-a4b-it:free"))
+        if not tentativas:
+            # Sem modelo de visão: leio a estrutura da janela e peço ao modelo de
+            # conversa que resuma em prosa — a lista crua de elementos é difícil de ler.
+            hwnd, titulo, processo = tela.janela_ativa()
+            estrutura = tela.resumir(tela.ler_janela(hwnd), titulo, processo)
+            self._perguntar_jorge("Resuma em duas frases o que está nesta janela: " + estrutura)
+            return "Descrevi no chat."
         png = tela.capturar_png()
         if not png:
             return "Não consegui capturar a tela."
+        png = tela.reduzir_imagem(png)
 
         def trabalhar():
-            try:
-                if local:
-                    texto = tela.descrever_com_visao(modelo, PERGUNTA_TELA, png)
-                else:
-                    texto = nuvem.visao(PERGUNTA_TELA, png, modelo, chave_api)
-            except Exception as erro:
-                log_module.log(f"[nucleo] visão falhou: {type(erro).__name__}")
-                texto = "Não consegui olhar a tela agora."
+            texto = ""
+            for origem, modelo in tentativas:
+                try:
+                    if origem == "local":
+                        texto = tela.descrever_com_visao(modelo, PERGUNTA_TELA, png)
+                    else:
+                        texto = nuvem.visao(PERGUNTA_TELA, png, modelo, chave_api)
+                except Exception as erro:
+                    log_module.log(f"[nucleo] visão {origem} ({modelo}) falhou: {type(erro).__name__}")
+                    texto = ""
+                if texto:
+                    break
             if not self._fechando:
-                self.visao_pronta.emit(texto or "Não vi nada útil na tela.")
+                self.visao_pronta.emit(texto or "Não consegui olhar a tela agora. Tente de novo em instantes.")
 
         threading.Thread(target=trabalhar, daemon=True, name="visao-tela").start()
         return "Olhando a tela…"

@@ -38,7 +38,8 @@ def chat(mensagens, modelo, chave_api, timeout=60):
 def visao(pergunta, png, modelo, chave_api, timeout=120):
     """Manda um print (PNG em bytes) a um modelo da nuvem com visão e devolve a descrição."""
     imagem = base64.b64encode(png).decode("ascii")
+    mime = "image/jpeg" if png[:2] == b"\xff\xd8" else "image/png"
     return chat([{"role": "user", "content": [
         {"type": "text", "text": pergunta},
-        {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{imagem}"}}]}],
+        {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{imagem}"}}]}],
         modelo, chave_api, timeout)

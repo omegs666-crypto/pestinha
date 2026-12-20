@@ -182,13 +182,33 @@ def capturar_png():
     return bytes(buffer.data())
 
 
+def reduzir_imagem(png, max_lado=1280, qualidade=80):
+    """Encolhe o print (tela cheia tem vários MB) para JPEG de ~100 KB: os modelos respondem bem mais rápido e
+    os de nuvem grátis não rejeitam. Se não der para decodificar, devolve a imagem original."""
+    try:
+        from PySide6.QtCore import QBuffer, QIODevice, Qt
+        from PySide6.QtGui import QImage
+        imagem = QImage()
+        if not imagem.loadFromData(png):
+            return png
+        if max(imagem.width(), imagem.height()) > max_lado:
+            imagem = imagem.scaled(max_lado, max_lado, Qt.AspectRatioMode.KeepAspectRatio,
+                                   Qt.TransformationMode.SmoothTransformation)
+        buffer = QBuffer()
+        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        imagem.save(buffer, "JPEG", qualidade)
+        return bytes(buffer.data()) or png
+    except Exception:
+        return png
+
+
 def descrever_com_visao(modelo, pergunta, png):
     """Manda a imagem ao modelo local com visão (Ollama, só na sua máquina) e devolve a descrição."""
     import base64
     import json
     import urllib.request
     from ..mind.ollama_local import OLLAMA_HOST
-    corpo = json.dumps({"model": modelo, "stream": False, "messages": [
+    corpo = json.dumps({"model": modelo, "stream": False, "keep_alive": "10m", "messages": [
         {"role": "user", "content": pergunta, "images": [base64.b64encode(png).decode("ascii")]}]}).encode("utf-8")
     pedido = urllib.request.Request(f"{OLLAMA_HOST}/api/chat", data=corpo, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(pedido, timeout=120) as resposta:

@@ -41,6 +41,7 @@
   const MAX_HISTORICO = 20;
 
   let ponte = null;
+  let micAtivo = false;        // microfone captou sua voz agora: a ilha já mostra que está ouvindo
   let ouvindoNucleo = false;   // "Ok Núcleo" ouvido: o orbe vira o modo escuta
   const DIAGRAMAS = ['persona', 'automacao', 'automacao_apps'];
   let modoTopo = true;                    // encostada no topo da tela (false: livre, arrastável)
@@ -325,7 +326,7 @@
 
   function humorAtual() {
     if (performance.now() < alertaAte) return 'alerta';
-    if (ouvindoNucleo) return 'escuta';
+    if (ouvindoNucleo || micAtivo) return 'escuta';
     if (respondendo || pensandoNarrador) return 'pensando';
     if (estado.processando) return 'processando';
     if (audioAtivo && rms > .004) return 'som';
@@ -2501,7 +2502,7 @@
       ponte.jorge_humor.connect(h => {
         jorgeIlha.humor(h);
         ouvindoNucleo = h === 'escutando';
-        document.getElementById('nucleo').classList.toggle('ouvindo', ouvindoNucleo);
+        atualizarOuvindo();
       });
       $('#confirma-sim').addEventListener('click', e => { e.stopPropagation(); $('#balao-confirma').hidden = true; if (ponte) ponte.confirmar_voz(true); });
       $('#confirma-nao').addEventListener('click', e => { e.stopPropagation(); $('#balao-confirma').hidden = true; if (ponte) ponte.confirmar_voz(false); });
@@ -2527,19 +2528,35 @@
         clearTimeout(comp._fimFala);
         comp._fimFala = setTimeout(() => comp.classList.remove('falando'), Number(d.duracao) || 1500);
       });
-      // onda do campo de texto e barras do núcleo: seguem o volume do seu microfone
+      // onda do campo de texto e faixa de escuta do núcleo: seguem o volume do seu microfone, na hora
       const barrasOnda = [...document.querySelectorAll('.onda i')];
       const barrasNucleo = [...document.querySelectorAll('#nucleo-ondas i')];
+      const historicoNivel = new Array(barrasNucleo.length).fill(0);
+      let ruidoMic = .006, micFalaAte = 0, micTimer = 0;
+      const nucleoEl = document.getElementById('nucleo');
+      function atualizarOuvindo() {
+        const ativo = ouvindoNucleo || performance.now() < micFalaAte;
+        micAtivo = performance.now() < micFalaAte;
+        nucleoEl.classList.toggle('ouvindo', ativo);
+      }
       ponte.voz_nivel.connect(v => {
-        nivelVoz = v; nivelT = performance.now();
+        const agora = performance.now();
+        nivelVoz = v; nivelT = agora;
+        const jorgeFalando = agora < nivelFalaAte;            // o microfone ouvindo a voz do próprio Jorge não conta
+        const limiar = Math.max(.02, ruidoMic * 3);
+        if (!jorgeFalando && v > limiar) {
+          micFalaAte = agora + 900;
+          clearTimeout(micTimer); micTimer = setTimeout(atualizarOuvindo, 950);
+          atualizarOuvindo();
+        } else if (v < limiar) ruidoMic = .95 * ruidoMic + .05 * v;
         barrasOnda.forEach(b => {
           b.style.animation = 'none';
           b.style.height = Math.max(4, Math.min(24, 4 + v * 90 * (.4 + Math.random() * .8))).toFixed(1) + 'px';
         });
-        barrasNucleo.forEach(b => {
-          b.style.animation = 'none';
-          b.style.height = Math.max(3, Math.min(22, 3 + v * 160 * (.4 + Math.random() * .8))).toFixed(1) + 'px';
-          b.style.opacity = v > .015 ? '1' : '.45';
+        historicoNivel.push(jorgeFalando ? 0 : v); historicoNivel.shift();
+        barrasNucleo.forEach((b, i) => {
+          const x = historicoNivel[i];
+          b.style.height = Math.max(4, Math.min(34, 4 + x * 260 * (.75 + Math.random() * .5))).toFixed(1) + 'px';
         });
       });
       ponte.voz_estado.connect(s => {

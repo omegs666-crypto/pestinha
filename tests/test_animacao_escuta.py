@@ -16,4 +16,13 @@ def test_escuta_mao_sobe_para_a_orelha_e_luz_de_gravacao():
 
 def test_cache_do_ilha_js_foi_atualizado():
     html = (ROOT / "pestinha" / "ui" / "web" / "index.html").read_text(encoding="utf-8")
-    assert "ilha.js?v=2026-12-19-ouvir" in html
+    assert "ilha.js?v=2026-12-20-escuta" in html
+
+
+def test_faixa_de_escuta_fica_dentro_da_ilha_e_liga_com_o_microfone():
+    css = (ROOT / "pestinha" / "ui" / "web" / "ilha.css").read_text(encoding="utf-8")
+    bloco = css[css.index("#nucleo-ondas {"):css.index("#nucleo-ondas {") + 300]
+    assert "inset: 0" in bloco and "bottom: -20px" not in bloco    # o corpo tem overflow:hidden: fora dele some
+    assert "micFalaAte" in ILHA and "atualizarOuvindo" in ILHA     # liga ao detectar voz, sem esperar a transcrição
+    html = (ROOT / "pestinha" / "ui" / "web" / "index.html").read_text(encoding="utf-8")
+    assert html.count("<i></i>") >= 21

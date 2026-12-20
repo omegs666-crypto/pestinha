@@ -138,3 +138,31 @@ def test_resumo_da_janela_inclui_o_texto_dos_campos():
     texto = tela.resumir([{"tipo": "documento", "nome": "", "valor": "Lista: comprar pão", "x": 1, "y": 2}],
                          titulo="Sem título - Bloco de Notas", processo="notepad.exe")
     assert "comprar pão" in texto and "Bloco de Notas" in texto
+
+
+def test_tela_ver_tenta_a_nuvem_quando_o_modelo_local_falha(tmp_path, monkeypatch):
+    from pestinha.mind import nuvem
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    app.perms.update({"provedor_llm": "openrouter", "openrouter_key": "sk-or-x", "openrouter_visao": "modelo/vl:free"})
+    chat = []
+    ponte.chat_voz.connect(lambda s: chat.append(json.loads(s)))
+    monkeypatch.setattr(tela, "capturar_png", lambda: b"\x89PNG")
+    monkeypatch.setattr(tela, "descrever_com_visao", lambda *a: (_ for _ in ()).throw(OSError("ollama fora")))
+    monkeypatch.setattr(nuvem, "visao", lambda pergunta, png, modelo, chave: f"nuvem viu com {modelo}")
+    ponte._modelos = ["qwen3-vl:8b"]
+    ponte._executar_cfg_plano({"acao": "tela_ver"})
+    assert _esperar(lambda: any("nuvem viu com modelo/vl:free" in m["texto"] for m in chat))
+    ponte.shutdown()
+
+
+def test_reduzir_imagem_devolve_jpeg_menor_e_aceita_lixo():
+    from PySide6.QtGui import QImage, QColor
+    from PySide6.QtCore import QBuffer, QIODevice
+    imagem = QImage(2560, 1440, QImage.Format.Format_RGB32)
+    imagem.fill(QColor("#336699"))
+    buf = QBuffer(); buf.open(QIODevice.OpenModeFlag.WriteOnly); imagem.save(buf, "PNG")
+    png = bytes(buf.data())
+    pequeno = tela.reduzir_imagem(png)
+    saida = QImage(); saida.loadFromData(pequeno)
+    assert pequeno[:2] == b"\xff\xd8" and saida.width() == 1280 and saida.height() == 720
+    assert tela.reduzir_imagem(b"nao e imagem") == b"nao e imagem"
