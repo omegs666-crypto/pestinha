@@ -20,4 +20,5 @@
 - Testes focados de WhatsApp, provedor, visão, voz e interface: 93 passaram.
 - Suíte completa: 865 passaram, 6 ignorados e 3 falharam em verificações não relacionadas a esta mudança: arquitetura (`sense/tela.py` importa `mind`), texto legado “Bryan” e arrasto WebEngine/GPU.
 - `node --check`, `compileall` e `git diff --check` passaram.
-- Commit local `922e97f`; Pestinha reiniciado depois da implementação e dos testes. Nenhum push foi feito.
+- Commits locais de implementação/verificação: `922e97f` e `fb6bd80`; Pestinha reiniciado no PID `34200`.
+- A branch `whatsapp-confirmado` foi publicada em `origin`, conforme a instrução de versionamento. No push, ela continha 46 commits além de `origin/main`; o `NUL` não rastreado ficou fora.
