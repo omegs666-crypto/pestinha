@@ -24,6 +24,7 @@ from PySide6.QtWidgets import QMainWindow, QVBoxLayout, QWidget
 from .ilha import Ilha
 from .compacta_bridge import Compacta
 from .web_bridge import Ponte
+from ..sense.whatsapp_web import WhatsAppWebSession
 
 try:
     from PySide6.QtWebChannel import QWebChannel
@@ -103,6 +104,14 @@ class WebIlha(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.view)
         self.view.setUrl(QUrl.fromLocalFile(str(PAGINA)))
+        self.whatsapp_web = None
+        if WEB_OK:
+            self.whatsapp_web = WhatsAppWebSession(
+                self, Path(self._app.paths.memory) / "whatsapp-web-profile")
+            self.ponte.whatsapp_web = self.whatsapp_web
+            self.ponte.whatsapp_web_conectar.connect(self.whatsapp_web.connect_requested)
+            self.whatsapp_web.preparation_done.connect(self.ponte._whatsapp_web_preparado)
+            self.whatsapp_web.sending_done.connect(self.ponte._whatsapp_web_enviado)
         self._posicionar()
         self.aplicar_regiao(*REGIAO_INICIAL)
 
@@ -297,6 +306,8 @@ class WebIlha(QWidget):
         """Para estado, narrador, áudio, Ollama e voz; chamado ao sair do app."""
         self.compacta.parar()
         self.ponte.shutdown()
+        if self.whatsapp_web is not None:
+            self.whatsapp_web.shutdown()
 
     def closeEvent(self, event):
         self.shutdown()

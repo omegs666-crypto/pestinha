@@ -334,7 +334,7 @@ def test_botoes_de_confirmacao_estao_na_ilha():
     js = (ROOT / "pestinha" / "ui" / "web" / "ilha.js").read_text(encoding="utf-8")
     assert 'id="confirma-sim"' in html and 'id="confirma-nao"' in html
     assert "ponte.confirmar_voz(true)" in js and "a.confirmar" in js
-    assert "$('#balao-confirma').hidden = !a.confirmar" in js
+    assert "$('#balao-confirma').hidden = !item.confirmar" in js
 
 
 def test_humor_do_jorge_segue_a_conversa_e_so_avisa_a_mudanca(tmp_path, monkeypatch):

@@ -10,6 +10,7 @@ Mixin de PestinhaApp: usa os atributos criados em PestinhaApp.__init__.
 from .. import log as log_module
 from ..log import log
 import time
+from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 from .. import config, store
 from ..ui.ui import SettingsDialog
@@ -163,6 +164,14 @@ class SessaoMixin:
         """Apaga a pasta memory/ inteira e fecha. Nada é gravado depois disso, nem o log."""
         self.wiping = True
         log_module.desligar_arquivo()
+        # Libera os perfis WebEngine (ilha e WhatsApp Web) antes de apagar memory/:
+        # eles mantêm cookies e caches bloqueados lá dentro enquanto vivos.
+        try:
+            self.ilha.shutdown()
+            QApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+            QApplication.processEvents()
+        except Exception as error:
+            print(f"[dados] erro ao liberar perfis antes de apagar: {error}")
         falhas = store.apagar_pasta(self.paths.memory) if self.paths.memory.exists() else []
         if falhas or self.paths.memory.exists():
             print(f"[dados] não consegui apagar tudo: {falhas or self.paths.memory}")

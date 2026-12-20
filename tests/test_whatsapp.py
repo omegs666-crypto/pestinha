@@ -566,3 +566,70 @@ def test_falha_na_preparacao_tambem_devolve_o_foco(monkeypatch):
     monkeypatch.setattr(whatsapp, "_devolver_tela", lambda u, a: chamadas.append((u, a)))
     assert whatsapp.preparar("Ninguém", "Oi", ui=ui)["status"] == "nao_encontrado"
     assert chamadas == [(ui, 1234)]
+
+
+def test_transporte_web_prepara_sem_usar_uia_e_cancelar_nao_chama_envio(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from pestinha.sense import whatsapp as wa
+
+    _app, ponte, avisos = _ponte(tmp_path)
+    _app.perms["whatsapp_transporte"] = "web"
+    preparacoes, envios = [], []
+    ponte.whatsapp_web = SimpleNamespace(
+        prepare_requested=SimpleNamespace(emit=lambda *args: preparacoes.append(args)),
+        send_requested=SimpleNamespace(emit=lambda *args: envios.append(args)),
+    )
+    monkeypatch.setattr(wa, "preparar", lambda *_: pytest.fail("Web transport called Desktop UIA"))
+    ponte._pedir_whatsapp({"contato": "Ana Silva", "mensagem": "Oi"})
+    assert preparacoes and preparacoes[0][1:] == ("Ana Silva", "Oi")
+    operacao = preparacoes[0][0]
+    ponte._whatsapp_preparado(json.dumps({
+        "operacao": operacao, "transporte": "web", "status": "pronto",
+        "contato": "Ana Silva", "mensagem": "Oi", "texto": "prévia",
+    }))
+    assert ponte._whatsapp_pendente["transporte"] == "web"
+    ponte.confirmar_voz(False)
+    assert envios == []
+    assert avisos[-1]["confirmar"] is False
+    ponte.shutdown()
+
+
+def test_transporte_web_so_emite_envio_apos_confirmacao_explicita(tmp_path):
+    from types import SimpleNamespace
+
+    _app, ponte, _avisos = _ponte(tmp_path)
+    envios = []
+    ponte.whatsapp_web = SimpleNamespace(
+        prepare_requested=SimpleNamespace(emit=lambda *_: None),
+        send_requested=SimpleNamespace(emit=lambda *args: envios.append(args)),
+    )
+    ponte._whatsapp_operacao = 17
+    ponte._whatsapp_pendente = {
+        "contato": "Ana Silva", "mensagem": "Oi", "transporte": "web",
+        "expira": time.monotonic() + 90,
+    }
+    ponte.confirmar_voz(True)
+    assert envios == [(17, "Ana Silva", "Oi")]
+    ponte.shutdown()
+
+
+def test_whatsapp_web_aceita_somente_origem_https_exata():
+    from pestinha.sense import whatsapp_web
+
+    assert whatsapp_web.origem_confiavel("https://web.whatsapp.com/")
+    assert whatsapp_web.origem_confiavel("https://web.whatsapp.com/send?phone=1")
+    assert not whatsapp_web.origem_confiavel("http://web.whatsapp.com/")
+    assert not whatsapp_web.origem_confiavel("https://web.whatsapp.com.attacker.test/")
+    assert not whatsapp_web.origem_confiavel("https://attacker.test/web.whatsapp.com")
+
+
+def test_whatsapp_web_valida_destinatario_e_mensagem():
+    from pestinha.sense import whatsapp_web
+
+    assert whatsapp_web.validar_pedido(" Ana Silva ", " Oi ") == {
+        "status": "pronto", "contato": "Ana Silva", "mensagem": "Oi",
+    }
+    assert whatsapp_web.validar_pedido("", "Oi")["status"] == "contato_invalido"
+    assert whatsapp_web.validar_pedido("Ana", "")["status"] == "mensagem_invalida"
+    assert whatsapp_web.validar_pedido("Ana", "Oi\nagora")["status"] == "mensagem_invalida"
+    assert whatsapp_web.validar_pedido("Ana", "x" * 4001)["status"] == "mensagem_invalida"

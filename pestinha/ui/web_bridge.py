@@ -65,7 +65,7 @@ HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_his
               "home_atalhos", "ativo", "inicio_windows", "pet", "travessuras", "memes", "fotos", "bilhetes",
               "cutucar", "carinho", "arrastar", "pousar_janelas", "escuta_jorge", "agente_niveis",
               "provedor_llm", "glm_api_key", "glm_modelo", "glm_visao",
-              "openrouter_key", "openrouter_modelo", "openrouter_visao"}
+              "openrouter_key", "openrouter_modelo", "openrouter_visao", "whatsapp_transporte"}
 ABAS_COMPACTA = ("musica", "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
                  "controles", "tempo", "tarefas", "ferramentas", "notificacoes")
 ATALHOS_INICIO = ("monitor", "som", "grade", "fluxos", "cerebro", "painel", "neural", "chat", "musica",
@@ -133,6 +133,7 @@ class Ponte(QObject):
     chat_nuvem_pronto = Signal(int, str, str)  # (id, texto, erro) do chat remoto
     whatsapp_preparacao_pronta = Signal(str)  # prévia local da mensagem, em JSON
     whatsapp_envio_pronto = Signal(str)       # resultado do envio confirmado, em JSON
+    whatsapp_web_conectar = Signal()
     chat_voz = Signal(str)          # cada fala da conversa por voz vai para o chat, como se fosse digitada
     mostrar_chat = Signal()         # abre o chat quando uma escolha interativa precisa ser mostrada
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
@@ -158,6 +159,7 @@ class Ponte(QObject):
     def __init__(self, app, parent=None):
         super().__init__(parent)
         self.app = app
+        self.whatsapp_web = None
         self.offline = False
         self.modo = "topo"
         self._ultimo_texto = ""
@@ -215,6 +217,7 @@ class Ponte(QObject):
         self._whatsapp_escolha_pendente = None
         self._whatsapp_operacao = 0
         self._whatsapp_preparando = False
+        self._whatsapp_envio_operacao = 0
         self._chat_nuvem_id = 0
         self._indice_fala_analise = 0
         self._audio_imagem_ativa = False
@@ -1014,6 +1017,7 @@ class Ponte(QObject):
             "agente_niveis": str(self.app.perms.get("agente_niveis", "") or "")[:4000],
             "provedor_llm": (self.app.perms.get("provedor_llm")
                              if self.app.perms.get("provedor_llm") in {"glm", "openrouter", "ollama"} else "glm"),
+            "whatsapp_transporte": ("web" if self.app.perms.get("whatsapp_transporte") == "web" else "desktop"),
             "glm_api_key_set": bool(str(self.app.perms.get("glm_api_key") or "").strip()),
             "glm_modelo": str(self.app.perms.get("glm_modelo") or "glm-4.7-flash")[:80],
             "glm_visao": str(self.app.perms.get("glm_visao") or "glm-4.6v-flash")[:80],
@@ -1170,6 +1174,9 @@ class Ponte(QObject):
         elif chave == "provedor_llm":
             provedor = str(valor) if str(valor) in {"glm", "openrouter", "ollama"} else "glm"
             self.app.apply_perms({"provedor_llm": provedor})
+        elif chave == "whatsapp_transporte":
+            transporte = str(valor) if str(valor) in {"desktop", "web"} else "desktop"
+            self.app.apply_perms({"whatsapp_transporte": transporte})
         elif chave == "glm_modelo":
             from ..mind.glm import MODELOS_TEXTO
             modelo = str(valor).strip().casefold()
@@ -1477,6 +1484,13 @@ class Ponte(QObject):
                 return self._aviso_jorge("A confirmação expirou. Nada foi enviado; o texto continua como rascunho.")
             if not sim:
                 return self._aviso_jorge("Envio cancelado. O texto continua como rascunho no WhatsApp.")
+            if pendente.get("transporte") == "web":
+                if self.whatsapp_web is None:
+                    return self._aviso_jorge("WhatsApp Web não está disponível neste modo da ilha.", tom="alerta")
+                self._whatsapp_envio_operacao = self._whatsapp_operacao
+                self.whatsapp_web.send_requested.emit(
+                    self._whatsapp_envio_operacao, pendente["contato"], pendente["mensagem"])
+                return
             from ..sense import whatsapp
 
             def enviar():
@@ -1495,6 +1509,14 @@ class Ponte(QObject):
             return self._agir_voz(acao, pedido)
         self._aviso_jorge("Cancelado.")
 
+    @Slot()
+    def conectar_whatsapp_web(self):
+        """Abre o QR do WhatsApp Web apenas após solicitação explícita no menu."""
+        if self.whatsapp_web is None:
+            return self._aviso_jorge("WhatsApp Web requer a ilha em WebEngine.", tom="alerta")
+        self.whatsapp_web_conectar.emit()
+        self._aviso_jorge("Abra o QR e conecte em Aparelhos conectados no WhatsApp do celular.")
+
     def _pedir_whatsapp(self, pedido):
         """Resolve contato e prepara rascunho em background; a confirmação é sempre outra interação."""
         contato, mensagem = pedido.get("contato", "").strip(), pedido.get("mensagem", "").strip()
@@ -1512,6 +1534,13 @@ class Ponte(QObject):
         self._timer_whatsapp.stop()
         self._aviso_jorge(f"Procurando {contato} no WhatsApp…")
 
+        if self.app.perms.get("whatsapp_transporte") == "web":
+            if self.whatsapp_web is None:
+                self._whatsapp_preparando = False
+                return self._aviso_jorge("WhatsApp Web não está disponível neste modo da ilha.", tom="alerta")
+            self.whatsapp_web.prepare_requested.emit(operacao, contato, mensagem)
+            return
+
         def preparar():
             from ..sense import whatsapp
             try:
@@ -1519,9 +1548,29 @@ class Ponte(QObject):
             except Exception:
                 resultado = {"status": "erro", "texto": "Falha ao preparar a mensagem. Nada foi enviado."}
             resultado["operacao"] = operacao
+            resultado["transporte"] = "desktop"
             self.whatsapp_preparacao_pronta.emit(json.dumps(resultado, ensure_ascii=False))
 
         threading.Thread(target=preparar, daemon=True, name="whatsapp-preparar").start()
+
+    @Slot(int, str)
+    def _whatsapp_web_preparado(self, operacao, payload):
+        if operacao != self._whatsapp_operacao or self._fechando:
+            return
+        try:
+            resultado = json.loads(payload)
+        except (TypeError, ValueError):
+            resultado = {"status": "erro", "texto": "Falha ao ler o resultado do WhatsApp Web."}
+        resultado["operacao"] = operacao
+        resultado["transporte"] = "web"
+        self._whatsapp_preparado(json.dumps(resultado, ensure_ascii=False))
+
+    @Slot(int, str)
+    def _whatsapp_web_enviado(self, operacao, payload):
+        if operacao != self._whatsapp_envio_operacao or self._fechando:
+            return
+        self._whatsapp_envio_operacao = 0
+        self._whatsapp_enviado(payload)
 
     @Slot(str)
     def _whatsapp_preparado(self, payload):
@@ -1560,7 +1609,9 @@ class Ponte(QObject):
         if not contato or not mensagem:
             return self._aviso_jorge("A prévia não ficou completa; nada foi enviado.", tom="alerta")
         self._whatsapp_pendente = {
-            "contato": contato, "mensagem": mensagem, "expira": time.monotonic() + 120,
+            "contato": contato, "mensagem": mensagem,
+            "transporte": resultado.get("transporte", "desktop"),
+            "expira": time.monotonic() + 120,
         }
         previa = f"Prévia de envio pelo WhatsApp\nDestinatário: {contato}\n\nMensagem:\n{mensagem}"
         self.chat_voz.emit(json.dumps({"role": "assistant", "texto": previa}, ensure_ascii=False))

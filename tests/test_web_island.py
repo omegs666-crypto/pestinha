@@ -1290,3 +1290,228 @@ def test_balao_de_confirmacao_fica_ate_o_usuario_clicar(tmp_path):
     assert any("cancelad" in a["texto"].lower() for a in avisos)
     ilha.shutdown()
     ilha.close()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_whatsapp_web_usa_perfil_persistente_separado_e_view_oculta(tmp_path):
+    from pestinha.sense.whatsapp_web import LOGIN_URL, WhatsAppWebSession
+
+    _qt()
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    sessao = WhatsAppWebSession(ilha, tmp_path / "whatsapp-web-profile")
+    perfil = sessao.view.page().profile()
+    assert LOGIN_URL == "https://web.whatsapp.com/"
+    assert Path(perfil.persistentStoragePath()).resolve() == (tmp_path / "whatsapp-web-profile").resolve()
+    assert Path(perfil.cachePath()).resolve() == (tmp_path / "whatsapp-web-profile" / "cache").resolve()
+    assert perfil is not ilha.view.page().profile()
+    assert not sessao.view.isVisible()
+    sessao._carregou = True                  # abre o diálogo sem rede/QR nesta verificação
+    sessao.connect_requested()
+    _qt().processEvents()
+    dialogo = sessao._dialog
+    assert dialogo is not None and dialogo.isVisible()
+    assert sessao.view.parentWidget() is dialogo
+    dialogo.close()
+    _qt().processEvents()
+    assert sessao.view.parentWidget() is ilha and not sessao.view.isVisible()
+    sessao.shutdown()
+    ilha.shutdown()
+    ilha.close()
+
+
+def _wa_fixture_html(nomes):
+    nomes_json = json.dumps(nomes, ensure_ascii=False)
+    return f"""<!doctype html><html><body>
+      <aside id="pane-side">
+        <input type="search" role="searchbox" aria-label="Search input textbox">
+        <div id="resultados"></div>
+      </aside>
+      <header><span title="" id="cabecalho"></span></header>
+      <footer><div role="textbox" aria-label="Type a message" contenteditable="true"></div>
+        <button aria-label="Send" id="send">Send</button></footer>
+      <script>
+        const nomes = {nomes_json};
+        let clicks = 0, envios = 0;
+        const busca = document.querySelector('[role=searchbox]');
+        busca.addEventListener('input', () => {{
+          const q = busca.value.toLowerCase();
+          document.querySelector('#resultados').innerHTML = nomes
+            .filter(n => n.toLowerCase().includes(q))
+            .map(n => `<button role="listitem" class="contato"><span title="${{n}}">${{n}}</span></button>`).join('');
+        }});
+        document.querySelector('#resultados').addEventListener('click', e => {{
+          const item = e.target.closest('.contato');
+          if (!item) return;
+          clicks++;
+          const nome = item.querySelector('[title]').title;
+          document.querySelector('#cabecalho').title = nome;
+          document.querySelector('#cabecalho').textContent = nome;
+        }});
+        document.querySelector('#send').addEventListener('click', () => envios++);
+        window.fixtureEstado = () => ({{
+          clicks, envios,
+          contato: document.querySelector('#cabecalho').title,
+          texto: document.querySelector('footer [contenteditable=true]').innerText,
+        }});
+      </script>
+    </body></html>"""
+
+
+def _session_fixture(tmp_path, html):
+    from pestinha.sense.whatsapp_web import WhatsAppWebSession
+
+    _qt()
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    sessao = WhatsAppWebSession(ilha, tmp_path / "fixture-profile")
+    carregou = {}
+    espera = QEventLoop()
+    sessao.page.loadFinished.connect(lambda ok: (carregou.setdefault("ok", ok), espera.quit()))
+    sessao.page.setHtml(html)
+    QTimer.singleShot(8000, espera.quit)
+    espera.exec()
+    assert carregou.get("ok")
+    sessao._origin_current = lambda: True    # fixture is local; production checks the real URL
+    sessao._js_origin_guard = "true"         # bypass only the page-origin check for the local DOM fixture
+    sessao.connect_requested = lambda: None  # nunca navega para WhatsApp real durante testes
+    return ilha, sessao
+
+
+def _wa_wait(callback_call, timeout=8000):
+    resultado = {}
+    espera = QEventLoop()
+
+    def receber(valor):
+        resultado["valor"] = valor
+        espera.quit()
+
+    callback_call(receber)
+    if "valor" not in resultado:
+        QTimer.singleShot(timeout, espera.quit)
+        espera.exec()
+    assert "valor" in resultado, "WhatsApp Web operation timed out"
+    return resultado["valor"]
+
+
+def _wa_fixture_state(sessao):
+    resultado = {}
+    espera = QEventLoop()
+    sessao.page.runJavaScript("JSON.stringify(window.fixtureEstado())",
+                              lambda valor: (resultado.setdefault("valor", valor), espera.quit()))
+    QTimer.singleShot(3000, espera.quit)
+    espera.exec()
+    return json.loads(resultado["valor"])
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_whatsapp_web_prepara_contato_exato_sem_enviar(tmp_path):
+    ilha, sessao = _session_fixture(tmp_path, _wa_fixture_html(["Ana Silva", "Ana Souza"]))
+    resultado = _wa_wait(lambda cb: sessao.prepare("Ana Silva", "Oi 👋", cb))
+    estado = _wa_fixture_state(sessao)
+    assert resultado["status"] == "pronto"
+    assert resultado["contato"] == "Ana Silva" and resultado["mensagem"] == "Oi 👋"
+    assert estado == {"clicks": 1, "envios": 0, "contato": "Ana Silva", "texto": "Oi 👋"}
+    sessao.shutdown()
+    ilha.shutdown()
+    ilha.close()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_whatsapp_web_recusa_ambiguidade_e_sessao_nao_autenticada(tmp_path):
+    ilha, sessao = _session_fixture(tmp_path, _wa_fixture_html(["Ana Silva", "Ana Souza"]))
+    resultado = _wa_wait(lambda cb: sessao.prepare("Ana", "Oi", cb))
+    estado = _wa_fixture_state(sessao)
+    assert resultado["status"] == "ambiguo"
+    assert resultado["opcoes"] == ["Ana Silva", "Ana Souza"]
+    assert estado["clicks"] == 0 and estado["envios"] == 0 and estado["texto"] == ""
+    sessao.shutdown()
+    ilha.shutdown()
+    ilha.close()
+
+    ilha, sessao = _session_fixture(tmp_path / "nao-autenticada", "<html><body>QR</body></html>")
+    resultado = _wa_wait(lambda cb: sessao.prepare("Ana", "Oi", cb))
+    assert resultado["status"] == "nao_conectado"
+    sessao.shutdown()
+    ilha.shutdown()
+    ilha.close()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_whatsapp_web_revalida_destinatario_texto_e_so_envia_no_comando_explicito(tmp_path):
+    ilha, sessao = _session_fixture(tmp_path, _wa_fixture_html(["Ana Silva", "Ana Souza"]))
+    preparado = _wa_wait(lambda cb: sessao.prepare("Ana Silva", "Oi", cb))
+    assert preparado["status"] == "pronto"
+    _wa_wait(lambda cb: sessao.send("Ana Souza", "Oi", cb))
+    assert _wa_fixture_state(sessao)["envios"] == 0
+    _wa_wait(lambda cb: sessao.send("Ana Silva", "texto alterado", cb))
+    assert _wa_fixture_state(sessao)["envios"] == 0
+    enviado = _wa_wait(lambda cb: sessao.send("Ana Silva", "Oi", cb))
+    assert enviado["status"] == "enviado"
+    assert _wa_fixture_state(sessao)["envios"] == 1
+    sessao.shutdown()
+    ilha.shutdown()
+    ilha.close()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_whatsapp_web_falha_fechado_se_nao_consegue_digitar_no_compositor(tmp_path):
+    ilha, sessao = _session_fixture(tmp_path, _wa_fixture_html(["Ana Silva"]))
+    _js_pagina(ilha, "1")  # conserva uma página WebEngine ativa durante a preparação
+    resultado = {}
+    espera = QEventLoop()
+    sessao.page.runJavaScript("document.execCommand = () => false", lambda _v: espera.quit())
+    QTimer.singleShot(2000, espera.quit)
+    espera.exec()
+    resposta = _wa_wait(lambda cb: sessao.prepare("Ana Silva", "Oi", cb))
+    estado = _wa_fixture_state(sessao)
+    assert resposta["status"] == "rascunho_falhou"
+    assert estado["envios"] == 0
+    sessao.shutdown()
+    ilha.shutdown()
+    ilha.close()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_menu_chat_seleciona_transporte_web_e_dispara_pareamento(tmp_path):
+    _qt()
+    app = FakeApp(tmp_path)
+    app.perms["whatsapp_transporte"] = "desktop"
+    ilha = web_island.WebIlha(app)
+    ilha.show()
+    pedidos = []
+    ilha.ponte.whatsapp_web_conectar.connect(lambda: pedidos.append(True))
+    codigo = """(() => {
+      const botao = document.querySelector('#whatsapp-transporte-atual');
+      const lista = document.querySelector('#whatsapp-transporte-lista');
+      botao.click();
+      const opcoes = [...lista.querySelectorAll('li')].map(li => li.dataset.valor);
+      lista.querySelector('li[data-valor="web"]').click();
+      document.querySelector('#whatsapp-web-conectar').click();
+      return JSON.stringify({opcoes, atual: botao.textContent});
+    })()"""
+    dados = json.loads(_js(ilha, codigo))
+    espera = QEventLoop()
+    QTimer.singleShot(600, espera.quit)
+    espera.exec()
+    assert dados["opcoes"] == ["desktop", "web"]
+    assert "Web" in dados["atual"] and app.perms["whatsapp_transporte"] == "web"
+    assert pedidos == [True]
+    ilha.shutdown()
+    ilha.close()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_whatsapp_web_sem_sessao_pede_qr_e_nao_cria_confirmacao(tmp_path):
+    _qt()
+    app = FakeApp(tmp_path)
+    app.perms["whatsapp_transporte"] = "web"
+    ilha = web_island.WebIlha(app)
+    pedidos_qr, avisos = [], []
+    ilha.whatsapp_web.connect_requested = lambda: pedidos_qr.append(True)
+    ilha.ponte.aviso.connect(avisos.append)
+    ilha.ponte._pedir_whatsapp({"contato": "Ana Silva", "mensagem": "Oi"})
+    assert pedidos_qr == [True]
+    assert ilha.ponte._whatsapp_pendente is None
+    assert ilha.ponte._whatsapp_preparando is False
+    assert avisos and "QR code" in avisos[-1]
+    ilha.shutdown()
+    ilha.close()

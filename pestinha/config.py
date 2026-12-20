@@ -67,6 +67,7 @@ DEFAULT_PERMISSIONS = {
     "openrouter_key": "",            # chave do OpenRouter; fica só em memory/permissions.json
     "openrouter_modelo": "openrouter/free",  # rota grátis; outros IDs precisam terminar em :free
     "openrouter_visao": "",          # modelo da nuvem com visão; vazio = tenta o local (qwen3-vl)
+    "whatsapp_transporte": "desktop",  # "desktop" (UIA visível) ou "web" experimental com sessão persistente
     "ilha": False,             # ilha interativa no topo da tela (estilo Coucou): espreita e expande em pills
     "ilha_web": True,          # usa a ilha em WebEngine (ui/web); False ou sem WebEngine = ilha nativa Qt
     "ilha_solo": False,        # um persona só: dorme na ilha até ser puxado para fora; cansado, ele volta

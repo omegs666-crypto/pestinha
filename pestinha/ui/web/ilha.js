@@ -49,6 +49,7 @@
   const DESGRUDAR_PX = 14;                // puxar este tanto para baixo a solta do topo
   let estado = {};
   let provedorUiPronta = false;
+  let whatsappUiPronta = false;
   let aberta = false, fixada = false, vista = 'home';
   let timerFechar = null;
   let audioAtivo = false, bandas = new Array(24).fill(0), rms = 0, pico = 0;
@@ -1141,6 +1142,7 @@
     $('#cartao-bryan-estado').textContent = estado.emocao_chave === 'dormindo' ? 'dormindo' : (estado.emocao || '—').toLowerCase();
     mascote.definirEmocao(estado.emocao_chave);
     if (antes.provedor_llm !== estado.provedor_llm && provedorUiPronta) renderizarProvedor();
+    if (antes.whatsapp_transporte !== estado.whatsapp_transporte && whatsappUiPronta) renderizarWhatsapp();
     atualizarFicha();   // voz/modelo/humor da ficha acompanham o estado
     mascote.definirCarinho(estado.carinho);
     mascote.definirFora(estado.solo && estado.solo_livre);   // um-persona-só: fora da ilha, o mascote some
@@ -2158,6 +2160,52 @@
 
   provedorUiPronta = true;
   renderizarProvedor();
+
+  const whatsappTransportes = [
+    { valor: 'desktop', rotulo: 'WhatsApp Desktop', dica: 'Usa a janela do Desktop; pode ficar visível durante a preparação.' },
+    { valor: 'web', rotulo: 'WhatsApp Web (experimental)', dica: 'Sessão local por QR; pode quebrar quando o WhatsApp atualizar a página.' },
+  ];
+  const whatsappBotao = $('#whatsapp-transporte-atual'), whatsappLista = $('#whatsapp-transporte-lista');
+  function renderizarWhatsapp() {
+    const atual = whatsappTransportes.find(item => item.valor === estado.whatsapp_transporte) || whatsappTransportes[0];
+    whatsappLista.replaceChildren(...whatsappTransportes.map(item => {
+      const li = document.createElement('li');
+      li.setAttribute('role', 'option');
+      li.dataset.valor = item.valor;
+      li.textContent = item.rotulo;
+      li.classList.toggle('atual', item.valor === atual.valor);
+      li.setAttribute('aria-selected', String(item.valor === atual.valor));
+      return li;
+    }));
+    whatsappBotao.textContent = atual.rotulo;
+    whatsappLista.hidden = true;
+    whatsappBotao.setAttribute('aria-expanded', 'false');
+  }
+  whatsappBotao.addEventListener('click', e => {
+    e.stopPropagation();
+    const abre = whatsappLista.hidden;
+    whatsappLista.hidden = !abre;
+    whatsappBotao.setAttribute('aria-expanded', String(abre));
+  });
+  whatsappLista.addEventListener('click', e => {
+    const li = e.target.closest('li');
+    if (!li) return;
+    estado = { ...estado, whatsapp_transporte: li.dataset.valor };
+    if (ponte) ponte.hub_definir('whatsapp_transporte', li.dataset.valor);
+    renderizarWhatsapp();
+  });
+  $('#whatsapp-web-conectar').addEventListener('click', () => {
+    if (ponte) ponte.conectar_whatsapp_web();
+    $('#menu-chat').open = false;
+  });
+  document.addEventListener('click', e => {
+    if (!$('#escolha-whatsapp').contains(e.target)) {
+      whatsappLista.hidden = true;
+      whatsappBotao.setAttribute('aria-expanded', 'false');
+    }
+  });
+  whatsappUiPronta = true;
+  renderizarWhatsapp();
 
   // Lista de modelos própria: fica dentro da ilha, então passar o mouse por ela não fecha nada.
   // O <select> oculto continua sendo a fonte da verdade (o resto do código lê dele).
