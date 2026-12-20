@@ -1565,18 +1565,19 @@ class Ponte(QObject):
     def _ver_tela(self):
         """Tira o print e pede ao modelo com visão; a descrição chega depois no chat.
 
-        Com provedor "openrouter" e chave salva, o print vai para o modelo de visão da nuvem
-        (openrouter_visao ou openrouter_modelo). Sem isso, usa o modelo local (qwen3-vl).
+        Com provedor "openrouter", chave salva e um modelo em openrouter_visao, o print vai
+        para a nuvem. Sem modelo de visão configurado, segue no modelo local (qwen3-vl).
         """
         from ..mind import nuvem
         from ..sense import tela
         chave_api = nuvem.chave(self.app.perms) if str(self.app.perms.get("provedor_llm")) == "openrouter" else ""
-        modelo_nuvem = str(self.app.perms.get("openrouter_visao") or
-                           self.app.perms.get("openrouter_modelo") or "")
+        modelo_nuvem = str(self.app.perms.get("openrouter_visao") or "")
         local = not (chave_api and modelo_nuvem)
         if local:
             visao = [m for m in self._modelos if any(k in m.lower() for k in ("-vl", ":vl", "llava", "vision", "gemma3"))]
             if not visao:
+                if chave_api:
+                    return "Não tenho um modelo com visão configurado. Escolha um no Hub (Modelo de visão) ou instale o qwen3-vl."
                 return "Não tenho um modelo com visão instalado. Instale o qwen3-vl para eu ver a tela."
             modelo = sorted(visao, key=lambda m: 0 if "qwen3-vl" in m else 1)[0]
         else:
