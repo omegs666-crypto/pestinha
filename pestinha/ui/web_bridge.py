@@ -1683,13 +1683,24 @@ class Ponte(QObject):
                         texto = _json.loads(resposta.read().decode("utf-8")).get("message", {}).get("content", "")
             except Exception as erro:
                 log_module.log(f"[nucleo] escolha de ação falhou: {type(erro).__name__}")
-                if isinstance(erro, glm.ErroGLM):
-                    self.erro.emit(str(erro))
-                elif provedor == "openrouter":
-                    self.erro.emit("O OpenRouter gratuito não respondeu. Tente novamente ou escolha Ollama local.")
-                else:
-                    self.erro.emit("O provedor de IA não respondeu. Tente novamente.")
                 texto = ""
+                local = escolher_modelo(self._modelos, self._modelo_preferido) if chave_api else ""
+                if chave_api and local:
+                    try:
+                        corpo = _json.dumps({"model": local, "messages": mensagens, "stream": False, "format": "json"}).encode("utf-8")
+                        pedido = urllib.request.Request(f"{OLLAMA_HOST}/api/chat", data=corpo, headers={"Content-Type": "application/json"})
+                        with urllib.request.urlopen(pedido, timeout=60) as resposta:
+                            texto = _json.loads(resposta.read().decode("utf-8")).get("message", {}).get("content", "")
+                        self.erro.emit("Provedor remoto indisponível; usei o modelo local gratuito.")
+                    except Exception as erro_local:
+                        log_module.log(f"[nucleo] fallback local falhou: {type(erro_local).__name__}")
+                if not texto:
+                    if isinstance(erro, glm.ErroGLM):
+                        self.erro.emit(str(erro))
+                    elif provedor == "openrouter":
+                        self.erro.emit("O OpenRouter gratuito não respondeu. Tente novamente ou escolha Ollama local.")
+                    else:
+                        self.erro.emit("O provedor de IA não respondeu. Tente novamente.")
             if not self._fechando:
                 sinal.emit(comando, texto)
 
@@ -2099,6 +2110,7 @@ class Ponte(QObject):
         sistema = self._sistema_mente() or {"role": "system", "content": "Você é o Jorge, assistente do Pestinha."}
         mensagens = [sistema, curta, *self._historico_voz, {"role": "user", "content": pergunta}]
         if chave_api:
+            self._fallback_voz = mensagens
             def trabalhar():
                 try:
                     if provedor == "glm":
@@ -2127,6 +2139,13 @@ class Ponte(QObject):
 
     @Slot(str)
     def _voz_provedor_erro(self, mensagem):
+        local = escolher_modelo(self._modelos, self._modelo_preferido)
+        mensagens, self._fallback_voz = getattr(self, "_fallback_voz", None), None
+        if local and mensagens and not self.offline:
+            self.chat_voz.emit(json.dumps({"role": "assistant", "texto": f"{str(mensagem)[:180]} Respondendo com o modelo local gratuito."},
+                                          ensure_ascii=False))
+            self._modelo_voz = local
+            return self._ollama_voz.chat_stream_async(local, mensagens)
         self._voz_resposta = ""
         self._turno_voz = None
         self._aviso_jorge(str(mensagem)[:220], tom="alerta")
@@ -2296,6 +2315,7 @@ class Ponte(QObject):
             return
         if imagens:
             self._aviso_jorge(self._agendar_audio_espera_imagem(), falar=False)
+        self._fallback_chat = None if imagens else (escolher_modelo(self._modelos, self._modelo_preferido), lista)
         self._enviar_chat_remoto(provedor, modelo, chave_api, mensagens_remotas)
 
     def _enviar_chat_remoto(self, provedor, modelo, chave_api, mensagens):
@@ -2324,6 +2344,10 @@ class Ponte(QObject):
         if operacao != self._chat_nuvem_id or self._fechando:
             return
         self._finalizar_audio_espera_imagem()
+        fallback, self._fallback_chat = getattr(self, "_fallback_chat", None), None
+        if erro and fallback and fallback[0] and not self.offline:
+            self._aviso_jorge(f"{erro[:180]} Usando o modelo local gratuito.", tom="alerta", falar=False)
+            return self._ollama.chat_stream_async(fallback[0], fallback[1])
         if erro:
             self.erro.emit(erro)
         elif texto:

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pestinha · Núcleo</title>
-<link rel="stylesheet" href="ilha.css?v=2026-12-20-audio-whatsapp">
+<link rel="stylesheet" href="ilha.css?v=2026-12-20-glm-chat">
 <link rel="stylesheet" href="compacta.css?v=2026-12-20-geral">
 <link rel="stylesheet" href="hub.css?v=2026-12-19-escolha">
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
@@ -445,6 +445,14 @@
               <span class="chat-modelo" id="chat-modelo">—</span>              <details class="menu-chat" id="menu-chat">
                 <summary class="menu-chat-botao" aria-label="Opções da conversa" title="Opções"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="3.5" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="8" cy="12.5" r="1.4"/></svg></summary>
                 <div class="menu-chat-itens">
+                  <section class="menu-bloco" id="bloco-provedor">
+                    <span class="menu-rotulo">Cérebro do Jorge</span>
+                    <div class="escolha" id="escolha-provedor">
+                      <button type="button" class="pilula escolha-botao" id="provedor-atual" aria-haspopup="listbox" aria-expanded="false">GLM Free (Z.ai)</button>
+                      <ul class="escolha-lista" id="provedor-lista" role="listbox" hidden></ul>
+                    </div>
+                    <span class="menu-dica" id="provedor-dica"></span>
+                  </section>
                   <div class="escolha" id="escolha">
                     <button type="button" class="pilula escolha-botao" id="modelo-atual" aria-haspopup="listbox" aria-expanded="false">Escolher modelo</button>
                     <ul class="escolha-lista" id="modelo-lista" role="listbox" hidden></ul>
@@ -550,7 +558,7 @@
   </div>
 </div>
 <script src="compacta.js?v=2026-12-20-geral"></script>
-<script src="hub.js?v=2026-12-20-glm-free"></script>
-<script src="ilha.js?v=2026-12-20-glm-free"></script>
+<script src="hub.js?v=2026-12-20-glm-chat"></script>
+<script src="ilha.js?v=2026-12-20-glm-chat"></script>
 </body>
 </html>

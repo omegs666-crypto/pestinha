@@ -3,6 +3,7 @@
 import base64
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 
@@ -10,6 +11,10 @@ URL = "https://api.z.ai/api/paas/v4/chat/completions"
 MODELOS_TEXTO = ("glm-4.7-flash", "glm-4.6v-flash")
 MODELO_VISAO = "glm-4.6v-flash"
 MODELOS_GRATUITOS = frozenset((*MODELOS_TEXTO, MODELO_VISAO))
+TENTATIVAS = 3
+ESPERA_RETENTATIVA_S = 1.5
+CODIGOS_SEM_RETENTATIVA = {"1113", "1112", "1308", "1309", "1310"}
+CODIGOS_SEM_DIREITO = {"1113", "1112"}
 MAX_IMAGENS = 4
 MAX_IMAGEM_B64 = 8_000_000
 
@@ -20,6 +25,15 @@ class ErroGLM(RuntimeError):
     def __init__(self, mensagem, status=None):
         super().__init__(mensagem)
         self.status = status
+
+
+def _codigo_erro(erro):
+    """Código numérico da Z.ai (ex.: 1305), sem repetir texto da resposta nem dados do pedido."""
+    try:
+        codigo = json.loads(erro.read().decode("utf-8")).get("error", {}).get("code")
+        return str(codigo) if codigo is not None else ""
+    except Exception:
+        return ""
 
 
 def chave(perms):
@@ -93,19 +107,31 @@ def chat(mensagens, modelo, chave_api, timeout=90):
         "Content-Type": "application/json",
         "Authorization": f"Bearer {chave_api}",
     })
-    try:
-        with urllib.request.urlopen(pedido, timeout=timeout) as resposta:
-            dados = json.loads(resposta.read().decode("utf-8"))
-    except urllib.error.HTTPError as erro:
-        if erro.code == 429:
-            raise ErroGLM("O GLM gratuito está temporariamente limitado ou sobrecarregado. Tente novamente depois.", 429) from None
-        if erro.code in {401, 403}:
-            raise ErroGLM("A chave Z.ai foi recusada. Confira a chave cadastrada no Hub.", erro.code) from None
-        raise ErroGLM(f"O GLM está indisponível (HTTP {erro.code}).", erro.code) from None
-    except (urllib.error.URLError, TimeoutError):
-        raise ErroGLM("Não consegui conectar à API Z.ai. Confira a internet e tente novamente.") from None
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        raise ErroGLM("A API Z.ai devolveu uma resposta inválida.") from None
+    for tentativa in range(TENTATIVAS):
+        try:
+            with urllib.request.urlopen(pedido, timeout=timeout) as resposta:
+                dados = json.loads(resposta.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as erro:
+            codigo = _codigo_erro(erro)
+            temporario = erro.code in {429, 500, 502, 503, 504} and codigo not in CODIGOS_SEM_RETENTATIVA
+            if temporario and tentativa + 1 < TENTATIVAS:
+                time.sleep(ESPERA_RETENTATIVA_S * (tentativa + 1))
+                continue
+            if erro.code in {401, 403}:
+                raise ErroGLM("A chave Z.ai foi recusada. Confira a chave cadastrada no Hub.", erro.code) from None
+            if codigo in CODIGOS_SEM_DIREITO:
+                raise ErroGLM("A conta Z.ai não tem direito ou saldo para esse modelo. Nada foi cobrado; troque o provedor no menu do chat.",
+                              erro.code) from None
+            if erro.code == 429:
+                raise ErroGLM("O GLM gratuito está sobrecarregado ou limitado agora (Z.ai"
+                              + (f" {codigo}" if codigo else "") + "). Tente de novo em instantes ou troque o provedor no menu do chat.",
+                              429) from None
+            raise ErroGLM(f"O GLM está indisponível (HTTP {erro.code}).", erro.code) from None
+        except (urllib.error.URLError, TimeoutError):
+            raise ErroGLM("Não consegui conectar à API Z.ai. Confira a internet e tente novamente.") from None
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            raise ErroGLM("A API Z.ai devolveu uma resposta inválida.") from None
     return _texto_resposta(dados)
 
 

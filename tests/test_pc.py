@@ -84,3 +84,25 @@ def test_ok_nucleo_abre_o_que_nao_esta_cadastrado_e_manda_whatsapp(tmp_path, mon
     assert avisos[-1]["confirmar"] is True
     assert "João" in avisos[-1]["texto"]
     ponte.shutdown()
+
+
+def test_pedido_de_whatsapp_aceita_fala_natural_sem_a_palavra_zap():
+    casos = {
+        "manda mensagem para o Gabriel dizendo que cheguei": ("Gabriel", "cheguei"),
+        "manda uma mensagem pro Gabriel Bispo falando oi tudo bem": ("Gabriel Bispo", "oi tudo bem"),
+        "avisa o Gabriel que cheguei": ("Gabriel", "cheguei"),
+        "manda pro gabriel que eu to chegando": ("gabriel", "eu to chegando"),
+        "manda um oi pro Gabriel": ("Gabriel", "oi"),
+        "envie para Gabriel Bispo pelo whatsapp a mensagem estou a caminho": ("Gabriel Bispo", "estou a caminho"),
+        "manda oi pro Gabriel no zap": ("Gabriel", "oi"),
+    }
+    for fala, (contato, mensagem) in casos.items():
+        assert pc.pedido_whatsapp(fala) == {"contato": contato, "mensagem": mensagem}, fala
+
+
+def test_pedido_de_whatsapp_nao_sequestra_outros_comandos():
+    for fala in ("manda isso pro lixo", "diz que horas são", "manda email para Ana dizendo oi",
+                 "abre o whatsapp", "manda mensagem pra Maria"):
+        assert pc.pedido_whatsapp(fala) is None or pc.pedido_whatsapp(fala)["mensagem"], fala
+    assert pc.pedido_whatsapp("manda isso pro lixo") is None
+    assert pc.pedido_whatsapp("manda email para Ana dizendo oi") is None

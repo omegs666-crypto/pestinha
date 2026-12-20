@@ -48,6 +48,7 @@
   let modoRodape = false;                 // encostada no rodapé: mini-faixa, desgruda puxando para cima
   const DESGRUDAR_PX = 14;                // puxar este tanto para baixo a solta do topo
   let estado = {};
+  let provedorUiPronta = false;
   let aberta = false, fixada = false, vista = 'home';
   let timerFechar = null;
   let audioAtivo = false, bandas = new Array(24).fill(0), rms = 0, pico = 0;
@@ -1135,6 +1136,7 @@
     $('#pet-emocao').textContent = (estado.emocao || '—').toLowerCase();
     $('#cartao-bryan-estado').textContent = estado.emocao_chave === 'dormindo' ? 'dormindo' : (estado.emocao || '—').toLowerCase();
     mascote.definirEmocao(estado.emocao_chave);
+    if (antes.provedor_llm !== estado.provedor_llm && provedorUiPronta) renderizarProvedor();
     atualizarFicha();   // voz/modelo/humor da ficha acompanham o estado
     mascote.definirCarinho(estado.carinho);
     mascote.definirFora(estado.solo && estado.solo_livre);   // um-persona-só: fora da ilha, o mascote some
@@ -1904,8 +1906,11 @@
     $('#ficha-ctx-v').textContent = pct + '%';
     $('#ficha-ctx-i').style.transform = `scaleX(${(pct / 100).toFixed(3)})`;
     $('#ficha-msgs').textContent = historico.filter(m => m.role !== 'system').length;
-    $('#ficha-modelo').textContent = $('#modelo').value || 'sem modelo';
-    $('#chat-modelo').textContent = $('#modelo').value || 'sem modelo';
+    const remoto = estado.provedor_llm !== 'ollama';
+    const nomeModelo = remoto ? (estado.provedor_llm === 'openrouter' ? (estado.openrouter_modelo || 'openrouter/free')
+      : (estado.glm_modelo || 'glm-4.7-flash')) : ($('#modelo').value || 'sem modelo');
+    $('#ficha-modelo').textContent = nomeModelo;
+    $('#chat-modelo').textContent = nomeModelo;
     $('#ficha-voz').textContent = estado.voz ? 'ligada' : 'desligada';
     $('#ficha-nome').textContent = estado.mente || 'Jorge';
   }
@@ -2098,6 +2103,57 @@
     if (ponte) ponte.definir_modelo(e.target.value);
     renderizarEscolha();
   });
+
+  // Provedor do cérebro (GLM Free / OpenRouter grátis / Ollama local): mesma lista própria do seletor de modelo
+  const PROVEDORES = [
+    { valor: 'glm', rotulo: 'Nuvem · GLM Free (Z.ai)', dica: 'glm-4.7-flash para texto e glm-4.6v-flash para imagens. Gratuito, sujeito aos limites da conta Z.ai.' },
+    { valor: 'openrouter', rotulo: 'Nuvem · OpenRouter (só :free)', dica: 'Somente openrouter/free ou modelos terminados em :free; configure no Hub.' },
+    { valor: 'ollama', rotulo: 'Local · Ollama', dica: 'Roda no seu PC, sem nuvem e sem cota.' },
+  ];
+  const provedorBotao = $('#provedor-atual'), provedorLista = $('#provedor-lista');
+  function provedorAtual() { return PROVEDORES.find(p => p.valor === estado.provedor_llm) || PROVEDORES[0]; }
+  function renderizarProvedor() {
+    const atual = provedorAtual();
+    provedorLista.replaceChildren(...PROVEDORES.map(p => {
+      const li = document.createElement('li');
+      li.setAttribute('role', 'option');
+      li.dataset.valor = p.valor;
+      li.textContent = p.rotulo;
+      li.classList.toggle('atual', p.valor === atual.valor);
+      li.classList.toggle('nuvem', p.valor !== 'ollama');
+      li.setAttribute('aria-selected', String(p.valor === atual.valor));
+      return li;
+    }));
+    provedorBotao.textContent = atual.rotulo;
+    provedorBotao.classList.toggle('nuvem', atual.valor !== 'ollama');
+    $('#provedor-dica').textContent = atual.dica;
+    const local = atual.valor === 'ollama';
+    $('#escolha').hidden = !local;
+    $('#atualizar').hidden = !local;
+    $('#aviso-nuvem').hidden = local ? !ehNuvem($('#modelo').value) : true;
+    provedorLista.hidden = true;
+    provedorBotao.setAttribute('aria-expanded', 'false');
+    atualizarFicha();
+  }
+  provedorBotao.addEventListener('click', e => {
+    e.stopPropagation();
+    const abre = provedorLista.hidden;
+    provedorLista.hidden = !abre;
+    provedorBotao.setAttribute('aria-expanded', String(abre));
+  });
+  provedorLista.addEventListener('click', e => {
+    const li = e.target.closest('li');
+    if (!li) return;
+    estado = { ...estado, provedor_llm: li.dataset.valor };
+    if (ponte) ponte.hub_definir('provedor_llm', li.dataset.valor);
+    renderizarProvedor();
+  });
+  document.addEventListener('click', e => {
+    if (!$('#escolha-provedor').contains(e.target)) { provedorLista.hidden = true; provedorBotao.setAttribute('aria-expanded', 'false'); }
+  });
+
+  provedorUiPronta = true;
+  renderizarProvedor();
 
   // Lista de modelos própria: fica dentro da ilha, então passar o mouse por ela não fecha nada.
   // O <select> oculto continua sendo a fonte da verdade (o resto do código lê dele).

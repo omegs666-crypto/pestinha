@@ -609,6 +609,7 @@
   let assinaturaHub = '';
   function assinatura() {
     return GRUPOS.flatMap(g => g.itens.map(i => (i.ligado(estado) ? 1 : 0))).join('')
+      + '|' + [estado.provedor_llm, estado.glm_api_key_set, estado.openrouter_key_set, estado.glm_modelo].join(',')
       + '|' + (estado.home_atalhos || []).join(',') + '|' + (estado.pet_escolhido || '') + '|' + (estado.pets || []).length;
   }
 

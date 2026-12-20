@@ -154,17 +154,52 @@ RE_MSG = re.compile(r"(?:dizendo|falando|escrito|escrevendo|avisando|que)\s*(?:q
 RE_CONTATO = re.compile(r"\b(?:para|pra|pro)\s+(?:o\s+|a\s+)?(.+?)(?:\s+(?:no|pelo)\s+(?:whats\w*|zap\w*)|\s+(?:dizendo|falando|escrito|escrevendo|avisando|que)\b|:|$)", re.I)
 
 
+OUTROS_APPS = {"email", "gmail", "sms", "discord", "telegram", "instagram", "facebook", "twitter", "carta", "arquivo"}
+RE_MSG_A_MENSAGEM = re.compile(r"\b(?:a\s+mensagem|o\s+texto|o\s+recado)\s*:?\s*(.+)$", re.I)
+RE_AVISA = re.compile(r"\b(?:avisa|avise)\s+(?:o\s+|a\s+|para\s+|pro\s+|pra\s+)?(.+?)\s+que\s+(.+)$", re.I)
+RE_VERBO_CONTEUDO = re.compile(
+    r"^\s*(?:manda|mande|mandar|envia|envie|enviar|escreve|escreva|fala|fale|diz|diga)\s+(.+?)\s+(?:para|pra|pro)\s+", re.I)
+FILLERS_ZAP = {"um", "uma", "mensagem", "msg", "zap", "whatsapp", "wpp", "recado", "texto", "no", "pelo", "pra", "a", "o"}
+
+
 def pedido_whatsapp(comando):
-    """"manda mensagem no whatsapp para a Ana dizendo oi" -> {"contato": "Ana", "mensagem": "oi"}; None se não é."""
+    """"manda mensagem no whatsapp para a Ana dizendo oi" -> {"contato": "Ana", "mensagem": "oi"}; None se não é.
+
+    Sem a palavra whatsapp/zap também vale (é o único app de mensagens suportado), desde que haja contato e texto.
+    """
     palavras = _chave(comando).split()
-    if not (set(palavras) & VERBOS_ZAP and any(p.startswith(("whats", "zap", "wpp")) for p in palavras)):
+    menciona = any(p.startswith(("whats", "zap", "wpp")) for p in palavras)
+    if not set(palavras) & (VERBOS_ZAP | {"avise", "fale", "diga"}):
+        return None
+    if not menciona and set(palavras) & OUTROS_APPS:
         return None
     msg = RE_MSG.search(comando)
     contato = RE_CONTATO.search(comando)
     nome = (contato.group(1).strip(" .,") if contato else "")
     if _chave(nome).startswith(("whats", "zap")):
         nome = ""
-    return {"contato": nome, "mensagem": ((msg.group(1) or msg.group(2)) if msg else "").strip()}
+    texto = ((msg.group(1) or msg.group(2)) if msg else "").strip()
+    if not texto:
+        achada = RE_MSG_A_MENSAGEM.search(comando)
+        texto = achada.group(1).strip() if achada else ""
+        if achada and contato and achada.start() < contato.end():
+            texto = ""
+    if not texto and contato:
+        conteudo = RE_VERBO_CONTEUDO.search(comando)
+        if conteudo:
+            sobra = [p for p in conteudo.group(1).split() if _chave(p) not in FILLERS_ZAP]
+            texto = " ".join(sobra)
+    if not menciona:
+        avisa = RE_AVISA.search(comando)
+        if avisa and not nome:
+            nome, texto = avisa.group(1).strip(" .,"), avisa.group(2).strip()
+        saudacao = _chave(texto) in {"oi", "ola", "bom dia", "boa tarde", "boa noite", "salve", "eai", "e ai"}
+        pista = bool(set(palavras) & {"mensagem", "mensagens", "msg", "recado"}) or bool(msg) or saudacao
+        if not (nome and texto and pista):
+            return None
+    elif not (set(palavras) & VERBOS_ZAP):
+        return None
+    return {"contato": nome, "mensagem": texto}
 
 
 def whatsapp(mensagem="", contato=""):

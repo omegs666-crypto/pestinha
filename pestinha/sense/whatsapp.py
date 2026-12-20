@@ -14,6 +14,82 @@ MAX_MENSAGEM = 4000
 POLL_INTERVAL_S = 0.1
 BUSCA_TIMEOUT_S = 4.0
 UI_TIMEOUT_S = 3.0
+RE_DATA_CONVERSA = re.compile(
+    r"^(\d{1,2}:\d{2}|ontem|hoje|yesterday|today|\d{1,2}/\d{1,2}/\d{2,4}"
+    r"|(segunda|terca|quarta|quinta|sexta)-feira|sabado|domingo"
+    r"|monday|tuesday|wednesday|thursday|friday|saturday|sunday)$")
+TIPO_LINHA_CONVERSA = 50029
+
+
+def _contato_da_linha(titulo):
+    """Tira a hora/dia do final do título da linha ('Ana Silva 06:12' -> 'Ana Silva')."""
+    def simples(token):
+        base = unicodedata.normalize("NFD", token.casefold())
+        return "".join(c for c in base if unicodedata.category(c) != "Mn")
+
+    partes = str(titulo or "").replace("\xa0", " ").split()
+    if len(partes) >= 3 and simples(partes[-1]) in {"am", "pm"} and RE_DATA_CONVERSA.match(simples(partes[-2])):
+        partes = partes[:-1]
+    if len(partes) >= 2 and RE_DATA_CONVERSA.match(simples(partes[-1])):
+        return " ".join(partes[:-1])
+    return ""
+
+
+def _retangulo(elemento):
+    try:
+        return elemento.CachedBoundingRectangle
+    except Exception:
+        return elemento.CurrentBoundingRectangle
+
+
+def _codigos_utf16(texto):
+    dados = str(texto).encode("utf-16-le")
+    return [int.from_bytes(dados[i:i + 2], "little") for i in range(0, len(dados), 2)]
+
+
+def _sem_controles(texto):
+    return not any(ord(c) < 32 or ord(c) == 127 for c in str(texto))
+
+
+def _enviar_teclas(codigos, vk=False, ctrl=False):
+    """SendInput: caracteres Unicode (sem Enter) ou Ctrl+tecla; só roda com o foco verificado."""
+    import ctypes
+    from ctypes import wintypes
+
+    class KI(ctypes.Structure):
+        _fields_ = [("wVk", wintypes.WORD), ("wScan", wintypes.WORD), ("dwFlags", wintypes.DWORD),
+                    ("time", wintypes.DWORD), ("dwExtraInfo", ctypes.POINTER(ctypes.c_ulong))]
+
+    class MI(ctypes.Structure):
+        _fields_ = [("dx", wintypes.LONG), ("dy", wintypes.LONG), ("mouseData", wintypes.DWORD),
+                    ("dwFlags", wintypes.DWORD), ("time", wintypes.DWORD),
+                    ("dwExtraInfo", ctypes.POINTER(ctypes.c_ulong))]
+
+    class U(ctypes.Union):
+        _fields_ = [("ki", KI), ("mi", MI)]
+
+    class INPUT(ctypes.Structure):
+        _fields_ = [("type", wintypes.DWORD), ("u", U)]
+
+    def evento(vk=0, scan=0, flags=0):
+        item = INPUT(1, U(ki=KI(vk, scan, flags, 0, None)))
+        ctypes.windll.user32.SendInput(1, ctypes.byref(item), ctypes.sizeof(INPUT))
+
+    if ctrl:
+        evento(0x11)
+        evento(codigos[0])
+        evento(codigos[0], 0, 2)
+        evento(0x11, 0, 2)
+        return
+    if vk:
+        for codigo in codigos:
+            evento(codigo)
+            evento(codigo, 0, 2)
+        return
+    for codigo in codigos:
+        evento(0, codigo, 4)
+        evento(0, codigo, 6)
+        time.sleep(.012)
 
 
 def normalizar(texto):
@@ -39,11 +115,13 @@ def _unicos_por_runtime_id(elementos):
 
 
 class _WhatsAppUI:
-    """Adaptador UIA privado. Sem coordenadas ou teclas globais: só padrões e nomes acessíveis."""
+    """Adaptador UIA privado: sem coordenadas; digita só depois de provar janela ativa e campo focado."""
 
     def __init__(self):
         self.hwnd = 0
         self.uia = None
+        self._cache_campo = (0.0, None)
+        self._cache_linhas = (0.0, [])
 
     def abrir(self):
         if sys.platform != "win32":
@@ -90,18 +168,34 @@ class _WhatsAppUI:
         except Exception:
             return 0
 
-    def _elementos(self):
-        from comtypes.gen.UIAutomationClient import TreeScope_Descendants
+    def _elementos(self, tipos=()):
+        from comtypes.gen.UIAutomationClient import TreeScope_Descendants, UIA_ControlTypePropertyId
         raiz = self.uia.ElementFromHandle(self.hwnd)
-        todos = raiz.FindAll(TreeScope_Descendants, self.uia.CreateTrueCondition())
-        resultado = []
-        for i in range(min(todos.Length, 1200)):
+        condicao = self.uia.CreateTrueCondition()
+        if tipos:
+            condicoes = [self.uia.CreatePropertyCondition(UIA_ControlTypePropertyId, int(t)) for t in tipos]
+            condicao = condicoes[0]
+            for outra in condicoes[1:]:
+                condicao = self.uia.CreateOrCondition(condicao, outra)
+        from comtypes.gen.UIAutomationClient import (
+            UIA_BoundingRectanglePropertyId, UIA_ControlTypePropertyId as TIPO, UIA_NamePropertyId,
+            UIA_RuntimeIdPropertyId)
+        cache = self.uia.CreateCacheRequest()
+        for propriedade in (UIA_NamePropertyId, TIPO, UIA_BoundingRectanglePropertyId, UIA_RuntimeIdPropertyId):
+            cache.AddProperty(propriedade)
+        todos = raiz.FindAllBuildCache(TreeScope_Descendants, condicao, cache)
+        resultado, vistos = [], set()
+        for i in range(min(todos.Length, 2500)):
             try:
                 item = todos.GetElement(i)
-                resultado.append((int(item.CurrentControlType), str(item.CurrentName or "").strip(), item))
+                runtime_id = tuple(item.GetCachedPropertyValue(UIA_RuntimeIdPropertyId) or ())
+                if runtime_id in vistos:
+                    continue
+                vistos.add(runtime_id)
+                resultado.append((int(item.CachedControlType), str(item.CachedName or "").strip(), item))
             except Exception:
                 continue
-        return _unicos_por_runtime_id(resultado)
+        return resultado
 
     def _iniciar_uia(self):
         if not self.hwnd:
@@ -141,18 +235,147 @@ class _WhatsAppUI:
             elemento.GetCurrentPattern(UIA_InvokePatternId).QueryInterface(IUIAutomationInvokePattern).Invoke()
             return True
         except Exception:
+            pass
+        from comtypes.gen.UIAutomationClient import IUIAutomationLegacyIAccessiblePattern, UIA_LegacyIAccessiblePatternId
+        try:
+            elemento.GetCurrentPattern(UIA_LegacyIAccessiblePatternId).QueryInterface(
+                IUIAutomationLegacyIAccessiblePattern).DoDefaultAction()
+            return True
+        except Exception:
             return False
 
+    def _trazer_para_frente(self):
+        """Coloca o WhatsApp em primeiro plano; só devolve True se o Windows realmente aceitou."""
+        try:
+            import ctypes
+            import win32api
+            import win32con
+            import win32gui
+            import win32process
+            if win32gui.IsIconic(self.hwnd):
+                win32gui.ShowWindow(self.hwnd, win32con.SW_RESTORE)
+            atual = win32gui.GetForegroundWindow()
+            if atual != self.hwnd:
+                minha = win32api.GetCurrentThreadId()
+                outra = win32process.GetWindowThreadProcessId(atual)[0] if atual else 0
+                ligado = bool(outra and outra != minha and ctypes.windll.user32.AttachThreadInput(minha, outra, True))
+                try:
+                    win32gui.BringWindowToTop(self.hwnd)
+                    win32gui.SetForegroundWindow(self.hwnd)
+                finally:
+                    if ligado:
+                        ctypes.windll.user32.AttachThreadInput(minha, outra, False)
+                time.sleep(.15)
+            return win32gui.GetForegroundWindow() == self.hwnd
+        except Exception:
+            return False
+
+    def _primeiro_plano_e_whatsapp(self):
+        """A janela ativa é o WhatsApp ou o WebView2 filho dele (o foco do campo passa para ele)."""
+        try:
+            import psutil
+            import win32gui
+            import win32process
+            ativa = win32gui.GetForegroundWindow()
+            if ativa == self.hwnd:
+                return True
+            dono = win32process.GetWindowThreadProcessId(self.hwnd)[1]
+            processo = psutil.Process(win32process.GetWindowThreadProcessId(ativa)[1])
+            return processo.pid == dono or any(pai.pid == dono for pai in processo.parents())
+        except Exception:
+            return False
+
+    def _ancora_de_foco(self):
+        for tipo, nome, elemento in self._elementos((50000,)):
+            if normalizar(nome) in {"anexar", "attach", "tudo", "all"}:
+                return elemento
+        return None
+
+    def _clicar_no_centro(self, elemento):
+        """Último recurso para dar foco DOM: clique no centro de um controle acessível dentro da janela."""
+        try:
+            import win32api
+            import win32gui
+            r = _retangulo(elemento)
+            esq, topo, dir_, base = win32gui.GetWindowRect(self.hwnd)
+            x, y = (r.left + r.right) // 2, (r.top + r.bottom) // 2
+            if r.right <= r.left or not (esq <= x <= dir_ and topo <= y <= base) or not self._trazer_para_frente():
+                return False
+            antes = win32api.GetCursorPos()
+            win32api.SetCursorPos((x, y))
+            time.sleep(.05)
+            win32api.mouse_event(2, 0, 0, 0, 0)
+            win32api.mouse_event(4, 0, 0, 0, 0)
+            time.sleep(.2)
+            win32api.SetCursorPos(antes)
+            return True
+        except Exception:
+            return False
+
+    def _focar(self, elemento, estrategia="uia"):
+        """Foco real no controle e prova disso (janela ativa + elemento focado) antes de qualquer tecla."""
+        if estrategia == "clique" and not self._clicar_no_centro(elemento):
+            return False
+        for _ in range(4):
+            if not self._trazer_para_frente():
+                continue
+            try:
+                if estrategia == "ancora":
+                    ancora = self._ancora_de_foco()
+                    if ancora is not None:
+                        ancora.SetFocus()
+                        time.sleep(.15)
+                elemento.SetFocus()
+                for _ in range(4):
+                    time.sleep(.04)
+                    focado = self.uia.GetFocusedElement()
+                    if (list(focado.GetRuntimeId()) == list(elemento.GetRuntimeId())
+                            and self._primeiro_plano_e_whatsapp()):
+                        time.sleep(.25)
+                        focado = self.uia.GetFocusedElement()
+                        if (list(focado.GetRuntimeId()) == list(elemento.GetRuntimeId())
+                                and self._primeiro_plano_e_whatsapp()):
+                            return True
+                        break
+            except Exception:
+                continue
+        return False
+
+    def _digitar(self, elemento, texto, confirmou=None):
+        """Substitui o conteúdo digitando (o WhatsApp ignora ValuePattern); confere a leitura e nunca envia Enter."""
+        if not _sem_controles(texto):
+            return False
+        for estrategia in ("uia", "ancora", "clique"):
+            if not self._focar(elemento, estrategia):
+                continue
+            _enviar_teclas([0x41], ctrl=True)
+            time.sleep(.1)
+            if texto:
+                _enviar_teclas(_codigos_utf16(texto))
+            else:
+                _enviar_teclas([0x08], vk=True)
+            if confirmou is None:
+                return True
+            limite = time.monotonic() + 1.5
+            while time.monotonic() < limite:
+                if confirmou():
+                    return True
+                time.sleep(.1)
+        return False
+
     def _campo_busca(self):
+        """Campo de busca: com texto digitado o nome acessível some, então vale o único Edit que não é o composer."""
         if not self._iniciar_uia():
             return None
-        from comtypes.gen.UIAutomationClient import UIA_EditControlTypeId, UIA_DocumentControlTypeId
         termos = ("search", "pesquisar", "pesquise", "buscar", "procurar", "nova conversa",
                   "iniciar conversa", "new chat", "start a new chat")
-        encontrados = [e for tipo, nome, e in self._elementos()
-                       if tipo in (UIA_EditControlTypeId, UIA_DocumentControlTypeId)
-                       and any(t in normalizar(nome) for t in termos)]
-        return encontrados[0] if len(encontrados) == 1 else None
+        mensagem = ("type a message", "digite uma mensagem", "escreva uma mensagem", "mensagem", "compose")
+        edits = [(normalizar(nome), e) for tipo, nome, e in self._elementos((50004,))]
+        por_nome = [e for nome, e in edits if any(t in nome for t in termos)]
+        if len(por_nome) == 1:
+            return por_nome[0]
+        sem_nome = [e for nome, e in edits if not any(t in nome for t in mensagem)]
+        return sem_nome[0] if len(sem_nome) == 1 else None
 
     def buscar_contatos(self, pedido):
         limite = time.monotonic() + BUSCA_TIMEOUT_S
@@ -161,49 +384,63 @@ class _WhatsAppUI:
             campo = self._campo_busca()
             if campo is None:
                 time.sleep(POLL_INTERVAL_S)
-        if campo is None or not self._set_value(campo, pedido):
+        if campo is None:
             return None
+        if not self._digitar(campo, pedido, lambda: self._valor(campo) == pedido):
+            visiveis = [c for c, _ in self._contatos_que_contem(pedido)]
+            return visiveis or None
         return self._esperar_resultados(pedido)
 
-    def _resultados_busca(self, pedido):
-        from comtypes.gen.UIAutomationClient import UIA_ButtonControlTypeId, UIA_ListItemControlTypeId
+    def _linhas_conversa(self):
+        """Linhas da lista: (nome do contato, linha clicável). Casa só o título, nunca o texto da prévia."""
+        brutos = []
+        for tipo, nome, elemento in self._elementos((TIPO_LINHA_CONVERSA,)):
+            if tipo != TIPO_LINHA_CONVERSA or not nome:
+                continue
+            try:
+                r = _retangulo(elemento)
+                brutos.append((nome, elemento, r.left, r.top, r.right, r.bottom))
+            except Exception:
+                continue
+        linhas = []
+        for nome, _elemento, esq, topo, dir_, base in brutos:
+            contato = _contato_da_linha(nome)
+            if not contato or base - topo > 45:
+                continue
+            linha = [(e2, (b2 - t2) * (r2 - l2)) for n2, e2, l2, t2, r2, b2 in brutos
+                     if l2 <= esq and t2 <= topo and r2 >= dir_ and b2 - t2 > 55
+                     and normalizar(n2).startswith(normalizar(contato))]
+            if linha:
+                linhas.append((contato, max(linha, key=lambda x: x[1])[0]))
+        self._cache_linhas = (time.monotonic(), linhas)
+        return linhas
+
+    def _contatos_que_contem(self, pedido):
         needle = normalizar(pedido)
-        itens = [(tipo, nome, elemento) for tipo, nome, elemento in self._elementos()
-                 if tipo == UIA_ListItemControlTypeId and needle in normalizar(nome)]
-        if itens:
-            return [nome for _, nome, _ in itens]
-        return [nome for tipo, nome, _ in self._elementos()
-                if tipo == UIA_ButtonControlTypeId and needle in normalizar(nome)]
+        return [(c, e) for c, e in self._linhas_conversa() if needle in normalizar(c)]
+
+    def _resultados_busca(self, pedido):
+        return [c for c, _ in self._contatos_que_contem(pedido)]
 
     def _esperar_resultados(self, pedido, timeout=BUSCA_TIMEOUT_S):
-        """Aguarda resultados estáveis: WhatsApp WebView atualiza a busca de forma assíncrona."""
+        """A UIA do WebView leva segundos por consulta: a primeira leitura com resultado já é estável."""
+        time.sleep(.4)
         limite = time.monotonic() + timeout
-        anterior = None
-        estavel = 0
         while True:
             atuais = self._resultados_busca(pedido)
-            if atuais == anterior:
-                estavel += 1
-            else:
-                anterior = atuais
-                estavel = 1
-            if atuais and estavel >= 2:
-                return atuais
-            if time.monotonic() >= limite:
+            if atuais or time.monotonic() >= limite:
                 return atuais
             time.sleep(POLL_INTERVAL_S)
 
     def selecionar_contato(self, contato):
         if not self._iniciar_uia():
             return False
-        from comtypes.gen.UIAutomationClient import UIA_ButtonControlTypeId, UIA_ListItemControlTypeId
         nome = normalizar(contato)
-        elementos = self._elementos()
-        alvos = [e for tipo, label, e in elementos
-                 if tipo == UIA_ListItemControlTypeId and normalizar(label) == nome]
-        if not alvos:
-            alvos = [e for tipo, label, e in elementos
-                     if tipo == UIA_ButtonControlTypeId and normalizar(label) == nome]
+        quando, linhas = self._cache_linhas
+        if time.monotonic() - quando > 15:
+            linhas = self._linhas_conversa()
+        alvos = [e for c, e in linhas if normalizar(c) == nome]
+        self._cache_campo = (0.0, None)
         return len(alvos) == 1 and self._invocar(alvos[0])
 
     def contato_atual(self, esperado=""):
@@ -217,11 +454,11 @@ class _WhatsAppUI:
             return ""
         alvo = normalizar(esperado)
         nomes = set()
-        for tipo, nome, elemento in self._elementos():
+        for tipo, nome, elemento in self._elementos((50000, 50020)):
             if tipo not in (UIA_ButtonControlTypeId, UIA_TextControlTypeId) or not nome:
                 continue
             try:
-                ret = elemento.CurrentBoundingRectangle
+                ret = _retangulo(elemento)
                 na_area_do_chat = ret.left >= esquerda + (direita - esquerda) * .35
                 no_cabecalho = topo <= ret.top <= topo + 180
                 if na_area_do_chat and no_cabecalho and ret.right - ret.left > 0:
@@ -235,20 +472,33 @@ class _WhatsAppUI:
     def _campo_mensagem(self):
         if not self._iniciar_uia():
             return None
+        quando, guardado = self._cache_campo
+        if guardado is not None and time.monotonic() - quando < 20:
+            try:
+                guardado.GetRuntimeId()
+                return guardado
+            except Exception:
+                pass
         from comtypes.gen.UIAutomationClient import UIA_EditControlTypeId, UIA_DocumentControlTypeId
         termos = ("type a message", "digite uma mensagem", "escreva uma mensagem", "mensagem", "compose")
-        achados = [e for tipo, nome, e in self._elementos()
+        achados = [e for tipo, nome, e in self._elementos((50004, 50030))
                    if tipo in (UIA_EditControlTypeId, UIA_DocumentControlTypeId)
                    and any(t in normalizar(nome) for t in termos)]
-        return achados[0] if len(achados) == 1 else None
+        campo = achados[0] if len(achados) == 1 else None
+        self._cache_campo = (time.monotonic(), campo)
+        return campo
 
     def rascunho_atual(self):
         campo = self._campo_mensagem()
-        return self._valor(campo) if campo is not None else None
+        if campo is None:
+            return None
+        valor = self._valor(campo)
+        return valor[:-1] if valor.endswith(chr(10)) else valor
 
     def definir_rascunho(self, mensagem):
         campo = self._campo_mensagem()
-        return campo is not None and self._set_value(campo, mensagem)
+        return campo is not None and self._digitar(
+            campo, mensagem, lambda: (self._valor(campo) or "").removesuffix(chr(10)) == mensagem)
 
     def enviar(self):
         if not self._iniciar_uia():
@@ -256,7 +506,7 @@ class _WhatsAppUI:
         from comtypes.gen.UIAutomationClient import UIA_ButtonControlTypeId
         nomes_enviar = {"enviar", "send"}
         botao = _aguardar_unico(
-            lambda: [e for tipo, nome, e in self._elementos()
+            lambda: [e for tipo, nome, e in self._elementos((50000,))
                      if tipo == UIA_ButtonControlTypeId and normalizar(nome) in nomes_enviar])
         return botao is not None and self._invocar(botao)
 
@@ -310,8 +560,8 @@ def preparar(contato, mensagem, ui=None):
     mensagem = str(mensagem or "").strip()
     if not contato:
         return _resultado("contato_invalido", texto="Diga o nome de um contato do WhatsApp.")
-    if not mensagem or len(mensagem) > MAX_MENSAGEM:
-        return _resultado("mensagem_invalida", texto=f"A mensagem precisa ter de 1 a {MAX_MENSAGEM} caracteres.")
+    if not mensagem or len(mensagem) > MAX_MENSAGEM or not _sem_controles(mensagem):
+        return _resultado("mensagem_invalida", texto=f"A mensagem precisa ter de 1 a {MAX_MENSAGEM} caracteres, em uma única linha.")
     ui = ui or _WhatsAppUI()
     try:
         if not ui.abrir():

@@ -1184,3 +1184,68 @@ def test_grade_termina_arrasto_quando_o_soltar_se_perde(tmp_path):
     assert _js(ilha, codigo) == "true:false"
     ilha.shutdown()
     ilha.close()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_menu_do_chat_troca_o_provedor_glm_openrouter_ollama(tmp_path):
+    """O menu ⋮ do chat tem seletor próprio (.escolha) de provedor e grava a escolha pela ponte."""
+    _qt()
+    app = FakeApp(tmp_path)
+    app.perms["provedor_llm"] = "glm"
+    ilha = web_island.WebIlha(app)
+    ilha.show()
+    codigo = """(() => {
+        const botao = document.querySelector('#provedor-atual');
+        const lista = document.querySelector('#provedor-lista');
+        const inicial = botao.textContent;
+        botao.click();
+        const aberta = !lista.hidden;
+        const itens = [...lista.querySelectorAll('li')].map(li => li.dataset.valor);
+        lista.querySelector('li[data-valor="openrouter"]').click();
+        const depois = botao.textContent;
+        const modeloOllamaOculto = document.querySelector('#escolha').hidden;
+        const nativos = document.querySelectorAll('#menu-chat select:not([hidden])').length;
+        return JSON.stringify({inicial, aberta, itens, depois, modeloOllamaOculto, nativos});
+    })()"""
+    dados = json.loads(_js(ilha, codigo))
+    assert dados["itens"] == ["glm", "openrouter", "ollama"]
+    assert dados["aberta"] is True and "GLM" in dados["inicial"]
+    assert "OpenRouter" in dados["depois"] and dados["modeloOllamaOculto"] is True
+    assert dados["nativos"] == 0
+    assert app.perms["provedor_llm"] == "openrouter"
+    ilha.shutdown()
+    ilha.close()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_hub_mostra_campos_do_glm_free_sem_vazar_a_chave(tmp_path):
+    """Hub > Núcleo: GLM Free tem chave em campo de senha, modelo em .escolha e nenhum <select> nativo."""
+    _qt()
+    app = FakeApp(tmp_path)
+    app.perms.update({"provedor_llm": "glm", "glm_api_key": "zai-segredo-do-teste", "glm_modelo": "glm-4.7-flash"})
+    ilha = web_island.WebIlha(app)
+    ilha.show()
+    _js(ilha, "document.querySelector('#mascote').click(); document.querySelector('.dock button[data-vista=\"hub\"]').click(); 1")
+    espera = QEventLoop()
+    QTimer.singleShot(1200, espera.quit)
+    espera.exec()
+    codigo = """(() => {
+        const botao = [...document.querySelectorAll('#hub-lateral button')].find(b => b.textContent.startsWith('Núcleo'));
+        botao.click();
+        const pagina = document.querySelector('#hub-lista');
+        const senha = pagina.querySelector('input[type=password]');
+        return JSON.stringify({
+            texto: pagina.innerText,
+            senha: !!senha, senhaVazia: senha ? senha.value === '' : null,
+            nativos: pagina.querySelectorAll('select').length,
+            menus: pagina.querySelectorAll('.escolha-botao').length,
+            html: document.documentElement.innerHTML.includes('zai-segredo-do-teste'),
+        });
+    })()"""
+    dados = json.loads(_js_pagina(ilha, codigo))
+    assert "Chave Z.ai (GLM Free)" in dados["texto"] and "Chave salva neste PC" in dados["texto"]
+    assert "GLM-4.7-Flash" in dados["texto"] or "Modelo de texto e raciocínio" in dados["texto"]
+    assert dados["senha"] and dados["senhaVazia"] and dados["nativos"] == 0 and dados["menus"] >= 2
+    assert dados["html"] is False
+    ilha.shutdown()
+    ilha.close()

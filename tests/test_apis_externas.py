@@ -136,14 +136,59 @@ def test_glm_expoe_429_com_mensagem_segura(monkeypatch):
     def limitado(*args, **kwargs):
         raise urllib.error.HTTPError(glm.URL, 429, "limite", {}, None)
     monkeypatch.setattr(urllib.request, "urlopen", limitado)
+    monkeypatch.setattr(glm.time, "sleep", lambda s: None)
     try:
         glm.chat([{"role": "user", "content": "oi"}], "glm-4.7-flash", "nao-repetir-chave")
     except glm.ErroGLM as error:
         assert error.status == 429
-        assert "temporariamente limitado" in str(error)
+        assert "sobrecarregado ou limitado" in str(error)
         assert "nao-repetir-chave" not in str(error)
     else:
         raise AssertionError("429 deveria ser informado")
+
+
+def _http_erro(glm, codigo_http, codigo_zai):
+    import urllib.error
+    corpo = json.dumps({"error": {"code": codigo_zai, "message": "x"}}).encode()
+    return urllib.error.HTTPError(glm.URL, codigo_http, "erro", {}, io.BytesIO(corpo))
+
+
+def test_glm_repete_quando_o_servico_esta_sobrecarregado_1305(monkeypatch):
+    from pestinha.mind import glm
+    respostas = [_http_erro(glm, 429, "1305"), _http_erro(glm, 429, "1305")]
+
+    class Ctx(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda pedido, timeout=0: (
+        (_ for _ in ()).throw(respostas.pop(0)) if respostas else
+        Ctx(json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode())))
+    monkeypatch.setattr(glm.time, "sleep", lambda s: None)
+    assert glm.chat([{"role": "user", "content": "oi"}], "glm-4.7-flash", "k") == "ok"
+    assert respostas == []
+
+
+def test_glm_sem_direito_ou_saldo_nao_repete_e_explica(monkeypatch):
+    from pestinha.mind import glm
+    chamadas = []
+
+    def urlopen(pedido, timeout=0):
+        chamadas.append(1)
+        raise _http_erro(glm, 429, "1113")
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(glm.time, "sleep", lambda s: None)
+    try:
+        glm.chat([{"role": "user", "content": "oi"}], "glm-4.7-flash", "k")
+    except glm.ErroGLM as error:
+        assert "direito ou saldo" in str(error)
+    else:
+        raise AssertionError("1113 deveria falhar")
+    assert len(chamadas) == 1
 
 
 def test_glm_trata_chave_ausente_e_resposta_malformada(monkeypatch):
@@ -442,3 +487,41 @@ def test_hub_usa_o_componente_de_lista_e_nao_o_select_nativo():
     for trecho in ("linhaProvedor", "linhaNivel", "linhaPersonagem"):
         assert "escolhaMenu" in hub, trecho
     assert "el('select'" not in hub and 'el("select"' not in hub
+
+
+def test_voz_cai_no_ollama_local_quando_o_glm_esta_sobrecarregado(tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QApplication
+    from pestinha.mind import glm
+    from tests.test_jorge_voz import _ponte_com_fluxo
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    app.perms.update({"provedor_llm": "glm", "glm_api_key": "zai-local-test"})
+    ponte._modelos = ["qwen2.5:3b"]
+    monkeypatch.setattr(glm, "chat", lambda *a, **k: (_ for _ in ()).throw(glm.ErroGLM("GLM sobrecarregado.", 429)))
+    locais = []
+    monkeypatch.setattr(ponte._ollama_voz, "chat_stream_async", lambda modelo, msgs: locais.append((modelo, msgs)))
+    ponte._perguntar_jorge("oi")
+    limite = time.monotonic() + 3
+    while time.monotonic() < limite and not locais:
+        QApplication.processEvents()
+        time.sleep(.01)
+    assert locais and locais[0][0] == "qwen2.5:3b" and locais[0][1][-1]["content"] == "oi"
+    ponte.shutdown()
+
+
+def test_chat_digitado_cai_no_ollama_local_quando_o_glm_falha(tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QApplication
+    from pestinha.mind import glm
+    from tests.test_jorge_voz import _ponte_com_fluxo
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    app.perms.update({"provedor_llm": "glm", "glm_api_key": "zai-local-test"})
+    ponte._modelos = ["qwen2.5:3b"]
+    monkeypatch.setattr(glm, "chat", lambda *a, **k: (_ for _ in ()).throw(glm.ErroGLM("GLM sobrecarregado.", 429)))
+    locais = []
+    monkeypatch.setattr(ponte._ollama, "chat_stream_async", lambda modelo, msgs: locais.append(modelo))
+    ponte.enviar_chat("", json.dumps([{"role": "user", "content": "explique recursão"}]))
+    limite = time.monotonic() + 3
+    while time.monotonic() < limite and not locais:
+        QApplication.processEvents()
+        time.sleep(.01)
+    assert locais == ["qwen2.5:3b"]
+    ponte.shutdown()

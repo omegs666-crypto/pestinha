@@ -113,7 +113,7 @@ def test_busca_aguarda_resultados_estaveis_do_whatsapp():
     ui = object.__new__(whatsapp._WhatsAppUI)
     resultados = iter([[], ["Ana Silva"], ["Ana Silva"], ["Ana Silva"]])
     ui._campo_busca = lambda: object()
-    ui._set_value = lambda campo, texto: True
+    ui._digitar = lambda campo, texto, confirmou=None: True
     ui._resultados_busca = lambda pedido: next(resultados)
     assert ui.buscar_contatos("Ana") == ["Ana Silva"]
 
@@ -123,7 +123,7 @@ def test_busca_aguarda_campo_de_pesquisa_aparecer():
     campos = iter([None, object()])
     resultados = iter([[], ["Ana Silva"], ["Ana Silva"]])
     ui._campo_busca = lambda: next(campos)
-    ui._set_value = lambda campo, texto: True
+    ui._digitar = lambda campo, texto, confirmou=None: True
     ui._resultados_busca = lambda pedido: next(resultados)
     assert ui.buscar_contatos("Ana") == ["Ana Silva"]
 
@@ -471,3 +471,75 @@ def test_chat_whatsapp_usa_botoes_de_nome_texto_sem_html_dinamico():
     js = (ROOT / "pestinha" / "ui" / "web" / "ilha.js").read_text(encoding="utf-8")
     assert "whatsapp_opcoes" in js and "selecionar_contato_whatsapp" in js
     assert "rotulo.textContent = nome" in js
+
+
+def test_contato_da_linha_remove_hora_e_dia_do_titulo():
+    assert whatsapp._contato_da_linha("Amiguitos 06:12") == "Amiguitos"
+    assert whatsapp._contato_da_linha("Gabriel Bispo sexta-feira") == "Gabriel Bispo"
+    assert whatsapp._contato_da_linha("Raphael Requiph 11/12/2026") == "Raphael Requiph"
+    assert whatsapp._contato_da_linha("Ana Ontem") == "Ana"
+    assert whatsapp._contato_da_linha("Ana 6:12 PM") == "Ana"
+    assert whatsapp._contato_da_linha("Conversa silenciada") == ""
+
+
+class _Ret:
+    def __init__(self, l, t, r, b):
+        self.left, self.top, self.right, self.bottom = l, t, r, b
+
+
+class _El:
+    def __init__(self, rid, rect):
+        self.rid, self.CurrentBoundingRectangle = rid, _Ret(*rect)
+
+    def GetRuntimeId(self):
+        return (self.rid,)
+
+
+def test_linhas_da_lista_usam_o_titulo_e_nao_a_previa_da_mensagem():
+    ui = object.__new__(whatsapp._WhatsAppUI)
+    externa = _El(1, (99, 225, 468, 302))
+    titulo = _El(3, (185, 238, 443, 263))
+    outra = _El(4, (99, 301, 468, 378))
+    titulo2 = _El(6, (185, 314, 443, 339))
+    ui._elementos = lambda *a: [
+        (50029, "Amiguitos 06:12 Gabriel : https://x.test", externa), (50029, "Amiguitos 06:12", titulo),
+        (50029, "Gabriel Bispo sexta-feira 👍", outra), (50029, "Gabriel Bispo sexta-feira", titulo2),
+    ]
+    assert [c for c, _ in ui._linhas_conversa()] == ["Amiguitos", "Gabriel Bispo"]
+    assert ui._resultados_busca("gabriel") == ["Gabriel Bispo"]
+    assert dict(ui._linhas_conversa())["Gabriel Bispo"] is outra
+
+
+def test_digitar_recusa_quando_o_foco_nao_e_comprovado(monkeypatch):
+    ui = object.__new__(whatsapp._WhatsAppUI)
+    ui._focar = lambda elemento, estrategia="uia": False
+    enviadas = []
+    monkeypatch.setattr(whatsapp, "_enviar_teclas", lambda *a, **k: enviadas.append(a))
+    assert ui._digitar(object(), "oi") is False
+    assert enviadas == []
+
+
+def test_digitar_nao_aceita_quebra_de_linha_que_enviaria_a_mensagem(monkeypatch):
+    ui = object.__new__(whatsapp._WhatsAppUI)
+    ui._focar = lambda elemento, estrategia="uia": True
+    enviadas = []
+    monkeypatch.setattr(whatsapp, "_enviar_teclas", lambda *a, **k: enviadas.append(a))
+    assert ui._digitar(object(), "oi\ntudo") is False and enviadas == []
+    assert whatsapp.preparar("Ana", "oi\ntudo", ui=UIWhatsappFalsa())["status"] == "mensagem_invalida"
+
+
+def test_codigos_utf16_cobrem_emoji_com_par_substituto():
+    assert whatsapp._codigos_utf16("a") == [97]
+    assert len(whatsapp._codigos_utf16("👍")) == 2
+
+
+def test_digitar_tenta_as_estrategias_de_foco_ate_o_texto_ser_confirmado(monkeypatch):
+    ui = object.__new__(whatsapp._WhatsAppUI)
+    estrategias, teclas = [], []
+    ui._focar = lambda elemento, estrategia="uia": estrategias.append(estrategia) or True
+    monkeypatch.setattr(whatsapp, "_enviar_teclas", lambda *a, **k: teclas.append((a, k)))
+    monkeypatch.setattr(whatsapp.time, "sleep", lambda s: None)
+    clock = iter(range(0, 1000))
+    monkeypatch.setattr(whatsapp.time, "monotonic", lambda: next(clock) / 10)
+    assert ui._digitar(object(), "oi", lambda: len(estrategias) == 3) is True
+    assert estrategias == ["uia", "ancora", "clique"]
