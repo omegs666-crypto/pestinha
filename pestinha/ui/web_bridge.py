@@ -18,6 +18,7 @@ import os
 from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
 from .. import log as log_module
+from ..automacao import pc
 from ..body.desenho_rosto import CAMPOS_DE_COR, PADRAO
 from .. import config, plataforma
 from ..config import EMOTION_NAMES
@@ -1350,6 +1351,13 @@ class Ponte(QObject):
             acao, pedido = self._pendente_voz
             self._pendente_voz = None
             return self._agir_voz(acao, pedido)
+        zap = pc.pedido_whatsapp(comando)
+        if zap is not None:
+            # mensagem pronta no WhatsApp: o Núcleo escreve, quem envia é você
+            texto = pc.whatsapp(zap["mensagem"], zap["contato"])
+            self._ultima_resposta_acao = texto
+            self._registrar_auditoria({"acao": "whatsapp", **zap}, texto)
+            return self._aviso_jorge(texto)
         if (eh_consulta_ferramenta(comando) or ferramenta_direta(comando)) and acao_para(comando) is None:
             return self._pedir_plano(comando, de_pergunta=True)
         if eh_pergunta(comando):
@@ -1396,6 +1404,13 @@ class Ponte(QObject):
 
     def _agir_voz(self, acao, comando):
         cfg = {k: v for k, v in acao.items() if k != "sensivel"}
+        if cfg.get("acao") == "abrir_app" and self.app.automacao_apps._item(cfg["app"]) is None:
+            # não é um app cadastrado nos Fluxos: procura no PC (Menu Iniciar, atalhos, pastas e arquivos)
+            texto = pc.abrir(cfg["app"])
+            if texto:
+                self._ultima_resposta_acao = texto
+                self._registrar_auditoria(cfg, texto)
+                return self._aviso_jorge(texto)
         if self._no_voz_existente(cfg) and self.app.automacao.grafo.get("ativo"):
             # mesma intenção, outra frase: reaproveita o nó que já existe (não cria fluxo novo)
             self.app._executar_acao_automacao(cfg, {})
@@ -1891,7 +1906,8 @@ class Ponte(QObject):
             self.chat_fim.emit()
             return
         if ultima and 0 < len(texto_chat) <= 200 and not eh_pergunta(texto_chat) and (
-                acao_para(texto_chat) is not None or len(passos_voz(texto_chat)) > 1):
+                acao_para(texto_chat) is not None or len(passos_voz(texto_chat)) > 1
+                or pc.pedido_whatsapp(texto_chat) is not None):
             # pedido de ação digitado (toca música, abre o calendário): executa, em vez de conversar
             self._ultima_resposta_acao = ""
             self._executar_comando_voz(texto_chat)

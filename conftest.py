@@ -13,6 +13,15 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
+def _nunca_abrir_nada_no_pc(monkeypatch):
+    """Os testes não abrem programas, arquivos nem o WhatsApp de verdade, e não varrem o Menu Iniciar."""
+    from pestinha.automacao import pc
+    monkeypatch.setattr(pc, "_iniciar", lambda alvo: None)
+    monkeypatch.setattr(pc, "abrir", lambda nome: None)
+    monkeypatch.setattr(pc, "_apps_do_iniciar", lambda: [])
+
+
+@pytest.fixture(autouse=True)
 def _encerrar_apps_e_janelas():
     from PySide6.QtWidgets import QApplication
     qt = QApplication.instance()

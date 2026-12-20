@@ -73,7 +73,7 @@ def acao_para(comando):
     if palavras[0] in {"fecha", "fechar"}:
         app = _nome_do_app(palavras[1:])
         return {"acao": "fechar_app", "app": app, "sensivel": True} if app else None
-    if palavras[0] in {"abre", "abrir"}:
+    if palavras[0] in {"abre", "abrir", "abra", "inicia", "iniciar", "inicie", "joga", "jogar", "executa", "executar"}:
         app = _nome_do_app(palavras[1:])
         return {"acao": "abrir_app", "app": app, "sensivel": False} if app else None
     verbo_musica = palavras[0] in {"pausa", "pause", "toca", "tocar", "play", "proxima", "pula", "pular", "anterior", "para", "parar"}
