@@ -93,7 +93,7 @@ def test_resposta_de_voz_vai_para_a_nuvem_quando_o_provedor_e_openrouter(tmp_pat
     app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
     app.perms["provedor_llm"] = "openrouter"
     app.perms["openrouter_key"] = "sk-or-x"
-    app.perms["openrouter_modelo"] = "modelo/x"
+    app.perms["openrouter_modelo"] = "modelo/x:free"
     chamada = {}
     corpo = {"choices": [{"message": {"content": "Resposta da nuvem."}}]}
     def falso(pedido, timeout=0, **kw):
@@ -107,6 +107,25 @@ def test_resposta_de_voz_vai_para_a_nuvem_quando_o_provedor_e_openrouter(tmp_pat
     assert chamada.get("url", "").startswith("https://openrouter.ai")
     assert _esperar(lambda: any(m["texto"] == "Resposta da nuvem." for m in chat))
     assert ponte._historico_voz[-1]["content"] == "Resposta da nuvem."
+    ponte.shutdown()
+
+
+def test_resposta_de_voz_usa_glm_quando_selecionado(tmp_path, monkeypatch):
+    from pestinha.mind import glm, nuvem
+    from tests.test_jorge_voz import _ponte_com_fluxo
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    app.perms.update({"provedor_llm": "glm", "glm_api_key": "zai-local-test"})
+    chamadas = []
+    monkeypatch.setattr(glm, "chat", lambda mensagens, modelo, chave, timeout=90:
+                        chamadas.append((modelo, chave)) or "Resposta GLM.")
+    monkeypatch.setattr(nuvem, "chat", lambda *a, **k: (_ for _ in ()).throw(AssertionError("OpenRouter chamado")))
+    ponte.falar_resposta = lambda modelo, texto: None
+    chat = []
+    ponte.chat_voz.connect(lambda s: chat.append(json.loads(s)))
+    ponte._perguntar_jorge("oi")
+    assert _esperar(lambda: any(m.get("texto") == "Resposta GLM." for m in chat))
+    assert chamadas == [("glm-4.7-flash", "zai-local-test")]
+    assert ponte._historico_voz[-1]["content"] == "Resposta GLM."
     ponte.shutdown()
 
 

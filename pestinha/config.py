@@ -60,9 +60,12 @@ DEFAULT_PERMISSIONS = {
     "voz_url": "",             # servidor local (TTS ou LLM, ex.: http://localhost:11434/api/generate)
     "llm_modelo": "",          # modelo da LLM local (ex.: "llama3"); vazio = o padrão do servidor
     "ollama_chat_modelo": "lfm3-omni",  # modelo fixo do chat (texto + voz); a ilha oferece o pull se faltar
-    "provedor_llm": "ollama",        # cérebro do Núcleo: "ollama" (local) ou "openrouter" (nuvem)
+    "provedor_llm": "glm",           # GLM gratuito, OpenRouter gratuito ou Ollama local
+    "glm_api_key": "",               # chave Z.ai, guardada apenas em memory/permissions.json
+    "glm_modelo": "glm-4.7-flash",   # texto/raciocínio, gratuito conforme tabela oficial Z.ai
+    "glm_visao": "glm-4.6v-flash",   # visão, gratuito conforme tabela oficial Z.ai
     "openrouter_key": "",            # chave do OpenRouter; fica só em memory/permissions.json
-    "openrouter_modelo": "openrouter/auto",  # modelo da nuvem para conversa e planos
+    "openrouter_modelo": "openrouter/free",  # rota grátis; outros IDs precisam terminar em :free
     "openrouter_visao": "",          # modelo da nuvem com visão; vazio = tenta o local (qwen3-vl)
     "ilha": False,             # ilha interativa no topo da tela (estilo Coucou): espreita e expande em pills
     "ilha_web": True,          # usa a ilha em WebEngine (ui/web); False ou sem WebEngine = ilha nativa Qt

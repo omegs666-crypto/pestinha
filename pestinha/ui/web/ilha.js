@@ -1955,7 +1955,8 @@
     }
     const modelo = $('#modelo').value;
     if (!ponte || respondendo) return;
-    if (!modelo) { mostrarErro('Nenhum modelo selecionado. Abra o Ollama e clique em Atualizar.'); return; }
+    const provedorRemoto = estado.provedor_llm === 'glm' || estado.provedor_llm === 'openrouter';
+    if (!modelo && !provedorRemoto) { mostrarErro('Nenhum modelo selecionado. Abra o Ollama e clique em Atualizar.'); return; }
     const imagens = anexos.filter(a => a.tipo !== 'texto').map(a => a.b64);
     const arquivos = anexos.filter(a => a.tipo === 'texto');
     anexos = []; pintarAnexos();

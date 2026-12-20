@@ -64,7 +64,8 @@ HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_his
               "ilha_relogio", "ilha_mascote", "ilha_ocultar_sozinha", "ilha_estilo", "compacta_abas",
               "home_atalhos", "ativo", "inicio_windows", "pet", "travessuras", "memes", "fotos", "bilhetes",
               "cutucar", "carinho", "arrastar", "pousar_janelas", "escuta_jorge", "agente_niveis",
-              "provedor_llm", "openrouter_key", "openrouter_modelo", "openrouter_visao"}
+              "provedor_llm", "glm_api_key", "glm_modelo", "glm_visao",
+              "openrouter_key", "openrouter_modelo", "openrouter_visao"}
 ABAS_COMPACTA = ("musica", "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
                  "controles", "tempo", "tarefas", "ferramentas", "notificacoes")
 ATALHOS_INICIO = ("monitor", "som", "grade", "fluxos", "cerebro", "painel", "neural", "chat", "musica",
@@ -127,7 +128,9 @@ class Ponte(QObject):
     plano_pronto = Signal(str, str)      # (pedido, JSON com os passos do plano) vindo do worker
     abrir_aba = Signal(str)              # nome da aba da ilha compacta para a página mostrar
     visao_pronta = Signal(str)           # descrição da tela vinda do modelo com visão
-    nuvem_voz_pronta = Signal(str)       # resposta de voz vinda da nuvem (provedor openrouter)
+    nuvem_voz_pronta = Signal(str)       # resposta de voz vinda de um provedor remoto
+    voz_nuvem_erro = Signal(str)
+    chat_nuvem_pronto = Signal(int, str, str)  # (id, texto, erro) do chat remoto
     whatsapp_preparacao_pronta = Signal(str)  # prévia local da mensagem, em JSON
     whatsapp_envio_pronto = Signal(str)       # resultado do envio confirmado, em JSON
     chat_voz = Signal(str)          # cada fala da conversa por voz vai para o chat, como se fosse digitada
@@ -174,6 +177,7 @@ class Ponte(QObject):
         self._ollama.models_ready.connect(lambda nomes: self.modelos.emit(json.dumps(list(nomes))))
         self._ollama.token.connect(self.token)
         self._ollama.chat_finished.connect(self.chat_fim)
+        self._ollama.chat_finished.connect(self._finalizar_audio_espera_imagem)
         self._ollama.error.connect(self.erro)
         self._ollama.response_limited.connect(lambda: self.erro("Resposta longa demais: o texto foi limitado."))
         self._ollama.speech_ready.connect(self._envelope_fala)      # antes de tocar: a vibração começa junto com o som
@@ -211,6 +215,14 @@ class Ponte(QObject):
         self._whatsapp_escolha_pendente = None
         self._whatsapp_operacao = 0
         self._whatsapp_preparando = False
+        self._chat_nuvem_id = 0
+        self._indice_fala_analise = 0
+        self._audio_imagem_ativa = False
+        self._audio_imagem_texto = ""
+        self._audio_imagem_tocou = False
+        self._timer_audio_imagem = QTimer(self)
+        self._timer_audio_imagem.setSingleShot(True)
+        self._timer_audio_imagem.timeout.connect(self._tocar_audio_espera_imagem)
         self._plano_pendente = None
         self._plano_origem = {}
         self._ouvindo_ate = 0.0
@@ -225,6 +237,8 @@ class Ponte(QObject):
         self.plano_pronto.connect(self._plano_recebido)
         self.visao_pronta.connect(self._visao_recebida)
         self.nuvem_voz_pronta.connect(self._voz_nuvem_recebida)
+        self.voz_nuvem_erro.connect(self._voz_provedor_erro)
+        self.chat_nuvem_pronto.connect(self._chat_nuvem_recebido)
         self.whatsapp_preparacao_pronta.connect(self._whatsapp_preparado)
         self.whatsapp_envio_pronto.connect(self._whatsapp_enviado)
         self._timer_whatsapp = QTimer(self)
@@ -998,7 +1012,11 @@ class Ponte(QObject):
             "home_atalhos": self._atalhos_inicio(),
             "ativo": bool(self.app.perms.get("ativo", True)),
             "agente_niveis": str(self.app.perms.get("agente_niveis", "") or "")[:4000],
-            "provedor_llm": "openrouter" if self.app.perms.get("provedor_llm") == "openrouter" else "ollama",
+            "provedor_llm": (self.app.perms.get("provedor_llm")
+                             if self.app.perms.get("provedor_llm") in {"glm", "openrouter", "ollama"} else "glm"),
+            "glm_api_key_set": bool(str(self.app.perms.get("glm_api_key") or "").strip()),
+            "glm_modelo": str(self.app.perms.get("glm_modelo") or "glm-4.7-flash")[:80],
+            "glm_visao": str(self.app.perms.get("glm_visao") or "glm-4.6v-flash")[:80],
             "openrouter_key_set": bool(str(self.app.perms.get("openrouter_key") or "").strip()),
             "openrouter_modelo": str(self.app.perms.get("openrouter_modelo") or "")[:120],
             "openrouter_visao": str(self.app.perms.get("openrouter_visao") or "")[:120],
@@ -1150,9 +1168,28 @@ class Ponte(QObject):
             limpos = {k: v for k, v in dados.items() if k in validos and v in NIVEIS_AGENTE} if isinstance(dados, dict) else {}
             self.app.apply_perms({"agente_niveis": json.dumps(limpos, ensure_ascii=False)})
         elif chave == "provedor_llm":
-            self.app.apply_perms({"provedor_llm": "openrouter" if str(valor) == "openrouter" else "ollama"})
-        elif chave in {"openrouter_key", "openrouter_modelo", "openrouter_visao"}:
-            self.app.apply_perms({chave: str(valor)[:200]})
+            provedor = str(valor) if str(valor) in {"glm", "openrouter", "ollama"} else "glm"
+            self.app.apply_perms({"provedor_llm": provedor})
+        elif chave == "glm_modelo":
+            from ..mind.glm import MODELOS_TEXTO
+            modelo = str(valor).strip().casefold()
+            if modelo in MODELOS_TEXTO:
+                self.app.apply_perms({"glm_modelo": modelo})
+        elif chave == "glm_visao":
+            from ..mind.glm import MODELO_VISAO
+            if str(valor).strip().casefold() == MODELO_VISAO:
+                self.app.apply_perms({"glm_visao": MODELO_VISAO})
+        elif chave in {"glm_api_key", "openrouter_key"}:
+            self.app.apply_perms({chave: str(valor)[:300]})
+        elif chave in {"openrouter_modelo", "openrouter_visao"}:
+            from ..mind.nuvem import modelo_gratuito
+            modelo = str(valor).strip()[:200]
+            if chave == "openrouter_visao" and not modelo:
+                self.app.apply_perms({"openrouter_visao": ""})
+            elif modelo and modelo_gratuito(modelo):
+                self.app.apply_perms({chave: modelo})
+            elif chave == "openrouter_modelo":
+                self.app.apply_perms({"openrouter_modelo": "openrouter/free"})
         elif chave == "ilha_estilo":
             self.app.apply_perms({"ilha_estilo": "compacta" if str(valor) == "compacta" else "classica"})
         elif chave == "pet":
@@ -1495,6 +1532,7 @@ class Ponte(QObject):
         if resultado.get("operacao") != self._whatsapp_operacao or self._fechando:
             return
         self._whatsapp_preparando = False
+        log_module.log(f"[whatsapp] preparação status={str(resultado.get('status') or 'desconhecido')[:40]}")
         if resultado.get("status") == "ambiguo":
             opcoes = [str(o).strip() for o in resultado.get("opcoes", []) if str(o).strip()]
             if len(opcoes) >= 2:
@@ -1564,6 +1602,7 @@ class Ponte(QObject):
             resultado = json.loads(payload)
         except (TypeError, ValueError):
             return
+        log_module.log(f"[whatsapp] envio status={str(resultado.get('status') or 'desconhecido')[:40]}")
         texto = resultado.get("texto") or "O WhatsApp não confirmou o envio. Confira a conversa antes de tentar novamente."
         self.chat_voz.emit(json.dumps({"role": "assistant", "texto": texto}, ensure_ascii=False))
         self.chat_fim.emit()
@@ -1605,12 +1644,24 @@ class Ponte(QObject):
         self._consultar_modelo(prompt_plano(comando, registro), self.plano_pronto, comando)
 
     def _consultar_modelo(self, mensagens, sinal, comando):
-        from ..mind import nuvem
-        provedor = str(self.app.perms.get("provedor_llm", "ollama"))
-        chave_api = nuvem.chave(self.app.perms) if provedor == "openrouter" else ""
-        if chave_api:
-            modelo = str(self.app.perms.get("openrouter_modelo") or "openrouter/auto")
+        from ..mind import glm, nuvem
+        provedor = "ollama" if self.offline else str(self.app.perms.get("provedor_llm", "glm"))
+        if provedor == "glm":
+            chave_api = glm.chave(self.app.perms)
+            modelo = glm.modelo_texto(self.app.perms)
+        elif provedor == "openrouter":
+            chave_api = nuvem.chave(self.app.perms)
+            modelo = str(self.app.perms.get("openrouter_modelo") or "openrouter/free")
+            if chave_api and not nuvem.modelo_gratuito(modelo):
+                self.erro.emit("OpenRouter bloqueado: escolha openrouter/free ou um modelo gratuito terminado em :free.")
+                return sinal.emit(comando, "")
         else:
+            chave_api = ""
+            modelo = escolher_modelo(self._modelos, self._modelo_preferido)
+        if provedor in {"glm", "openrouter"} and not chave_api:
+            nome = "Z.ai" if provedor == "glm" else "OpenRouter"
+            self.erro.emit(f"Chave {nome} ausente; usando Ollama local gratuito.")
+            provedor = "ollama"
             modelo = escolher_modelo(self._modelos, self._modelo_preferido)
         if self.offline or not modelo:
             return sinal.emit(comando, "")
@@ -1621,7 +1672,10 @@ class Ponte(QObject):
             from ..mind.ollama_local import OLLAMA_HOST
             try:
                 if chave_api:
-                    texto = nuvem.chat(mensagens, modelo, chave_api)
+                    if provedor == "glm":
+                        texto = glm.chat(mensagens, modelo, chave_api)
+                    else:
+                        texto = nuvem.chat(mensagens, modelo, chave_api)
                 else:
                     corpo = _json.dumps({"model": modelo, "messages": mensagens, "stream": False, "format": "json"}).encode("utf-8")
                     pedido = urllib.request.Request(f"{OLLAMA_HOST}/api/chat", data=corpo, headers={"Content-Type": "application/json"})
@@ -1629,6 +1683,12 @@ class Ponte(QObject):
                         texto = _json.loads(resposta.read().decode("utf-8")).get("message", {}).get("content", "")
             except Exception as erro:
                 log_module.log(f"[nucleo] escolha de ação falhou: {type(erro).__name__}")
+                if isinstance(erro, glm.ErroGLM):
+                    self.erro.emit(str(erro))
+                elif provedor == "openrouter":
+                    self.erro.emit("O OpenRouter gratuito não respondeu. Tente novamente ou escolha Ollama local.")
+                else:
+                    self.erro.emit("O provedor de IA não respondeu. Tente novamente.")
                 texto = ""
             if not self._fechando:
                 sinal.emit(comando, texto)
@@ -1676,13 +1736,14 @@ class Ponte(QObject):
                   else f"Consultei {r['ferramenta']}." if r["ok"] else f"Não fiz {r['ferramenta']}: {r['motivo']}."
                   for r in resultados]
         texto = " ".join(partes) or "Não executei nada."
+        tela_analise = any(r.get("ferramenta") == "tela_ver" and r.get("ok") for r in resultados)
         longo = len(texto) > LIMITE_BALAO
         if para_chat or longo:
             self.chat_voz.emit(json.dumps({"role": "assistant", "texto": texto}, ensure_ascii=False))
             self.chat_fim.emit()
         balao = "Respondi no chat." if longo else texto
         if not faltam:
-            return self._aviso_jorge(balao)
+            return self._aviso_jorge(balao, falar=not tela_analise)
         self._plano_pendente = (registro, faltam, pedido, False, para_chat)
         proximo = registro.obter(faltam[0]["ferramenta"])["descricao"]
         return self._aviso_jorge(f"{balao} Quer que eu continue? Próximo passo: {proximo}", confirmar=True)
@@ -1767,22 +1828,28 @@ class Ponte(QObject):
     def _ver_tela(self):
         """Tira o print e pede a um modelo com visão; a descrição chega depois no chat.
 
-        Ordem: modelo local com visão (qwen3-vl no Ollama: grátis, sem fila e sem limite) primeiro; se faltar ou
-        falhar, tenta a nuvem (openrouter_visao). Os modelos grátis da nuvem vivem com limite de uso e filtros
-        de conteúdo fora do ar, por isso ficam como reserva.
+        Usa primeiro o provedor selecionado (GLM ou OpenRouter gratuito); se falhar, tenta visão local do Ollama.
+        Não usa um modelo pago como alternativa silenciosa.
         """
-        from ..mind import nuvem
+        from ..mind import glm, nuvem
         from ..sense import tela
-        chave_api = nuvem.chave(self.app.perms) if str(self.app.perms.get("provedor_llm")) == "openrouter" else ""
-        modelo_nuvem = str(self.app.perms.get("openrouter_visao") or "")
+        provedor = "ollama" if self.offline else str(self.app.perms.get("provedor_llm", "glm"))
         visao = [m for m in self._modelos if any(k in m.lower() for k in ("-vl", ":vl", "llava", "vision", "gemma3"))]
         tentativas = []
+        chave_api = ""
+        modelo_nuvem = ""
+        if provedor == "glm":
+            chave_api = glm.chave(self.app.perms)
+            modelo_nuvem = glm.modelo_visao(self.app.perms)
+            if chave_api:
+                tentativas.append(("glm", modelo_nuvem))
+        elif provedor == "openrouter":
+            chave_api = nuvem.chave(self.app.perms)
+            modelo_nuvem = str(self.app.perms.get("openrouter_visao") or "")
+            if chave_api and modelo_nuvem and nuvem.modelo_gratuito(modelo_nuvem):
+                tentativas.append(("openrouter", modelo_nuvem))
         if visao and not self.offline:
             tentativas.append(("local", sorted(visao, key=lambda m: 0 if "qwen3-vl" in m else 1)[0]))
-        if chave_api and modelo_nuvem:
-            tentativas.append(("nuvem", modelo_nuvem))
-            if modelo_nuvem != "google/gemma-4-26b-a4b-it:free":
-                tentativas.append(("nuvem", "google/gemma-4-26b-a4b-it:free"))
         if not tentativas:
             # Sem modelo de visão: leio a estrutura da janela e peço ao modelo de
             # conversa que resuma em prosa — a lista crua de elementos é difícil de ler.
@@ -1794,6 +1861,7 @@ class Ponte(QObject):
         if not png:
             return "Não consegui capturar a tela."
         png = tela.reduzir_imagem(png)
+        frase_espera = self._agendar_audio_espera_imagem()
 
         def trabalhar():
             texto = ""
@@ -1801,10 +1869,17 @@ class Ponte(QObject):
                 try:
                     if origem == "local":
                         texto = tela.descrever_com_visao(modelo, PERGUNTA_TELA, png)
+                    elif origem == "glm":
+                        texto = glm.visao(PERGUNTA_TELA, png, chave_api)
                     else:
                         texto = nuvem.visao(PERGUNTA_TELA, png, modelo, chave_api)
                 except Exception as erro:
                     log_module.log(f"[nucleo] visão {origem} ({modelo}) falhou: {type(erro).__name__}")
+                    if origem in {"glm", "openrouter"}:
+                        detalhe = str(erro) if isinstance(erro, glm.ErroGLM) else "O provedor de visão falhou."
+                        if any(origem_tentativa == "local" for origem_tentativa, _ in tentativas):
+                            detalhe += " Vou tentar o modelo local gratuito."
+                        self.erro.emit(detalhe)
                     texto = ""
                 if texto:
                     break
@@ -1812,9 +1887,10 @@ class Ponte(QObject):
                 self.visao_pronta.emit(texto or "Não consegui olhar a tela agora. Tente de novo em instantes.")
 
         threading.Thread(target=trabalhar, daemon=True, name="visao-tela").start()
-        return "Olhando a tela…"
+        return frase_espera
 
     def _visao_recebida(self, texto):
+        self._finalizar_audio_espera_imagem()
         self.chat_voz.emit(json.dumps({"role": "assistant", "texto": texto}, ensure_ascii=False))
         self.chat_fim.emit()
         self._aviso_jorge("Respondi no chat." if len(texto) > LIMITE_BALAO else texto)
@@ -1946,20 +2022,71 @@ class Ponte(QObject):
                        "nos": grafo["nos"] + novos, "arestas": grafo["arestas"] + arestas}, salvar=True)
         return True
 
-    def _aviso_jorge(self, texto, tom="calmo", confirmar=False):
+    def _frase_espera_imagem(self):
+        """Frases curtas fixas, faladas localmente sem consultar outra LLM."""
+        frases = (
+            "Vou analisar a imagem agora e já te conto o que encontrar.",
+            "Estou conferindo os detalhes da captura; já te respondo.",
+        )
+        frase = frases[self._indice_fala_analise % len(frases)]
+        self._indice_fala_analise += 1
+        return frase
+
+    def _agendar_audio_espera_imagem(self):
+        """Só fala o aviso local se a análise ainda estiver em andamento após 450 ms."""
+        self._timer_audio_imagem.stop()
+        self._audio_imagem_texto = self._frase_espera_imagem()
+        self._audio_imagem_ativa = True
+        self._audio_imagem_tocou = False
+        self._timer_audio_imagem.start(450)
+        return self._audio_imagem_texto
+
+    @Slot()
+    def _tocar_audio_espera_imagem(self):
+        if self._audio_imagem_ativa and self._audio_imagem_texto and not self._fechando:
+            self._audio_imagem_tocou = bool(self._voz.speak(self._audio_imagem_texto))
+
+    def _finalizar_audio_espera_imagem(self):
+        if not self._audio_imagem_ativa and not self._audio_imagem_texto:
+            return
+        self._timer_audio_imagem.stop()
+        if self._audio_imagem_tocou:
+            self._voz.cancel()
+        self._audio_imagem_ativa = False
+        self._audio_imagem_texto = ""
+        self._audio_imagem_tocou = False
+
+    def _aviso_jorge(self, texto, tom="calmo", confirmar=False, *, voz_local=False, falar=True):
         self._falando_ate = time.monotonic() + min(20.0, 1.5 + len(texto) * 0.08)
         self.aviso.emit(json.dumps({"texto": texto, "tom": tom, "origem": "jorge", "confirmar": confirmar},
                                    ensure_ascii=False))
-        self.falar_resposta(self._modelo_voz, texto)
+        if falar:
+            if voz_local:
+                self._voz.speak(texto)
+            else:
+                self.falar_resposta(self._modelo_voz, texto)
 
     def _perguntar_jorge(self, pergunta, exibido=None):
-        from ..mind import nuvem
+        from ..mind import glm, nuvem
         self._dormindo = False
-        provedor = str(self.app.perms.get("provedor_llm", "ollama"))
-        chave_api = nuvem.chave(self.app.perms) if provedor == "openrouter" else ""
-        if chave_api:
-            modelo = str(self.app.perms.get("openrouter_modelo") or "openrouter/auto")
+        provedor = "ollama" if self.offline else str(self.app.perms.get("provedor_llm", "glm"))
+        if provedor == "glm":
+            chave_api = glm.chave(self.app.perms)
+            modelo = glm.modelo_texto(self.app.perms)
+        elif provedor == "openrouter":
+            chave_api = nuvem.chave(self.app.perms)
+            modelo = str(self.app.perms.get("openrouter_modelo") or "openrouter/free")
+            if chave_api and not nuvem.modelo_gratuito(modelo):
+                return self._aviso_jorge(
+                    "OpenRouter bloqueado: escolha openrouter/free ou um modelo gratuito terminado em :free.",
+                    tom="alerta")
         else:
+            chave_api = ""
+            modelo = escolher_modelo(self._modelos, self._modelo_preferido)
+        if provedor in {"glm", "openrouter"} and not chave_api:
+            nome = "Z.ai" if provedor == "glm" else "OpenRouter"
+            self.erro.emit(f"Chave {nome} ausente; usando Ollama local gratuito.")
+            provedor = "ollama"
             modelo = escolher_modelo(self._modelos, self._modelo_preferido)
         if self.offline or not modelo:
             return self._aviso_jorge("Não tenho um modelo pronto para responder agora.", tom="alerta")
@@ -1974,10 +2101,16 @@ class Ponte(QObject):
         if chave_api:
             def trabalhar():
                 try:
-                    texto = nuvem.chat(mensagens, modelo, chave_api, timeout=90)
+                    if provedor == "glm":
+                        texto = glm.chat(mensagens, modelo, chave_api, timeout=90)
+                    else:
+                        texto = nuvem.chat(mensagens, modelo, chave_api, timeout=90)
                 except Exception as erro:
-                    log_module.log(f"[jorge-voz] nuvem falhou: {type(erro).__name__}")
-                    texto = ""
+                    log_module.log(f"[jorge-voz] provedor remoto falhou: {type(erro).__name__}")
+                    self.voz_nuvem_erro.emit(
+                        str(erro) if type(erro).__name__ == "ErroGLM"
+                        else "O provedor remoto não respondeu. Tente novamente.")
+                    return
                 if not self._fechando:
                     self.nuvem_voz_pronta.emit(texto)
             threading.Thread(target=trabalhar, daemon=True, name="jorge-nuvem").start()
@@ -1991,6 +2124,12 @@ class Ponte(QObject):
             return self._voz_erro("a nuvem não respondeu")
         self._voz_fim()
         self.chat_fim.emit()
+
+    @Slot(str)
+    def _voz_provedor_erro(self, mensagem):
+        self._voz_resposta = ""
+        self._turno_voz = None
+        self._aviso_jorge(str(mensagem)[:220], tom="alerta")
 
     @Slot(str, str)
     def extrair_documento(self, nome, dados_b64):
@@ -2098,7 +2237,100 @@ class Ponte(QObject):
         for m in lista:
             if isinstance(m, dict) and m.get("role") == "assistant" and "arquivo:" in str(m.get("content", "")):
                 m["content"] = re.sub(r"```arquivo:\S*\s*(.*?)```", r"\1", str(m["content"]), flags=re.S)[:4_000]
-        self._ollama.chat_stream_async(modelo, lista)
+        imagens = any(isinstance(m, dict) and m.get("role") == "user"
+                      and isinstance(m.get("images"), list) and m["images"] for m in lista)
+        provedor = "ollama" if self.offline else str(self.app.perms.get("provedor_llm", "glm"))
+        if provedor == "glm":
+            from ..mind import glm
+            chave_api = glm.chave(self.app.perms)
+            if not chave_api:
+                self.erro.emit("Chave Z.ai ausente; usando Ollama local gratuito.")
+                modelo_local = modelo or escolher_modelo(self._modelos, self._modelo_preferido)
+                if not modelo_local:
+                    self.erro.emit("Nenhuma chave GLM ou modelo Ollama local está disponível.")
+                    self.chat_fim.emit()
+                    return
+                if imagens:
+                    self._aviso_jorge(self._agendar_audio_espera_imagem(), falar=False)
+                self._ollama.chat_stream_async(modelo_local, lista)
+                return
+            modelo = glm.modelo_visao(self.app.perms) if imagens else glm.modelo_texto(self.app.perms)
+            try:
+                mensagens_remotas = glm.converter_imagens(lista)
+            except ValueError as erro:
+                self.erro.emit(str(erro))
+                self.chat_fim.emit()
+                return
+        elif provedor == "openrouter":
+            from ..mind import glm, nuvem
+            chave_api = nuvem.chave(self.app.perms)
+            if not chave_api:
+                self.erro.emit("Chave OpenRouter ausente; usando Ollama local gratuito.")
+                modelo_local = modelo or escolher_modelo(self._modelos, self._modelo_preferido)
+                if not modelo_local:
+                    self.erro.emit("Nenhuma chave OpenRouter ou modelo Ollama local está disponível.")
+                    self.chat_fim.emit()
+                    return
+                if imagens:
+                    self._aviso_jorge(self._agendar_audio_espera_imagem(), falar=False)
+                self._ollama.chat_stream_async(modelo_local, lista)
+                return
+            modelo = str(self.app.perms.get("openrouter_visao") or "") if imagens else str(
+                self.app.perms.get("openrouter_modelo") or "openrouter/free")
+            if imagens and not modelo:
+                self.erro.emit("Configure no Hub um modelo de visão OpenRouter terminado em :free, ou escolha GLM Free.")
+                self.chat_fim.emit()
+                return
+            if not nuvem.modelo_gratuito(modelo):
+                self.erro.emit("OpenRouter bloqueado: escolha openrouter/free ou um modelo terminado em :free.")
+                self.chat_fim.emit()
+                return
+            try:
+                mensagens_remotas = glm.converter_imagens(lista)
+            except ValueError as erro:
+                self.erro.emit(str(erro))
+                self.chat_fim.emit()
+                return
+        else:
+            self._ollama.chat_stream_async(modelo, lista)
+            return
+        if imagens:
+            self._aviso_jorge(self._agendar_audio_espera_imagem(), falar=False)
+        self._enviar_chat_remoto(provedor, modelo, chave_api, mensagens_remotas)
+
+    def _enviar_chat_remoto(self, provedor, modelo, chave_api, mensagens):
+        from ..mind import glm, nuvem
+        self._chat_nuvem_id += 1
+        operacao = self._chat_nuvem_id
+
+        def trabalhar():
+            try:
+                if provedor == "glm":
+                    texto = glm.chat(mensagens, modelo, chave_api)
+                else:
+                    texto = nuvem.chat(mensagens, modelo, chave_api)
+                erro = ""
+            except Exception as exc:
+                log_module.log(f"[chat] provedor {provedor} falhou: {type(exc).__name__}")
+                erro = str(exc) if type(exc).__name__ == "ErroGLM" else "O provedor remoto não respondeu. Tente novamente."
+                texto = ""
+            if not self._fechando:
+                self.chat_nuvem_pronto.emit(operacao, texto, erro)
+
+        threading.Thread(target=trabalhar, daemon=True, name="chat-provedor-remoto").start()
+
+    @Slot(int, str, str)
+    def _chat_nuvem_recebido(self, operacao, texto, erro):
+        if operacao != self._chat_nuvem_id or self._fechando:
+            return
+        self._finalizar_audio_espera_imagem()
+        if erro:
+            self.erro.emit(erro)
+        elif texto:
+            self.token.emit(texto)
+        else:
+            self.erro.emit("O provedor remoto devolveu uma resposta vazia.")
+        self.chat_fim.emit()
 
     @Slot()
     def abrir_spotify(self):
@@ -2112,7 +2344,10 @@ class Ponte(QObject):
 
     @Slot()
     def cancelar_chat(self):
+        self._chat_nuvem_id += 1
+        self._finalizar_audio_espera_imagem()
         self._ollama.cancel_chat()
+        self._voz.cancel()
 
     @Slot(str, str)
     def falar_resposta(self, modelo, texto):
@@ -2133,6 +2368,7 @@ class Ponte(QObject):
     @Slot()
     def parar_audio(self):
         """Parada forçada: corta a fala na hora e cancela o que ainda estiver sendo sintetizado."""
+        self._finalizar_audio_espera_imagem()
         self._ollama.cancel_speech()
         self._voz.cancel()
         sintetizador = getattr(self, "_sintetizador", None)

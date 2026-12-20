@@ -150,8 +150,8 @@ def abrir(nome):
 
 
 VERBOS_ZAP = {"manda", "mande", "mandar", "envia", "envie", "enviar", "escreve", "escreva", "fala", "diz", "avisa"}
-RE_MSG = re.compile(r"(?:dizendo|falando|escrito|escrevendo|avisando)\s*(?:que\s+)?:?\s*(.+)$|:\s*(.+)$", re.I)
-RE_CONTATO = re.compile(r"\b(?:para|pra|pro)\s+(?:o\s+|a\s+)?(.+?)(?:\s+(?:no|pelo)\s+(?:whats\w*|zap\w*)|\s+(?:dizendo|falando|escrito|escrevendo|avisando)\b|:|$)", re.I)
+RE_MSG = re.compile(r"(?:dizendo|falando|escrito|escrevendo|avisando|que)\s*(?:que\s+)?:?\s*(.+)$|:\s*(.+)$", re.I)
+RE_CONTATO = re.compile(r"\b(?:para|pra|pro)\s+(?:o\s+|a\s+)?(.+?)(?:\s+(?:no|pelo)\s+(?:whats\w*|zap\w*)|\s+(?:dizendo|falando|escrito|escrevendo|avisando|que)\b|:|$)", re.I)
 
 
 def pedido_whatsapp(comando):

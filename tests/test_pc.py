@@ -52,6 +52,8 @@ def test_pedido_de_whatsapp_separa_contato_e_mensagem():
         "contato": "Ana", "mensagem": "chego em 10 minutos"}
     assert pc.pedido_whatsapp("manda no zap: oi tudo bem") == {"contato": "", "mensagem": "oi tudo bem"}
     assert pc.pedido_whatsapp("abre o whatsapp") is None
+    assert pc.pedido_whatsapp("manda no WhatsApp para Gabriel que vou chegar") == {
+        "contato": "Gabriel", "mensagem": "vou chegar"}
 
 
 def test_whatsapp_abre_com_o_texto_e_nao_envia_sozinho(monkeypatch):

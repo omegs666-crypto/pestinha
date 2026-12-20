@@ -18,8 +18,16 @@ def chave(perms):
     return salva or os.environ.get("OPENROUTER_API_KEY", "").strip()
 
 
+def modelo_gratuito(modelo):
+    """Permite somente a rota pública gratuita ou IDs explicitamente marcados :free."""
+    nome = str(modelo or "").strip().casefold()
+    return nome == "openrouter/free" or nome.endswith(":free")
+
+
 def chat(mensagens, modelo, chave_api, timeout=60):
     """Uma resposta de texto do modelo da nuvem, no formato OpenAI."""
+    if not modelo_gratuito(modelo):
+        raise ValueError("OpenRouter bloqueado: use openrouter/free ou um modelo gratuito com sufixo :free.")
     corpo = json.dumps({"model": modelo, "messages": mensagens, "stream": False}).encode("utf-8")
     pedido = urllib.request.Request(URL, data=corpo, headers={
         "Content-Type": "application/json",

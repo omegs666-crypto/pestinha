@@ -3,6 +3,7 @@ e o roteamento dessas ferramentas pelo Núcleo. A rede é sempre simulada."""
 import io
 import json
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -42,11 +43,11 @@ def test_chat_envia_bearer_e_devolve_o_texto(monkeypatch):
     chamada = {}
     resposta = {"choices": [{"message": {"content": "olá da nuvem"}}]}
     monkeypatch.setattr(urllib.request, "urlopen", _urlopen_falso(json.dumps(resposta), chamada))
-    texto = nuvem.chat([{"role": "user", "content": "oi"}], "modelo/x", "sk-or-teste")
+    texto = nuvem.chat([{"role": "user", "content": "oi"}], "modelo/x:free", "sk-or-teste")
     assert texto == "olá da nuvem"
     assert chamada["url"] == nuvem.URL
     assert chamada["headers"]["Authorization"] == "Bearer sk-or-teste"
-    assert json.loads(chamada["corpo"].decode("utf-8"))["model"] == "modelo/x"
+    assert json.loads(chamada["corpo"].decode("utf-8"))["model"] == "modelo/x:free"
 
 
 def test_chave_vem_das_permissoes_ou_do_ambiente(monkeypatch):
@@ -64,11 +65,119 @@ def test_visao_manda_a_imagem_em_base64(monkeypatch):
     chamada = {}
     resposta = {"choices": [{"message": {"content": "um bloco de notas"}}]}
     monkeypatch.setattr(urllib.request, "urlopen", _urlopen_falso(json.dumps(resposta), chamada))
-    texto = nuvem.visao("o que tem na tela?", b"PNGDATA", "modelo/vl", "sk-x")
+    texto = nuvem.visao("o que tem na tela?", b"PNGDATA", "modelo/vl:free", "sk-x")
     assert texto == "um bloco de notas"
     conteudo = json.loads(chamada["corpo"].decode("utf-8"))["messages"][0]["content"]
     assert conteudo[0]["type"] == "text" and conteudo[1]["type"] == "image_url"
     assert conteudo[1]["image_url"]["url"].startswith("data:image/png;base64,")
+
+
+def test_glm_gratis_envia_pensamento_e_bearer_no_endpoint_zai(monkeypatch):
+    from pestinha.mind import glm
+    chamada = {}
+    resposta = {"choices": [{"message": {"content": "resposta GLM"}}]}
+    monkeypatch.setattr(urllib.request, "urlopen", _urlopen_falso(json.dumps(resposta), chamada))
+    texto = glm.chat([{"role": "user", "content": "oi"}], "glm-4.7-flash", "zai-teste")
+    corpo = json.loads(chamada["corpo"].decode("utf-8"))
+    assert texto == "resposta GLM"
+    assert chamada["url"] == glm.URL
+    assert chamada["headers"]["Authorization"] == "Bearer zai-teste"
+    assert corpo["model"] == "glm-4.7-flash"
+    assert corpo["thinking"] == {"type": "enabled"}
+
+
+def test_glm_recusa_modelo_pago_antes_de_tocar_a_rede(monkeypatch):
+    from pestinha.mind import glm
+    chamadas = []
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: chamadas.append(a))
+    try:
+        glm.chat([{"role": "user", "content": "oi"}], "glm-4.7", "zai-teste")
+    except ValueError as error:
+        assert "gratuito" in str(error).lower()
+    else:
+        raise AssertionError("modelo pago não foi bloqueado")
+    assert chamadas == []
+
+
+def test_glm_visao_usa_o_modelo_free_com_imagem_jpeg(monkeypatch):
+    from pestinha.mind import glm
+    chamada = {}
+    corpo = {"choices": [{"message": {"content": "descrição"}}]}
+    monkeypatch.setattr(urllib.request, "urlopen", _urlopen_falso(json.dumps(corpo), chamada))
+    assert glm.visao("Analise a tela", b"\xff\xd8imagem", "zai-teste") == "descrição"
+    payload = json.loads(chamada["corpo"].decode("utf-8"))
+    assert payload["model"] == "glm-4.6v-flash"
+    assert payload["thinking"] == {"type": "enabled"}
+    blocos = payload["messages"][0]["content"]
+    assert blocos[1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
+
+
+def test_glm_converte_anexos_do_chat_e_rejeita_base64_invalido():
+    from pestinha.mind import glm
+    import base64
+    imagem = base64.b64encode(b"\xff\xd8jpeg").decode("ascii")
+    convertido = glm.converter_imagens([{
+        "role": "user", "content": "O que aparece?", "images": [imagem],
+    }])
+    blocos = convertido[0]["content"]
+    assert blocos[0] == {"type": "text", "text": "O que aparece?"}
+    assert blocos[1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
+    try:
+        glm.converter_imagens([{"role": "user", "content": "x", "images": ["!"]}])
+    except ValueError as error:
+        assert "inválida" in str(error)
+    else:
+        raise AssertionError("imagem Base64 inválida foi aceita")
+
+
+def test_glm_expoe_429_com_mensagem_segura(monkeypatch):
+    from pestinha.mind import glm
+    import urllib.error
+    def limitado(*args, **kwargs):
+        raise urllib.error.HTTPError(glm.URL, 429, "limite", {}, None)
+    monkeypatch.setattr(urllib.request, "urlopen", limitado)
+    try:
+        glm.chat([{"role": "user", "content": "oi"}], "glm-4.7-flash", "nao-repetir-chave")
+    except glm.ErroGLM as error:
+        assert error.status == 429
+        assert "temporariamente limitado" in str(error)
+        assert "nao-repetir-chave" not in str(error)
+    else:
+        raise AssertionError("429 deveria ser informado")
+
+
+def test_glm_trata_chave_ausente_e_resposta_malformada(monkeypatch):
+    from pestinha.mind import glm
+    chamadas = []
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: chamadas.append(a))
+    try:
+        glm.chat([{"role": "user", "content": "oi"}], "glm-4.7-flash", "")
+    except glm.ErroGLM as error:
+        assert "chave" in str(error).lower()
+    else:
+        raise AssertionError("chave ausente deveria ser recusada")
+    assert chamadas == []
+
+    monkeypatch.setattr(urllib.request, "urlopen", _urlopen_falso("{}"))
+    try:
+        glm.chat([{"role": "user", "content": "oi"}], "glm-4.7-flash", "zai-teste")
+    except glm.ErroGLM as error:
+        assert "inválida" in str(error).lower() or "vazia" in str(error).lower()
+    else:
+        raise AssertionError("resposta malformada deveria ser recusada")
+
+
+def test_openrouter_bloqueia_modelos_sem_sufixo_free(monkeypatch):
+    from pestinha.mind import nuvem
+    chamadas = []
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: chamadas.append(a))
+    try:
+        nuvem.chat([{"role": "user", "content": "oi"}], "openrouter/auto", "sk-or-teste")
+    except ValueError as error:
+        assert "gratuito" in str(error).lower()
+    else:
+        raise AssertionError("rota OpenRouter sem preço garantidamente grátis não foi bloqueada")
+    assert chamadas == []
 
 
 # ---------- ferramentas de dados (rede simulada) ----------
@@ -157,7 +266,7 @@ def test_consultar_modelo_usa_openrouter_quando_e_o_provedor(tmp_path, monkeypat
     app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
     app.perms["provedor_llm"] = "openrouter"
     app.perms["openrouter_key"] = "sk-or-teste"
-    app.perms["openrouter_modelo"] = "modelo/nuvem"
+    app.perms["openrouter_modelo"] = "modelo/nuvem:free"
     chamada = {}
     resposta = {"choices": [{"message": {"content": '{"passos": []}'}}]}
     monkeypatch.setattr(ur, "urlopen", _urlopen_falso(json.dumps(resposta), chamada))
@@ -169,7 +278,111 @@ def test_consultar_modelo_usa_openrouter_quando_e_o_provedor(tmp_path, monkeypat
     ponte.shutdown()
 
 
-def test_consultar_modelo_sem_chave_cai_no_ollama(tmp_path, monkeypatch):
+def test_consultar_modelo_usa_glm_selecionado(tmp_path, monkeypatch):
+    from pestinha.mind import glm, nuvem
+    from tests.test_jorge_voz import _ponte_com_fluxo
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    app.perms.update({"provedor_llm": "glm", "glm_api_key": "zai-local-test",
+                      "glm_modelo": "glm-4.7-flash"})
+    respostas = []
+    monkeypatch.setattr(glm, "chat", lambda mensagens, modelo, chave, timeout=90:
+                        respostas.append((modelo, chave)) or '{"passos": []}')
+    monkeypatch.setattr(nuvem, "chat", lambda *a, **k: (_ for _ in ()).throw(AssertionError("OpenRouter chamado")))
+    recebido = []
+    ponte._consultar_modelo([{"role": "user", "content": "oi"}],
+                            _SinalFalso(lambda comando, texto: recebido.append(texto)), "cmd")
+    fim = time.monotonic() + 2
+    while time.monotonic() < fim and not recebido:
+        time.sleep(.01)
+    assert recebido == ['{"passos": []}']
+    assert respostas == [("glm-4.7-flash", "zai-local-test")]
+    ponte.shutdown()
+
+
+def test_chat_digita_imagem_usa_glm_visao_e_audio_local_de_espera(tmp_path, monkeypatch):
+    import base64
+    from PySide6.QtWidgets import QApplication
+    from pestinha.mind import glm, nuvem
+    from tests.test_jorge_voz import _ponte_com_fluxo
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    app.perms.update({"provedor_llm": "glm", "glm_api_key": "zai-local-test"})
+    imagem = base64.b64encode(b"\xff\xd8imagem").decode("ascii")
+    eventos = []
+    cancelamentos = []
+    monkeypatch.setattr(ponte._voz, "speak", lambda texto: eventos.append(("audio", texto)) or True)
+    monkeypatch.setattr(ponte._voz, "cancel", lambda: cancelamentos.append(True))
+    monkeypatch.setattr(glm, "chat", lambda mensagens, modelo, chave, timeout=90:
+                        eventos.append(("modelo", modelo, mensagens)) or "Resposta visual.")
+    monkeypatch.setattr(nuvem, "chat", lambda *a, **k: (_ for _ in ()).throw(AssertionError("OpenRouter chamado")))
+    monkeypatch.setattr(ponte._ollama, "chat_stream_async",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("Ollama chamado")))
+    tokens, terminou = [], []
+    ponte.token.connect(tokens.append)
+    ponte.chat_fim.connect(lambda: terminou.append(True))
+    ponte.enviar_chat("", json.dumps([{
+        "role": "user", "content": "O que aparece?", "images": [imagem],
+    }]))
+    limite = time.monotonic() + 3
+    while time.monotonic() < limite and not terminou:
+        QApplication.processEvents()
+        time.sleep(.01)
+    assert tokens == ["Resposta visual."]
+    assert terminou
+    assert all(evento[0] != "audio" for evento in eventos)  # resposta imediata: sem áudio de espera
+    assert cancelamentos == []  # não corta fala alheia se o aviso de espera nem chegou a tocar
+    modelo = next(evento for evento in eventos if evento[0] == "modelo")
+    assert modelo[1] == glm.MODELO_VISAO
+    assert modelo[2][-1]["content"][1]["type"] == "image_url"
+    ponte.shutdown()
+
+
+def test_audio_local_de_espera_toca_somente_se_analise_demorar(tmp_path, monkeypatch):
+    import base64
+    from PySide6.QtWidgets import QApplication
+    from pestinha.mind import glm
+    from tests.test_jorge_voz import _ponte_com_fluxo
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    app.perms.update({"provedor_llm": "glm", "glm_api_key": "zai-local-test"})
+    imagem = base64.b64encode(b"\xff\xd8imagem").decode("ascii")
+    audios = []
+    monkeypatch.setattr(ponte._voz, "speak", lambda texto: audios.append(texto) or True)
+    monkeypatch.setattr(ponte._voz, "cancel", lambda: None)
+    def lento(mensagens, modelo, chave, timeout=90):
+        time.sleep(.7)
+        return "Análise pronta."
+    monkeypatch.setattr(glm, "chat", lento)
+    terminou = []
+    ponte.chat_fim.connect(lambda: terminou.append(True))
+    ponte.enviar_chat("", json.dumps([{
+        "role": "user", "content": "Analise.", "images": [imagem],
+    }]))
+    limite = time.monotonic() + 3
+    while time.monotonic() < limite and not terminou:
+        QApplication.processEvents()
+        time.sleep(.01)
+    assert terminou and len(audios) == 1
+    assert "imagem" in audios[0].lower() or "captura" in audios[0].lower()
+    ponte.shutdown()
+
+
+def test_cancelar_analise_cancela_audio_de_espera_pendente(tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QApplication
+    from tests.test_jorge_voz import _ponte_com_fluxo
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    audios = []
+    monkeypatch.setattr(ponte._voz, "speak", lambda texto: audios.append(texto) or True)
+    monkeypatch.setattr(ponte._voz, "cancel", lambda: None)
+    ponte._agendar_audio_espera_imagem()
+    ponte.cancelar_chat()
+    limite = time.monotonic() + .6
+    while time.monotonic() < limite:
+        QApplication.processEvents()
+        time.sleep(.01)
+    assert audios == []
+    ponte.shutdown()
+
+
+def test_consultar_modelo_sem_chave_cai_no_ollama_local(tmp_path, monkeypatch):
     import urllib.request as ur
     from tests.test_jorge_voz import _ponte_com_fluxo
     app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
@@ -203,13 +416,17 @@ def test_hub_definir_aceita_provedor_e_chave(tmp_path):
     ponte.hub_definir("provedor_llm", "openrouter")
     assert app.perms["provedor_llm"] == "openrouter"
     ponte.hub_definir("provedor_llm", "qualquer-coisa")
-    assert app.perms["provedor_llm"] == "ollama"
+    assert app.perms["provedor_llm"] == "glm"
     ponte.hub_definir("openrouter_key", "sk-or-abc")
     assert app.perms["openrouter_key"] == "sk-or-abc"
+    ponte.hub_definir("glm_api_key", "zai-test-secret")
+    assert app.perms["glm_api_key"] == "zai-test-secret"
     estado = ponte.snapshot()
-    assert estado["provedor_llm"] == "ollama"
+    assert estado["provedor_llm"] == "glm"
     assert estado["openrouter_key_set"] is True
+    assert estado["glm_api_key_set"] is True
     assert "sk-or-abc" not in json.dumps(estado)      # a chave nunca vai para a página
+    assert "zai-test-secret" not in json.dumps(estado)
     ponte.shutdown()
 
 

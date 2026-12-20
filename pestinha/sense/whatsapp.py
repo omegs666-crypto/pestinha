@@ -11,6 +11,9 @@ import unicodedata
 
 APP_ID_WHATSAPP = r"shell:AppsFolder\5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App"
 MAX_MENSAGEM = 4000
+POLL_INTERVAL_S = 0.1
+BUSCA_TIMEOUT_S = 4.0
+UI_TIMEOUT_S = 3.0
 
 
 def normalizar(texto):
@@ -152,10 +155,17 @@ class _WhatsAppUI:
         return encontrados[0] if len(encontrados) == 1 else None
 
     def buscar_contatos(self, pedido):
-        campo = self._campo_busca()
+        limite = time.monotonic() + BUSCA_TIMEOUT_S
+        campo = None
+        while campo is None and time.monotonic() < limite:
+            campo = self._campo_busca()
+            if campo is None:
+                time.sleep(POLL_INTERVAL_S)
         if campo is None or not self._set_value(campo, pedido):
             return None
-        time.sleep(.8)
+        return self._esperar_resultados(pedido)
+
+    def _resultados_busca(self, pedido):
         from comtypes.gen.UIAutomationClient import UIA_ButtonControlTypeId, UIA_ListItemControlTypeId
         needle = normalizar(pedido)
         itens = [(tipo, nome, elemento) for tipo, nome, elemento in self._elementos()
@@ -164,6 +174,24 @@ class _WhatsAppUI:
             return [nome for _, nome, _ in itens]
         return [nome for tipo, nome, _ in self._elementos()
                 if tipo == UIA_ButtonControlTypeId and needle in normalizar(nome)]
+
+    def _esperar_resultados(self, pedido, timeout=BUSCA_TIMEOUT_S):
+        """Aguarda resultados estáveis: WhatsApp WebView atualiza a busca de forma assíncrona."""
+        limite = time.monotonic() + timeout
+        anterior = None
+        estavel = 0
+        while True:
+            atuais = self._resultados_busca(pedido)
+            if atuais == anterior:
+                estavel += 1
+            else:
+                anterior = atuais
+                estavel = 1
+            if atuais and estavel >= 2:
+                return atuais
+            if time.monotonic() >= limite:
+                return atuais
+            time.sleep(POLL_INTERVAL_S)
 
     def selecionar_contato(self, contato):
         if not self._iniciar_uia():
@@ -227,9 +255,10 @@ class _WhatsAppUI:
             return False
         from comtypes.gen.UIAutomationClient import UIA_ButtonControlTypeId
         nomes_enviar = {"enviar", "send"}
-        botoes = [e for tipo, nome, e in self._elementos()
-                  if tipo == UIA_ButtonControlTypeId and normalizar(nome) in nomes_enviar]
-        return len(botoes) == 1 and self._invocar(botoes[0])
+        botao = _aguardar_unico(
+            lambda: [e for tipo, nome, e in self._elementos()
+                     if tipo == UIA_ButtonControlTypeId and normalizar(nome) in nomes_enviar])
+        return botao is not None and self._invocar(botao)
 
 
 def _resultado(status, *, contato="", mensagem="", texto="", opcoes=None):
@@ -237,6 +266,42 @@ def _resultado(status, *, contato="", mensagem="", texto="", opcoes=None):
     if opcoes is not None:
         resultado["opcoes"] = list(opcoes)
     return resultado
+
+
+def _aguardar_correspondencia(leitor, esperado, timeout=UI_TIMEOUT_S, *, comparar_normalizado=True):
+    """Espera a UIA refletir uma mudança antes de validar o estado exato."""
+    limite = time.monotonic() + timeout
+    while True:
+        atual = str(leitor() or "")
+        corresponde = (normalizar(atual) == normalizar(esperado) if comparar_normalizado
+                       else atual == esperado)
+        if corresponde:
+            return True
+        if time.monotonic() >= limite:
+            return False
+        time.sleep(POLL_INTERVAL_S)
+
+
+def _aguardar_valor_disponivel(leitor, timeout=UI_TIMEOUT_S):
+    limite = time.monotonic() + timeout
+    while True:
+        valor = leitor()
+        if valor is not None:
+            return valor
+        if time.monotonic() >= limite:
+            return None
+        time.sleep(POLL_INTERVAL_S)
+
+
+def _aguardar_unico(leitor, timeout=UI_TIMEOUT_S):
+    limite = time.monotonic() + timeout
+    while True:
+        valores = list(leitor() or [])
+        if len(valores) == 1:
+            return valores[0]
+        if len(valores) > 1 or time.monotonic() >= limite:
+            return None
+        time.sleep(POLL_INTERVAL_S)
 
 
 def preparar(contato, mensagem, ui=None):
@@ -273,15 +338,15 @@ def preparar(contato, mensagem, ui=None):
         resolvido = elegiveis[0]
         if not ui.selecionar_contato(resolvido):
             return _resultado("selecao_falhou", texto="Não consegui abrir o contato com segurança.")
-        atual = str(ui.contato_atual(resolvido) or "")
-        if normalizar(atual) != normalizar(resolvido):
+        if not _aguardar_correspondencia(lambda: ui.contato_atual(resolvido), resolvido):
             return _resultado("conversa_alterada", texto="A conversa aberta não corresponde exatamente ao contato encontrado.")
-        rascunho = ui.rascunho_atual()
+        rascunho = _aguardar_valor_disponivel(ui.rascunho_atual)
         if rascunho is None:
             return _resultado("campo_indisponivel", texto="Não consigo verificar o campo de mensagem do WhatsApp.")
         if rascunho.strip():
             return _resultado("rascunho_existente", texto="Há um rascunho nessa conversa. Não o sobrescrevi.")
-        if not ui.definir_rascunho(mensagem) or ui.rascunho_atual() != mensagem:
+        if not ui.definir_rascunho(mensagem) or not _aguardar_correspondencia(
+                ui.rascunho_atual, mensagem, comparar_normalizado=False):
             return _resultado("rascunho_falhou", texto="Não consegui preparar o texto. Nada foi enviado.")
         return _resultado("pronto", contato=resolvido, mensagem=mensagem,
                           texto=f"Destinatário: {resolvido}\nMensagem: {mensagem}")
@@ -295,10 +360,11 @@ def enviar(contato, mensagem, ui=None):
     mensagem = str(mensagem or "")
     ui = ui or _WhatsAppUI()
     try:
-        atual = str(ui.contato_atual(contato) or "")
-        if normalizar(atual) != normalizar(contato):
+        if not _aguardar_correspondencia(lambda: ui.contato_atual(contato), contato):
             return _resultado("conversa_alterada", texto="Não enviei: a conversa atual mudou.")
-        rascunho = ui.rascunho_atual()
+        rascunho = _aguardar_valor_disponivel(ui.rascunho_atual)
+        if rascunho is None:
+            return _resultado("campo_indisponivel", texto="Não enviei: o campo da mensagem não está acessível.")
         if rascunho != mensagem:
             return _resultado("texto_alterado", texto="Não enviei: o texto do rascunho mudou após a confirmação.")
         if not ui.enviar():

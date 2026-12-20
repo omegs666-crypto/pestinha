@@ -363,17 +363,24 @@
     if (!ferramentasCache && ponte) {
       ponte.agente_ferramentas(j => { ferramentasCache = JSON.parse(j); pintar(); });
     }
-    const linhas = [linhaProvedor(), linhaChaveNuvem(), linhaModeloNuvem(), linhaVisaoNuvem(),
-                    ...(ferramentasCache || []).map(linhaNivel)];
+    const linhas = [linhaProvedor()];
+    if (estado.provedor_llm === 'glm') {
+      linhas.push(linhaChaveGlm(), linhaModeloGlm(), linhaVisaoGlm());
+    } else if (estado.provedor_llm === 'openrouter') {
+      linhas.push(linhaChaveNuvem(), linhaModeloNuvem(), linhaVisaoNuvem());
+    }
+    linhas.push(...(ferramentasCache || []).map(linhaNivel));
     lista.replaceChildren(...linhas);
   }
   function linhaProvedor() {
     const linha = el('div', 'hub-item ligado');
     const texto = el('div', 'hub-item-texto');
     texto.append(el('div', 'hub-item-titulo', 'Cérebro do Núcleo'),
-                 el('small', '', 'Ollama usa os modelos do seu PC; OpenRouter usa a nuvem, com a sua chave.'));
+                 el('small', '', 'GLM Free usa Z.ai; OpenRouter é opcional e limitado a modelos grátis; Ollama é local.'));
     const menu = escolhaMenu({
-      itens: [{ valor: 'ollama', rotulo: 'Ollama (local)' }, { valor: 'openrouter', rotulo: 'OpenRouter (nuvem)' }],
+      itens: [{ valor: 'glm', rotulo: 'GLM Free (Z.ai)' },
+              { valor: 'openrouter', rotulo: 'OpenRouter (grátis)' },
+              { valor: 'ollama', rotulo: 'Ollama (local)' }],
       valor: estado.provedor_llm,
       rotulo: 'Cérebro do Núcleo',
       aoEscolher: v => {
@@ -383,6 +390,53 @@
       },
     });
     linha.append(texto, menu);
+    return linha;
+  }
+  function linhaChaveGlm() {
+    const linha = el('div', 'hub-item ligado');
+    const texto = el('div', 'hub-item-texto');
+    texto.append(el('div', 'hub-item-titulo', 'Chave Z.ai (GLM Free)'),
+                 el('small', '', estado.glm_api_key_set
+                   ? 'Chave salva neste PC. Cole outra para trocar.'
+                   : 'Cole sua chave Z.ai. Ela fica no arquivo local de permissões, nunca no código.'));
+    const caixa = el('input', 'hub-nivel');
+    caixa.type = 'password';
+    caixa.placeholder = 'Chave Z.ai';
+    const botao = el('button', 'hub-nivel', 'Salvar');
+    botao.addEventListener('click', () => {
+      const valor = caixa.value.trim();
+      if (!valor || !ponte) return;
+      ponte.hub_definir('glm_api_key', valor);
+      estado = { ...estado, glm_api_key_set: true };
+      caixa.value = '';
+      pintar();
+    });
+    linha.append(texto, caixa, botao);
+    return linha;
+  }
+  function linhaModeloGlm() {
+    const linha = el('div', 'hub-item ligado');
+    const texto = el('div', 'hub-item-texto');
+    texto.append(el('div', 'hub-item-titulo', 'Modelo de texto e raciocínio'),
+                 el('small', '', 'Os dois modelos desta lista são gratuitos segundo a tabela oficial Z.ai.'));
+    const menu = escolhaMenu({
+      itens: [{ valor: 'glm-4.7-flash', rotulo: 'GLM-4.7-Flash · raciocínio' },
+              { valor: 'glm-4.6v-flash', rotulo: 'GLM-4.6V-Flash · visão e raciocínio' }],
+      valor: estado.glm_modelo || 'glm-4.7-flash',
+      rotulo: 'Modelo GLM',
+      aoEscolher: v => {
+        estado = { ...estado, glm_modelo: v };
+        enviarDefinicao('glm_modelo', v);
+        pintar();
+      },
+    });
+    linha.append(texto, menu);
+    return linha;
+  }
+  function linhaVisaoGlm() {
+    const linha = el('div', 'hub-item ligado');
+    linha.append(el('div', 'hub-item-texto',
+      'Visão: GLM-4.6V-Flash · gratuito. Prints e fotos são enviados à Z.ai somente com GLM selecionado.'));
     return linha;
   }
   function linhaChaveNuvem() {
@@ -411,11 +465,11 @@
     const linha = el('div', 'hub-item ligado');
     const texto = el('div', 'hub-item-texto');
     texto.append(el('div', 'hub-item-titulo', 'Modelo da nuvem'),
-                 el('small', '', 'Nome do modelo no OpenRouter (ex.: openrouter/auto).'));
+                 el('small', '', 'Somente openrouter/free ou ID terminado em :free; modelos pagos são bloqueados.'));
     const caixa = el('input', 'hub-nivel');
     caixa.type = 'text';
     caixa.value = estado.openrouter_modelo || '';
-    caixa.placeholder = 'openrouter/auto';
+    caixa.placeholder = 'openrouter/free';
     caixa.addEventListener('change', () => {
       estado = { ...estado, openrouter_modelo: caixa.value.trim() };
       enviarDefinicao('openrouter_modelo', caixa.value.trim());

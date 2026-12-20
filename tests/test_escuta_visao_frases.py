@@ -128,9 +128,27 @@ def test_tela_ver_manda_a_imagem_ao_modelo_e_responde_no_chat(tmp_path, monkeypa
     monkeypatch.setattr(tela, "descrever_com_visao",
                         lambda modelo, pergunta, png: usados.append((modelo, png)) or "Vejo um bloco de notas com 'comprar pão'.")
     ponte._modelos = ["qwen2.5:3b", "qwen3-vl:8b"]
-    assert "Olhando" in ponte._executar_cfg_plano({"acao": "tela_ver"})
+    assert "analisar a imagem" in ponte._executar_cfg_plano({"acao": "tela_ver"}).lower()
     assert _esperar(lambda: any("comprar pão" in m["texto"] for m in chat))
     assert usados == [("qwen3-vl:8b", b"\x89PNG")]
+    ponte.shutdown()
+
+
+def test_tela_ver_prefere_vision_glm_e_responde_sem_api_real(tmp_path, monkeypatch):
+    from pestinha.mind import glm, nuvem
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    app.perms.update({"provedor_llm": "glm", "glm_api_key": "zai-local-test"})
+    monkeypatch.setattr(tela, "capturar_png", lambda: b"\xff\xd8screen")
+    monkeypatch.setattr(tela, "reduzir_imagem", lambda png: png)
+    chamadas = []
+    monkeypatch.setattr(glm, "visao", lambda pergunta, imagem, chave:
+                        chamadas.append((imagem, chave)) or "Vejo uma janela de teste.")
+    monkeypatch.setattr(nuvem, "visao", lambda *a, **k: (_ for _ in ()).throw(AssertionError("OpenRouter chamado")))
+    chat = []
+    ponte.chat_voz.connect(lambda s: chat.append(json.loads(s)))
+    assert "imagem" in ponte._executar_cfg_plano({"acao": "tela_ver"}).lower()
+    assert _esperar(lambda: any(m.get("texto") == "Vejo uma janela de teste." for m in chat))
+    assert chamadas == [(b"\xff\xd8screen", "zai-local-test")]
     ponte.shutdown()
 
 

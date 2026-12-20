@@ -79,6 +79,117 @@ def test_preparar_ambiguo_devolve_opcoes_de_nome_para_o_chat():
     assert ui.selecionados == [] and ui.rascunho == "" and ui.envios == 0
 
 
+def test_preparar_espera_a_conversa_e_o_rascunho_atualizarem():
+    class UIAtrasada(UIWhatsappFalsa):
+        def __init__(self):
+            super().__init__()
+            self.consultas_cabecalho = 0
+            self.consultas_rascunho = 0
+            self.aguarda_rascunho = False
+
+        def contato_atual(self, esperado=None):
+            self.consultas_cabecalho += 1
+            return "" if self.consultas_cabecalho < 3 else self.cabecalho
+
+        def rascunho_atual(self):
+            self.consultas_rascunho += 1
+            if self.aguarda_rascunho and self.consultas_rascunho < 3:
+                return ""
+            return self.rascunho
+
+        def definir_rascunho(self, texto):
+            self.aguarda_rascunho = True
+            self.rascunho = texto
+            return True
+
+    ui = UIAtrasada()
+    resultado = whatsapp.preparar("Ana", "Chego em 10 minutos.", ui=ui)
+    assert resultado["status"] == "pronto"
+    assert ui.consultas_cabecalho >= 3 and ui.consultas_rascunho >= 3
+    assert ui.envios == 0
+
+
+def test_busca_aguarda_resultados_estaveis_do_whatsapp():
+    ui = object.__new__(whatsapp._WhatsAppUI)
+    resultados = iter([[], ["Ana Silva"], ["Ana Silva"], ["Ana Silva"]])
+    ui._campo_busca = lambda: object()
+    ui._set_value = lambda campo, texto: True
+    ui._resultados_busca = lambda pedido: next(resultados)
+    assert ui.buscar_contatos("Ana") == ["Ana Silva"]
+
+
+def test_busca_aguarda_campo_de_pesquisa_aparecer():
+    ui = object.__new__(whatsapp._WhatsAppUI)
+    campos = iter([None, object()])
+    resultados = iter([[], ["Ana Silva"], ["Ana Silva"]])
+    ui._campo_busca = lambda: next(campos)
+    ui._set_value = lambda campo, texto: True
+    ui._resultados_busca = lambda pedido: next(resultados)
+    assert ui.buscar_contatos("Ana") == ["Ana Silva"]
+
+
+def test_enviar_aguarda_um_botao_e_recusa_controles_duplicados():
+    botao = object()
+    valores = iter([[], [botao]])
+    assert whatsapp._aguardar_unico(lambda: next(valores)) is botao
+    assert whatsapp._aguardar_unico(lambda: [botao, object()]) is None
+
+
+def test_preparar_aguarda_composer_ficar_acessivel():
+    class UIComposerAtrasado(UIWhatsappFalsa):
+        def __init__(self):
+            super().__init__()
+            self.leituras = 0
+
+        def rascunho_atual(self):
+            self.leituras += 1
+            if self.leituras < 3:
+                return None
+            return self.rascunho
+
+    ui = UIComposerAtrasado()
+    resultado = whatsapp.preparar("Ana", "Oi", ui=ui)
+    assert resultado["status"] == "pronto"
+    assert ui.leituras >= 4
+    assert ui.envios == 0
+
+
+def test_enviar_aguarda_cabecalho_e_rascunho_depois_da_confirmacao():
+    class UIConfirmaAtrasado(UIWhatsappFalsa):
+        def __init__(self):
+            super().__init__()
+            self.cabecalho_leituras = 0
+            self.rascunho_leituras = 0
+
+        def contato_atual(self, esperado=None):
+            self.cabecalho_leituras += 1
+            return "" if self.cabecalho_leituras < 3 else self.cabecalho
+
+        def rascunho_atual(self):
+            self.rascunho_leituras += 1
+            return None if self.rascunho_leituras < 3 else self.rascunho
+
+    ui = UIConfirmaAtrasado()
+    ui.rascunho = "Oi"
+    resultado = whatsapp.enviar("Ana Silva", "Oi", ui=ui)
+    assert resultado["status"] == "enviado"
+    assert ui.cabecalho_leituras >= 3 and ui.rascunho_leituras >= 3
+    assert ui.envios == 1
+
+
+def test_preparar_nao_aceita_rascunho_diferente_somente_por_pontuacao():
+    class UIPontuacaoDiferente(UIWhatsappFalsa):
+        def definir_rascunho(self, texto):
+            self.rascunho = texto + "!"
+            return True
+
+    ui = UIPontuacaoDiferente()
+    resultado = whatsapp.preparar("Ana", "Oi", ui=ui)
+    assert resultado["status"] == "rascunho_falhou"
+    assert ui.rascunho == "Oi!"
+    assert ui.envios == 0
+
+
 def test_preparar_nao_deduplica_contatos_distintos_com_mesmo_nome():
     ui = UIWhatsappFalsa(contatos=["Ana Silva", "Ana Silva"])
     resultado = whatsapp.preparar("Ana Silva", "Oi", ui=ui)
