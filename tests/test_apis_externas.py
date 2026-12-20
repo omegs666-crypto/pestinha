@@ -216,3 +216,12 @@ def test_hub_definir_aceita_provedor_e_chave(tmp_path):
 class _SinalFalso:
     def __init__(self, func):
         self.emit = func
+
+
+def test_hub_usa_o_componente_de_lista_e_nao_o_select_nativo():
+    hub = (ROOT / "pestinha" / "ui" / "web" / "hub.js").read_text(encoding="utf-8")
+    assert "function escolhaMenu" in hub
+    assert "escolha-lista" in hub                      # mesmo padrão do seletor de modelo do chat
+    for trecho in ("linhaProvedor", "linhaNivel", "linhaPersonagem"):
+        assert "escolhaMenu" in hub, trecho
+    assert "el('select'" not in hub and 'el("select"' not in hub

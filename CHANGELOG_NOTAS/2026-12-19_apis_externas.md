@@ -40,3 +40,14 @@
 - Hub → Núcleo: campo novo "Modelo de visão" (`openrouter_visao`), com placeholder
   `qwen/qwen3-vl-8b-instruct`. Vazio = usa o modelo local.
 - "leia" entrou no conjunto de verbos das frases diretas.
+
+## Seletores com o padrão do app e modelo correto
+
+- As listas do Hub (`<select>` nativo, cujo menu abria com o tema do Windows) viraram o
+  componente `.escolha` — botão + lista própria, igual ao seletor de modelo do chat.
+  Vale para: Cérebro do Núcleo, permissão de cada ferramenta e Personagem. Helper
+  `escolhaMenu()` em hub.js é o padrão para listas novas (regra em AGENTS.md).
+- `input.hub-nivel` ganha cursor de texto; `.escolha-lista` no Hub abre alinhada à direita.
+- Modelo da nuvem corrigido: `nvidia/nemotron-3.5-decision-8b` não serve para conversa
+  (só responde pela Decisions API). Permissões passaram a `meta-llama/llama-3.3-70b-instruct:free`.
+- Cache: `hub.js?v=2026-12-19-escolha`, `hub.css?v=2026-12-19-escolha`.

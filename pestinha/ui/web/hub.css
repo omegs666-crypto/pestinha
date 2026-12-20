@@ -137,3 +137,9 @@
 .hub-item.bloqueado { opacity: .45; }
 .hub-chave:disabled { cursor: not-allowed; }
 .hub-secao { display: block; margin: 14px 2px 6px; font: 700 12px/1 var(--fonte-num); color: var(--texto-suave, var(--texto)); }
+
+/* listas do Hub usam o componente .escolha (botão + .escolha-lista), igual ao seletor de modelo do chat;
+   <select> nativo abre um menu do Windows sem o nosso tema */
+input.hub-nivel { cursor: text; }
+.hub-item .escolha { flex: none; }
+.hub-item .escolha-lista { right: 0; left: auto; min-width: 200px; }

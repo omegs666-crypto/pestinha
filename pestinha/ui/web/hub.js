@@ -316,6 +316,45 @@
   }
 
   let ferramentasCache = null;
+  let listaAberta = null;
+  document.addEventListener('click', e => {
+    if (listaAberta && !listaAberta.closest('.escolha').contains(e.target)) {
+      listaAberta.hidden = true;
+      listaAberta = null;
+    }
+  });
+  // Padrão de lista do app: botão + lista própria (mesmo do seletor de modelo do chat).
+  // <select> nativo abre um menu do Windows que não aceita o nosso tema — não usar.
+  function escolhaMenu({ itens, valor, aoEscolher, rotulo }) {
+    const caixa = el('div', 'escolha');
+    const botao = el('button', 'escolha-botao hub-nivel');
+    botao.type = 'button';
+    if (rotulo) botao.setAttribute('aria-label', rotulo);
+    const atual = itens.find(i => i.valor === valor) || itens[0];
+    botao.textContent = atual ? atual.rotulo : '—';
+    const lista = el('ul', 'escolha-lista');
+    lista.hidden = true;
+    itens.forEach(i => {
+      const li = el('li', i.valor === valor ? 'atual' : '', i.rotulo);
+      li.addEventListener('click', e => {
+        e.stopPropagation();
+        lista.hidden = true;
+        listaAberta = null;
+        aoEscolher(i.valor);
+      });
+      lista.append(li);
+    });
+    botao.addEventListener('click', e => {
+      e.stopPropagation();
+      const abre = lista.hidden;
+      if (listaAberta) listaAberta.hidden = true;
+      lista.hidden = !abre;
+      listaAberta = abre ? lista : null;
+      botao.setAttribute('aria-expanded', String(abre));
+    });
+    caixa.append(botao, lista);
+    return caixa;
+  }
   function niveisSalvos() {
     try { return JSON.parse(estado.agente_niveis || '{}') || {}; } catch { return {}; }
   }
@@ -333,15 +372,17 @@
     const texto = el('div', 'hub-item-texto');
     texto.append(el('div', 'hub-item-titulo', 'Cérebro do Núcleo'),
                  el('small', '', 'Ollama usa os modelos do seu PC; OpenRouter usa a nuvem, com a sua chave.'));
-    const sel = el('select', 'hub-nivel');
-    sel.setAttribute('aria-label', 'Cérebro do Núcleo');
-    [['ollama', 'Ollama (local)'], ['openrouter', 'OpenRouter (nuvem)']]
-      .forEach(([v, r]) => { const o = el('option', '', r); o.value = v; o.selected = v === estado.provedor_llm; sel.append(o); });
-    sel.addEventListener('change', () => {
-      estado = { ...estado, provedor_llm: sel.value };
-      enviarDefinicao('provedor_llm', sel.value);
+    const menu = escolhaMenu({
+      itens: [{ valor: 'ollama', rotulo: 'Ollama (local)' }, { valor: 'openrouter', rotulo: 'OpenRouter (nuvem)' }],
+      valor: estado.provedor_llm,
+      rotulo: 'Cérebro do Núcleo',
+      aoEscolher: v => {
+        estado = { ...estado, provedor_llm: v };
+        enviarDefinicao('provedor_llm', v);
+        pintar();
+      },
     });
-    linha.append(texto, sel);
+    linha.append(texto, menu);
     return linha;
   }
   function linhaChaveNuvem() {
@@ -403,16 +444,19 @@
     const texto = el('div', 'hub-item-texto');
     const salvo = niveisSalvos()[f.nome] || f.nivel;
     texto.append(el('div', 'hub-item-titulo', f.nome), el('small', '', f.descricao));
-    const sel = el('select', 'hub-nivel');
-    sel.setAttribute('aria-label', `Permissão de ${f.nome}`);
-    [['livre', 'Sem perguntar'], ['pergunta_uma_vez', 'Pergunta uma vez'], ['sempre', 'Sempre pergunta']]
-      .forEach(([v, r]) => { const o = el('option', '', r); o.value = v; o.selected = v === salvo; sel.append(o); });
-    sel.addEventListener('change', () => {
-      const mapa = { ...niveisSalvos(), [f.nome]: sel.value };
-      estado = { ...estado, agente_niveis: JSON.stringify(mapa) };
-      enviarDefinicao('agente_niveis', estado.agente_niveis);
+    const menu = escolhaMenu({
+      itens: [{ valor: 'livre', rotulo: 'Sem perguntar' }, { valor: 'pergunta_uma_vez', rotulo: 'Pergunta uma vez' },
+              { valor: 'sempre', rotulo: 'Sempre pergunta' }],
+      valor: salvo,
+      rotulo: `Permissão de ${f.nome}`,
+      aoEscolher: v => {
+        const mapa = { ...niveisSalvos(), [f.nome]: v };
+        estado = { ...estado, agente_niveis: JSON.stringify(mapa) };
+        enviarDefinicao('agente_niveis', estado.agente_niveis);
+        pintar();
+      },
     });
-    linha.append(texto, sel);
+    linha.append(texto, menu);
     return linha;
   }
 
@@ -468,20 +512,17 @@
     const linha = el('div', 'hub-item hub-pet');
     const texto = el('div', 'hub-item-texto');
     texto.append(el('div', 'hub-item-titulo', item.titulo), el('small', '', item.desc));
-    const escolha = el('select');
-    escolha.setAttribute('aria-label', 'Personagem');
-    (estado.pets || []).forEach(p => {
-      const opcao = el('option', '', p.nome);
-      opcao.value = p.id;
-      opcao.selected = p.id === estado.pet_escolhido;
-      escolha.append(opcao);
+    const menu = escolhaMenu({
+      itens: (estado.pets || []).map(p => ({ valor: p.id, rotulo: p.nome })),
+      valor: estado.pet_escolhido,
+      rotulo: 'Personagem',
+      aoEscolher: v => {
+        estado = { ...estado, pet_escolhido: v };
+        enviarDefinicao('pet', v);
+        pintar();
+      },
     });
-    escolha.addEventListener('change', () => {
-      estado = { ...estado, pet_escolhido: escolha.value };
-      enviarDefinicao('pet', escolha.value);
-      pintar();
-    });
-    linha.append(texto, escolha);
+    linha.append(texto, menu);
     return linha;
   }
 
