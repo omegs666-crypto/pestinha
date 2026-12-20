@@ -19,6 +19,22 @@ def normalizar(texto):
     return " ".join(re.sub(r"[^a-z0-9]+", " ", base).split())
 
 
+def _unicos_por_runtime_id(elementos):
+    """Remove nós repetidos pelo provedor WebView sem colapsar controles/contactos distintos."""
+    vistos = set()
+    unicos = []
+    for item in elementos:
+        try:
+            runtime_id = tuple(item[2].GetRuntimeId())
+        except Exception:
+            unicos.append(item)
+            continue
+        if runtime_id not in vistos:
+            vistos.add(runtime_id)
+            unicos.append(item)
+    return unicos
+
+
 class _WhatsAppUI:
     """Adaptador UIA privado. Sem coordenadas ou teclas globais: só padrões e nomes acessíveis."""
 
@@ -82,7 +98,7 @@ class _WhatsAppUI:
                 resultado.append((int(item.CurrentControlType), str(item.CurrentName or "").strip(), item))
             except Exception:
                 continue
-        return resultado
+        return _unicos_por_runtime_id(resultado)
 
     def _iniciar_uia(self):
         if not self.hwnd:

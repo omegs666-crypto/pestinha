@@ -106,6 +106,21 @@ def test_adaptador_usa_a_fabrica_uia_do_modulo_tela(monkeypatch):
     assert ui.uia is uia_falsa
 
 
+def test_uia_remove_apenas_copias_do_mesmo_runtime_id():
+    class Elemento:
+        def __init__(self, runtime_id):
+            self.runtime_id = runtime_id
+
+        def GetRuntimeId(self):
+            return self.runtime_id
+
+    primeiro, copia, mesmo_nome_outro_contato = Elemento([1, 2]), Elemento([1, 2]), Elemento([1, 3])
+    controles = [(50007, "Ana Silva", primeiro), (50007, "Ana Silva", copia),
+                 (50007, "Ana Silva", mesmo_nome_outro_contato)]
+    unicos = whatsapp._unicos_por_runtime_id(controles)
+    assert unicos == [controles[0], controles[2]]
+
+
 def test_enviar_reconfere_conversa_e_rascunho_antes_de_clicar():
     ui = UIWhatsappFalsa()
     assert whatsapp.preparar("Ana", "Texto aprovado", ui=ui)["status"] == "pronto"

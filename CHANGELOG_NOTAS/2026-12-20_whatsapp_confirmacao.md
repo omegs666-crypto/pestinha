@@ -14,8 +14,9 @@
   - Não grava mensagem nem contato em log/auditoria.
 - `ilha.js`: o botão de confirmação se oculta quando qualquer aviso não é confirmável, evitando botão
   antigo visível após expiração/cancelamento. Cache `2026-12-20-whatsapp-confirmar`.
-- Testes `tests/test_whatsapp.py`: 17 testes de seleção, rascunho, confirmação, recusa de envio por voz,
+- Testes `tests/test_whatsapp.py`: 18 testes de seleção, rascunho, confirmação, recusa de envio por voz,
   cancelamento, expiração, concorrência e invalidação; todos os testes simulam UIA e nunca enviam mensagem.
-- Validação local read-only: janela do WhatsApp Desktop encontrada; está na tela de boas-vindas e não
-  expõe campo de busca de contatos. Portanto a seleção real de contato não pôde ser validada nesta sessão;
-  nesse estado, o Núcleo avisa e não escreve nem envia nada.
+- Validação local read-only após o usuário abrir o WhatsApp: a UIA entregava sete cópias do mesmo campo
+  de busca, com Runtime ID idêntico. A exigência anterior de um único nó recusava a tela. O adaptador agora
+  deduplica somente pelo Runtime ID; o campo de busca foi localizado. O campo de mensagem ainda não existe
+  antes de uma conversa ser escolhida, como esperado. Não pesquisei contato, não escrevi rascunho e não enviei.
