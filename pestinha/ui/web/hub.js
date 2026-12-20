@@ -324,8 +324,63 @@
     if (!ferramentasCache && ponte) {
       ponte.agente_ferramentas(j => { ferramentasCache = JSON.parse(j); pintar(); });
     }
-    const linhas = (ferramentasCache || []).map(linhaNivel);
-    lista.replaceChildren(...(linhas.length ? linhas : [el('small', '', 'Carregando as ferramentas do Núcleo…')]));
+    const linhas = [linhaProvedor(), linhaChaveNuvem(), linhaModeloNuvem(),
+                    ...(ferramentasCache || []).map(linhaNivel)];
+    lista.replaceChildren(...linhas);
+  }
+  function linhaProvedor() {
+    const linha = el('div', 'hub-item ligado');
+    const texto = el('div', 'hub-item-texto');
+    texto.append(el('div', 'hub-item-titulo', 'Cérebro do Núcleo'),
+                 el('small', '', 'Ollama usa os modelos do seu PC; OpenRouter usa a nuvem, com a sua chave.'));
+    const sel = el('select', 'hub-nivel');
+    sel.setAttribute('aria-label', 'Cérebro do Núcleo');
+    [['ollama', 'Ollama (local)'], ['openrouter', 'OpenRouter (nuvem)']]
+      .forEach(([v, r]) => { const o = el('option', '', r); o.value = v; o.selected = v === estado.provedor_llm; sel.append(o); });
+    sel.addEventListener('change', () => {
+      estado = { ...estado, provedor_llm: sel.value };
+      enviarDefinicao('provedor_llm', sel.value);
+    });
+    linha.append(texto, sel);
+    return linha;
+  }
+  function linhaChaveNuvem() {
+    const linha = el('div', 'hub-item ligado');
+    const texto = el('div', 'hub-item-texto');
+    texto.append(el('div', 'hub-item-titulo', 'Chave do OpenRouter'),
+                 el('small', '', estado.openrouter_key_set
+                   ? 'Chave salva. Cole outra para trocar.'
+                   : 'Cole a chave (sk-or-…). Ela fica só no seu PC.'));
+    const caixa = el('input', 'hub-nivel');
+    caixa.type = 'password';
+    caixa.placeholder = 'sk-or-…';
+    const botao = el('button', 'hub-nivel', 'Salvar');
+    botao.addEventListener('click', () => {
+      const valor = caixa.value.trim();
+      if (!valor) return;
+      ponte.hub_definir('openrouter_key', valor);
+      estado = { ...estado, openrouter_key_set: true };
+      caixa.value = '';
+      pintar();
+    });
+    linha.append(texto, caixa, botao);
+    return linha;
+  }
+  function linhaModeloNuvem() {
+    const linha = el('div', 'hub-item ligado');
+    const texto = el('div', 'hub-item-texto');
+    texto.append(el('div', 'hub-item-titulo', 'Modelo da nuvem'),
+                 el('small', '', 'Nome do modelo no OpenRouter (ex.: openrouter/auto).'));
+    const caixa = el('input', 'hub-nivel');
+    caixa.type = 'text';
+    caixa.value = estado.openrouter_modelo || '';
+    caixa.placeholder = 'openrouter/auto';
+    caixa.addEventListener('change', () => {
+      estado = { ...estado, openrouter_modelo: caixa.value.trim() };
+      enviarDefinicao('openrouter_modelo', caixa.value.trim());
+    });
+    linha.append(texto, caixa);
+    return linha;
   }
   function linhaNivel(f) {
     const linha = el('div', 'hub-item ligado');

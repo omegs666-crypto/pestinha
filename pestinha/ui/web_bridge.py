@@ -60,7 +60,8 @@ PERGUNTA_TELA = ("Descreva o que está visível nesta tela em português do Bras
 HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_historico", "ilha_midia",
               "ilha_relogio", "ilha_mascote", "ilha_ocultar_sozinha", "ilha_estilo", "compacta_abas",
               "home_atalhos", "ativo", "inicio_windows", "pet", "travessuras", "memes", "fotos", "bilhetes",
-              "cutucar", "carinho", "arrastar", "pousar_janelas", "escuta_jorge", "agente_niveis"}
+              "cutucar", "carinho", "arrastar", "pousar_janelas", "escuta_jorge", "agente_niveis",
+              "provedor_llm", "openrouter_key", "openrouter_modelo", "openrouter_visao"}
 ABAS_COMPACTA = ("musica", "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
                  "controles", "tempo", "tarefas", "ferramentas", "notificacoes")
 ATALHOS_INICIO = ("monitor", "som", "grade", "fluxos", "cerebro", "painel", "neural", "chat", "musica",
@@ -974,6 +975,10 @@ class Ponte(QObject):
             "home_atalhos": self._atalhos_inicio(),
             "ativo": bool(self.app.perms.get("ativo", True)),
             "agente_niveis": str(self.app.perms.get("agente_niveis", "") or "")[:4000],
+            "provedor_llm": "openrouter" if self.app.perms.get("provedor_llm") == "openrouter" else "ollama",
+            "openrouter_key_set": bool(str(self.app.perms.get("openrouter_key") or "").strip()),
+            "openrouter_modelo": str(self.app.perms.get("openrouter_modelo") or "")[:120],
+            "openrouter_visao": str(self.app.perms.get("openrouter_visao") or "")[:120],
             "inicio_windows": self._inicio_windows(),
             "pet_escolhido": str(self.app.perms.get("pet", "bryan"))[:40],
             "pets": self._pets(),
@@ -1121,6 +1126,10 @@ class Ponte(QObject):
             dados = json.loads(str(valor)) if str(valor).strip() else {}
             limpos = {k: v for k, v in dados.items() if k in validos and v in NIVEIS_AGENTE} if isinstance(dados, dict) else {}
             self.app.apply_perms({"agente_niveis": json.dumps(limpos, ensure_ascii=False)})
+        elif chave == "provedor_llm":
+            self.app.apply_perms({"provedor_llm": "openrouter" if str(valor) == "openrouter" else "ollama"})
+        elif chave in {"openrouter_key", "openrouter_modelo", "openrouter_visao"}:
+            self.app.apply_perms({chave: str(valor)[:200]})
         elif chave == "ilha_estilo":
             self.app.apply_perms({"ilha_estilo": "compacta" if str(valor) == "compacta" else "classica"})
         elif chave == "pet":
@@ -1394,7 +1403,13 @@ class Ponte(QObject):
         self._consultar_modelo(prompt_plano(comando, registro), self.plano_pronto, comando)
 
     def _consultar_modelo(self, mensagens, sinal, comando):
-        modelo = escolher_modelo(self._modelos, self._modelo_preferido)
+        from ..mind import nuvem
+        provedor = str(self.app.perms.get("provedor_llm", "ollama"))
+        chave_api = nuvem.chave(self.app.perms) if provedor == "openrouter" else ""
+        if chave_api:
+            modelo = str(self.app.perms.get("openrouter_modelo") or "openrouter/auto")
+        else:
+            modelo = escolher_modelo(self._modelos, self._modelo_preferido)
         if self.offline or not modelo:
             return sinal.emit(comando, "")
 
@@ -1403,10 +1418,13 @@ class Ponte(QObject):
             import urllib.request
             from ..mind.ollama_local import OLLAMA_HOST
             try:
-                corpo = _json.dumps({"model": modelo, "messages": mensagens, "stream": False, "format": "json"}).encode("utf-8")
-                pedido = urllib.request.Request(f"{OLLAMA_HOST}/api/chat", data=corpo, headers={"Content-Type": "application/json"})
-                with urllib.request.urlopen(pedido, timeout=60) as resposta:
-                    texto = _json.loads(resposta.read().decode("utf-8")).get("message", {}).get("content", "")
+                if chave_api:
+                    texto = nuvem.chat(mensagens, modelo, chave_api)
+                else:
+                    corpo = _json.dumps({"model": modelo, "messages": mensagens, "stream": False, "format": "json"}).encode("utf-8")
+                    pedido = urllib.request.Request(f"{OLLAMA_HOST}/api/chat", data=corpo, headers={"Content-Type": "application/json"})
+                    with urllib.request.urlopen(pedido, timeout=60) as resposta:
+                        texto = _json.loads(resposta.read().decode("utf-8")).get("message", {}).get("content", "")
             except Exception as erro:
                 log_module.log(f"[nucleo] escolha de ação falhou: {type(erro).__name__}")
                 texto = ""
@@ -1545,19 +1563,34 @@ class Ponte(QObject):
         return f"Anotei: {anotacao}."
 
     def _ver_tela(self):
-        """Tira o print e pede ao modelo com visão; a descrição chega depois no chat."""
+        """Tira o print e pede ao modelo com visão; a descrição chega depois no chat.
+
+        Com provedor "openrouter" e chave salva, o print vai para o modelo de visão da nuvem
+        (openrouter_visao ou openrouter_modelo). Sem isso, usa o modelo local (qwen3-vl).
+        """
+        from ..mind import nuvem
         from ..sense import tela
-        visao = [m for m in self._modelos if any(k in m.lower() for k in ("-vl", ":vl", "llava", "vision", "gemma3"))]
-        if not visao:
-            return "Não tenho um modelo com visão instalado. Instale o qwen3-vl para eu ver a tela."
-        modelo = sorted(visao, key=lambda m: 0 if "qwen3-vl" in m else 1)[0]
+        chave_api = nuvem.chave(self.app.perms) if str(self.app.perms.get("provedor_llm")) == "openrouter" else ""
+        modelo_nuvem = str(self.app.perms.get("openrouter_visao") or
+                           self.app.perms.get("openrouter_modelo") or "")
+        local = not (chave_api and modelo_nuvem)
+        if local:
+            visao = [m for m in self._modelos if any(k in m.lower() for k in ("-vl", ":vl", "llava", "vision", "gemma3"))]
+            if not visao:
+                return "Não tenho um modelo com visão instalado. Instale o qwen3-vl para eu ver a tela."
+            modelo = sorted(visao, key=lambda m: 0 if "qwen3-vl" in m else 1)[0]
+        else:
+            modelo = modelo_nuvem
         png = tela.capturar_png()
         if not png:
             return "Não consegui capturar a tela."
 
         def trabalhar():
             try:
-                texto = tela.descrever_com_visao(modelo, PERGUNTA_TELA, png)
+                if local:
+                    texto = tela.descrever_com_visao(modelo, PERGUNTA_TELA, png)
+                else:
+                    texto = nuvem.visao(PERGUNTA_TELA, png, modelo, chave_api)
             except Exception as erro:
                 log_module.log(f"[nucleo] visão falhou: {type(erro).__name__}")
                 texto = "Não consegui olhar a tela agora."
@@ -1579,7 +1612,29 @@ class Ponte(QObject):
             return {}
         return dados if isinstance(dados, dict) else {}
 
+    def _apis_agente(self, cfg):
+        """Ferramentas de dados externos; a falha de rede vira resposta amigável."""
+        from ..automacao import apis_externas
+        acao = cfg["acao"]
+        try:
+            if acao == "clima":
+                return apis_externas.clima(cfg.get("cidade"))
+            if acao == "cotacao":
+                return apis_externas.cotacao(cfg.get("moeda", "USD"))
+            if acao == "noticias":
+                return apis_externas.noticias()
+            if acao == "web_pesquisar":
+                return apis_externas.pesquisar(cfg.get("termo"))
+            return apis_externas.http_pedir(cfg.get("url"), cfg.get("metodo", "GET"))
+        except Exception as erro:
+            log_module.log(f"[nucleo] api externa {acao} falhou: {type(erro).__name__}")
+            return "Sem internet ou o serviço não respondeu agora."
+
     def _executar_cfg_plano(self, cfg):
+        if cfg.get("acao") in ("clima", "cotacao", "noticias", "web_pesquisar", "http_pedir"):
+            texto = self._apis_agente(cfg)
+            self._registrar_auditoria(cfg, texto)
+            return texto
         if cfg.get("acao") in ("tela_clicar", "tela_digitar"):
             from ..sense import tela
             hwnd, _titulo, _processo = tela.janela_ativa()

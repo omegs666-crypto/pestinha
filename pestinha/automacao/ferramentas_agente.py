@@ -110,6 +110,17 @@ MAPA_ACOES = {
                        lambda args: {"acao": "clipboard_ler"}),
     "tarefa_encerrar": ("tarefa_encerrar", "Encerra um programa ou processo pelo nome.", "sempre",
                         lambda args: {"acao": "tarefa_encerrar", "nome": str(args.get("nome", ""))[:80]}),
+    "clima": ("clima", "Mostra o tempo agora numa cidade (internet, Open-Meteo).", "livre",
+              lambda args: {"acao": "clima", "cidade": str(args.get("cidade", ""))[:80]}),
+    "cotacao": ("cotacao", "Mostra quanto vale uma moeda em reais (USD, EUR, BTC...).", "livre",
+                lambda args: {"acao": "cotacao", "moeda": str(args.get("moeda", "USD"))[:6]}),
+    "noticias": ("noticias", "Lê as manchetes do G1.", "livre",
+                 lambda args: {"acao": "noticias"}),
+    "web_pesquisar": ("web_pesquisar", "Pesquisa um termo na internet (resposta instantânea).", "livre",
+                      lambda args: {"acao": "web_pesquisar", "termo": str(args.get("termo", ""))[:200]}),
+    "http_pedir": ("http_pedir", "Chama um endereço de API http(s) que você indicar.", "sempre",
+                   lambda args: {"acao": "http_pedir", "url": str(args.get("url", ""))[:400],
+                                 "metodo": str(args.get("metodo", "GET"))[:6]}),
     "hub_alternar": ("hub_alternar", "Liga ou desliga uma função do Hub.", "pergunta_uma_vez",
                      lambda args: {"acao": "hub_alternar", "funcao": args.get("funcao"),
                                    "valor": "true" if args.get("valor") in (True, "true") else "false"}),
@@ -126,10 +137,21 @@ def construir_registro_completo(ponte, executor, niveis=None):
 
 
 def plano_do_modelo(texto):
-    """JSON {"passos": [...]} do modelo → lista de passos; formato ruim vira lista vazia."""
+    """JSON {"passos": [...]} do modelo → lista de passos; formato ruim vira lista vazia.
+
+    Modelos de nuvem costumam embrulhar o JSON em cercas ```json ou num texto à volta:
+    tiro a cerca e fico com o primeiro { até o último }.
+    """
     import json
+    import re
+    bruto = str(texto).strip()
+    if "```" in bruto:
+        bruto = re.sub(r"```[a-zA-Z]*", "", bruto).strip()
+    if not bruto.startswith("{"):
+        ini, fim = bruto.find("{"), bruto.rfind("}")
+        bruto = bruto[ini:fim + 1] if 0 <= ini < fim else bruto
     try:
-        dados = json.loads(str(texto))
+        dados = json.loads(bruto)
     except (ValueError, TypeError):
         return []
     passos = dados.get("passos") if isinstance(dados, dict) else None
@@ -212,4 +234,21 @@ def ferramenta_direta(comando):
         return [{"ferramenta": "clipboard_ler", "args": {}}]
     if "prateleira" in conjunto and not conjunto & {"guarda", "coloca", "adiciona", "bota", "poe"}:
         return [{"ferramenta": "prateleira_ler", "args": {}}]
+    if conjunto & {"clima", "previsao", "temperatura", "chuva", "chover", "graus"}:
+        for sep in (" em ", " no ", " na ", " de ", " para ", " pra "):
+            if sep in texto:
+                return [{"ferramenta": "clima", "args": {"cidade": texto.rsplit(sep, 1)[-1].strip()}}]
+        return [{"ferramenta": "clima", "args": {"cidade": ""}}]
+    if conjunto & {"cotacao", "cambio", "dolar", "dolares", "euro", "euros", "bitcoin"}:
+        moeda = "EUR" if conjunto & {"euro", "euros"} else "BTC" if "bitcoin" in conjunto else "USD"
+        return [{"ferramenta": "cotacao", "args": {"moeda": moeda}}]
+    if conjunto & {"noticias", "noticia", "manchetes", "jornal"}:
+        return [{"ferramenta": "noticias", "args": {}}]
+    if conjunto & {"pesquisa", "pesquise", "procura", "procure", "busque"} and \
+            conjunto & {"internet", "web", "online", "google", "net"}:
+        paradas = {"pesquisa", "pesquise", "procura", "procure", "busca", "busque", "na", "no",
+                   "internet", "web", "online", "google", "net", "por", "sobre", "o", "a",
+                   "para", "pra", "me"}
+        termo = " ".join(w for w in palavras if w not in paradas)
+        return [{"ferramenta": "web_pesquisar", "args": {"termo": termo}}] if termo else None
     return None
