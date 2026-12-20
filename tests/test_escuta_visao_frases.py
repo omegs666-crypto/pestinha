@@ -57,13 +57,15 @@ def test_ilha_mostra_o_modo_escuta_com_barras_ciano():
 # ----- frases: o que o usuário fala vira a ferramenta certa -----
 
 PARES = [
-    ("veja minha tela", "tela_ler"),
-    ("olha minha tela", "tela_ler"),
-    ("o que tem na tela", "tela_ler"),
-    ("o que está na tela?", "tela_ler"),
-    ("o que eu estou vendo", "tela_ler"),
-    ("o que você vê", "tela_ler"),
-    ("mostra a janela", "tela_ler"),
+    ("veja minha tela", "tela_ver"),
+    ("olha minha tela", "tela_ver"),
+    ("o que tem na tela", "tela_ver"),
+    ("o que está na tela?", "tela_ver"),
+    ("o que eu estou vendo", "tela_ver"),
+    ("o que você vê", "tela_ver"),
+    ("mostra a janela", "tela_ver"),
+    ("leia os botões da janela", "tela_ler"),
+    ("quais campos tem na tela", "tela_ler"),
     ("lê minhas notas", "notas_ler"),
     ("mostra minhas notas", "notas_ler"),
     ("quais notificações eu tenho", "notificacoes_ler"),
@@ -104,10 +106,16 @@ def test_veja_minha_tela_nao_vai_ao_modelo_de_conversa(tmp_path, monkeypatch):
 
 # ----- visão: a tela inteira vai para o modelo com visão -----
 
-def test_tela_ver_sem_modelo_de_visao_avisa(tmp_path):
+def test_tela_ver_sem_modelo_de_visao_resume_a_estrutura_no_chat(tmp_path, monkeypatch):
     app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
     ponte._modelos = ["qwen2.5:3b"]
-    assert "visão" in ponte._executar_cfg_plano({"acao": "tela_ver"}).lower()
+    monkeypatch.setattr(tela, "janela_ativa", lambda: (0, "Bloco de Notas", "notepad"))
+    monkeypatch.setattr(tela, "ler_janela",
+                        lambda hwnd: [{"tipo": "documento", "nome": "", "valor": "comprar pão"}])
+    perguntas = []
+    monkeypatch.setattr(ponte, "_perguntar_jorge", lambda pergunta, **kw: perguntas.append(pergunta))
+    assert ponte._executar_cfg_plano({"acao": "tela_ver"}) == "Descrevi no chat."
+    assert perguntas and "comprar pão" in perguntas[0]
     ponte.shutdown()
 
 

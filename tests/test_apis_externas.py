@@ -140,7 +140,7 @@ def test_ferramenta_direta_reconhece_pedidos_de_internet():
     busca = ferramenta_direta("pesquisa receita de bolo na internet")
     assert busca[0]["ferramenta"] == "web_pesquisar" and "bolo" in busca[0]["args"]["termo"]
     # frases antigas continuam valendo
-    assert ferramenta_direta("veja minha tela")[0]["ferramenta"] == "tela_ler"
+    assert ferramenta_direta("veja minha tela")[0]["ferramenta"] == "tela_ver"
 
 
 def test_plano_do_modelo_aceita_json_com_cerca_de_markdown():
@@ -181,6 +181,19 @@ def test_consultar_modelo_sem_chave_cai_no_ollama(tmp_path, monkeypatch):
     ponte._consultar_modelo([{"role": "user", "content": "oi"}], _SinalFalso(lambda c, t: chegou.append(t)), "cmd")
     assert chegou == ["{}"]
     assert "11434" in chamada["url"]
+    ponte.shutdown()
+
+
+def test_pesquisa_sem_resposta_pergunta_ao_modelo(tmp_path, monkeypatch):
+    from tests.test_jorge_voz import _ponte_com_fluxo
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    perguntas = []
+    monkeypatch.setattr(ponte, "_perguntar_jorge", lambda pergunta, **kw: perguntas.append(pergunta))
+    monkeypatch.setattr("pestinha.automacao.apis_externas.pesquisar",
+                        lambda termo, **kw: "A pesquisa instantânea não achou nada. Tente de outro jeito.")
+    resposta = ponte._apis_agente({"acao": "web_pesquisar", "termo": "melhor pizza de curitiba"})
+    assert "perguntei ao modelo" in resposta
+    assert perguntas == ["melhor pizza de curitiba"]
     ponte.shutdown()
 
 

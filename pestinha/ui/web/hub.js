@@ -324,7 +324,7 @@
     if (!ferramentasCache && ponte) {
       ponte.agente_ferramentas(j => { ferramentasCache = JSON.parse(j); pintar(); });
     }
-    const linhas = [linhaProvedor(), linhaChaveNuvem(), linhaModeloNuvem(),
+    const linhas = [linhaProvedor(), linhaChaveNuvem(), linhaModeloNuvem(), linhaVisaoNuvem(),
                     ...(ferramentasCache || []).map(linhaNivel)];
     lista.replaceChildren(...linhas);
   }
@@ -378,6 +378,22 @@
     caixa.addEventListener('change', () => {
       estado = { ...estado, openrouter_modelo: caixa.value.trim() };
       enviarDefinicao('openrouter_modelo', caixa.value.trim());
+    });
+    linha.append(texto, caixa);
+    return linha;
+  }
+  function linhaVisaoNuvem() {
+    const linha = el('div', 'hub-item ligado');
+    const texto = el('div', 'hub-item-texto');
+    texto.append(el('div', 'hub-item-titulo', 'Modelo de visão'),
+                 el('small', '', 'Modelo da nuvem que enxerga imagens. Vazio = usa o qwen3-vl do seu PC.'));
+    const caixa = el('input', 'hub-nivel');
+    caixa.type = 'text';
+    caixa.value = estado.openrouter_visao || '';
+    caixa.placeholder = 'qwen/qwen3-vl-8b-instruct';
+    caixa.addEventListener('change', () => {
+      estado = { ...estado, openrouter_visao: caixa.value.trim() };
+      enviarDefinicao('openrouter_visao', caixa.value.trim());
     });
     linha.append(texto, caixa);
     return linha;

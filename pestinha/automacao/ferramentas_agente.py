@@ -222,10 +222,10 @@ def ferramenta_direta(comando):
         nome = [w for w in palavras[1:] if w not in {"em", "no", "na", "o", "a", "botao", "de", "do", "da"}]
         return [{"ferramenta": "tela_clicar", "args": {"nome": " ".join(nome)}}] if nome else None
     if conjunto & {"tela", "janela", "vejo", "vendo", "escrito"} and conjunto & {
-            "veja", "olha", "olhe", "ve", "ver", "mostra", "mostre", "le", "descreve", "descreva", "tem", "esta",
+            "veja", "olha", "olhe", "ve", "ver", "mostra", "mostre", "le", "leia", "descreve", "descreva", "tem", "esta",
             "aberto", "abertos", "vendo", "vejo"} or "o que voce ve" in texto or "o que vc ve" in texto:
-        descrever = conjunto & {"descreve", "descreva", "descricao", "imagem", "foto", "visual"}
-        return [{"ferramenta": "tela_ver" if descrever else "tela_ler", "args": {}}]
+        estrutura = conjunto & {"botoes", "botao", "elementos", "campos", "estrutura", "controles", "itens"}
+        return [{"ferramenta": "tela_ler" if estrutura else "tela_ver", "args": {}}]
     if "notificacoes" in conjunto or "notificacao" in conjunto:
         return [{"ferramenta": "notificacoes_ler", "args": {}}]
     if "notas" in conjunto and conjunto & {"le", "mostra", "mostre", "quais", "minhas", "ver", "veja", "tem"}:

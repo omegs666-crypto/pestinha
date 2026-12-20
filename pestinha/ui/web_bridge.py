@@ -1576,9 +1576,12 @@ class Ponte(QObject):
         if local:
             visao = [m for m in self._modelos if any(k in m.lower() for k in ("-vl", ":vl", "llava", "vision", "gemma3"))]
             if not visao:
-                if chave_api:
-                    return "Não tenho um modelo com visão configurado. Escolha um no Hub (Modelo de visão) ou instale o qwen3-vl."
-                return "Não tenho um modelo com visão instalado. Instale o qwen3-vl para eu ver a tela."
+                # Sem modelo de visão: leio a estrutura da janela e peço ao modelo de
+                # conversa que resuma em prosa — a lista crua de elementos é difícil de ler.
+                hwnd, titulo, processo = tela.janela_ativa()
+                estrutura = tela.resumir(tela.ler_janela(hwnd), titulo, processo)
+                self._perguntar_jorge("Resuma em duas frases o que está nesta janela: " + estrutura)
+                return "Descrevi no chat."
             modelo = sorted(visao, key=lambda m: 0 if "qwen3-vl" in m else 1)[0]
         else:
             modelo = modelo_nuvem
@@ -1625,7 +1628,12 @@ class Ponte(QObject):
             if acao == "noticias":
                 return apis_externas.noticias()
             if acao == "web_pesquisar":
-                return apis_externas.pesquisar(cfg.get("termo"))
+                resposta = apis_externas.pesquisar(cfg.get("termo"))
+                if "não achou" in resposta.lower():
+                    # A resposta instantânea cobre pouco: o modelo responde pelo que sabe.
+                    self._perguntar_jorge(str(cfg.get("termo") or ""))
+                    return "Não achei resposta instantânea — perguntei ao modelo; a resposta chega no chat."
+                return resposta
             return apis_externas.http_pedir(cfg.get("url"), cfg.get("metodo", "GET"))
         except Exception as erro:
             log_module.log(f"[nucleo] api externa {acao} falhou: {type(erro).__name__}")

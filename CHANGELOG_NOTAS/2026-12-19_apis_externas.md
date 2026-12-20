@@ -27,3 +27,16 @@
   Cache: `hub.js?v=2026-12-19-nuvem`.
 - Testes: `tests/test_apis_externas.py` (14 testes, rede simulada); suítes de voz,
   intenção, agente e ilha passam; só falha o teste de arrasto da grade (WebEngine).
+
+## Melhorias após o uso real
+
+- Frases de tela ("veja minha tela", "o que está na tela") agora usam `tela_ver` (modelo
+  com visão, resposta em prosa) por padrão. A lista crua de elementos (`tela_ler`) só sai
+  quando você pede estrutura: "leia os botões da janela", "quais campos tem na tela".
+- Sem nenhum modelo de visão disponível, `tela_ver` não devolve mais erro: lê a estrutura
+  da janela e pede ao modelo de conversa um resumo em duas frases, que chega no chat.
+- `web_pesquisar`: quando a resposta instantânea não acha nada, o Núcleo repassa o termo
+  ao modelo de conversa e a resposta chega no chat (em vez de ficar sem resposta).
+- Hub → Núcleo: campo novo "Modelo de visão" (`openrouter_visao`), com placeholder
+  `qwen/qwen3-vl-8b-instruct`. Vazio = usa o modelo local.
+- "leia" entrou no conjunto de verbos das frases diretas.
