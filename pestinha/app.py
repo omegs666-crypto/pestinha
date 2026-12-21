@@ -224,6 +224,8 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
                     "dormindo": False, "fugas": self.castigo.vitorias["fugir"],
                     "emocao": None}
         self.ilha = criar_ilha(self)                # ilha no topo: WebEngine (Coucou) ou nativa como fallback
+        self.dock = None                            # faixa de apps (H) — criada quando dock_ativo liga
+        self._sincronizar_dock()
         self.busca_hotkey = None
         abrir_busca = getattr(self.ilha, "abrir_busca", None)
         if callable(abrir_busca):

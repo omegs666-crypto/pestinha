@@ -70,6 +70,12 @@ DEFAULT_PERMISSIONS = {
     "openrouter_modelo": "openrouter/free",  # rota grátis; outros IDs precisam terminar em :free
     "openrouter_visao": "",          # modelo da nuvem com visão; vazio = tenta o local (qwen3-vl)
     "whatsapp_transporte": "desktop",  # "desktop" (UIA visível) ou "web" experimental com sessão persistente
+    "dock_ativo": False,         # faixa de apps estilo macOS/Linux (fixados + janelas abertas)
+    "dock_posicao": "rodape",    # "rodape" centralizado, "rodape-cheio" largura total, "lateral" direita
+    "dock_zoom": True,           # ícones crescem sob o cursor (efeito macOS)
+    "dock_widgets": True,        # hora, data e mídia na ponta da faixa
+    "dock_esconder_taskbar": False,  # opt-in: esconde a taskbar do Windows enquanto o dock está ativo
+    "dock_fixados": "[]",        # JSON: [{"caminho","nome"}] — apps fixados no dock
     "ilha": False,             # ilha interativa no topo da tela (estilo Coucou): espreita e expande em pills
     "ilha_web": True,          # usa a ilha em WebEngine (ui/web); False ou sem WebEngine = ilha nativa Qt
     "ilha_solo": False,        # um persona só: dorme na ilha até ser puxado para fora; cansado, ele volta

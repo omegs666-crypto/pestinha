@@ -21,7 +21,9 @@ body { font: 500 12px/1.4 var(--fonte); color: var(--texto); -webkit-font-smooth
   background: var(--vidro);
   backdrop-filter: blur(18px) saturate(1.2);
   box-shadow: inset 0 0 0 1px var(--fio), 0 14px 34px rgba(0, 0, 0, .55);
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
 }
+#faixa::-webkit-scrollbar { display: none; }
 #faixa.cheio { border-radius: 0; padding: 4px 8px; }
 #faixa.lateral { flex-direction: column; width: 100%; height: auto; padding: 10px 6px; }
 

@@ -267,3 +267,71 @@ def test_hub_definir_dock_chaves(monkeypatch, tmp_path):
     assert estados and "dock_ativo" in json.loads(estados[-1])
     assert json.loads(estados[-1])["dock_ativo"] is True
     ponte.shutdown()
+
+
+# ------------------------------------------------------ app wiring (sessão)
+
+from pestinha.controle.sessao import SessaoMixin
+import pestinha.controle.sessao as sessao_mod
+
+
+def _app_dock(monkeypatch, dock_ativo=False, esconder=False):
+    criados, destruidos = [], []
+    restauradas = []
+
+    class DockFalso:
+        def __init__(self, app):
+            self.app = app
+            self.ponte = SimpleNamespace(iniciar=lambda: None)
+            criados.append(self)
+
+        def show(self):
+            pass
+
+        def shutdown(self):
+            destruidos.append(self)
+
+        def reposicionar(self):
+            pass
+
+    import pestinha.ui.web_dock as wd
+    monkeypatch.setattr(wd, "WebDock", DockFalso, raising=False)
+    monkeypatch.setattr(sessao_mod.plataforma, "restaurar_taskbar",
+                        lambda: restauradas.append(1) or True)
+    monkeypatch.setattr(sessao_mod.plataforma, "esconder_taskbar", lambda: True)
+    app = SimpleNamespace(
+        perms={"dock_ativo": dock_ativo, "dock_esconder_taskbar": esconder},
+        dock=None)
+    return app, criados, destruidos, restauradas
+
+
+def test_sincronizar_dock_cria_e_destroi(monkeypatch):
+    app, criados, destruidos, restauradas = _app_dock(monkeypatch)
+    SessaoMixin._sincronizar_dock(app)
+    assert criados == [] and app.dock is None      # desligado: nada cria
+
+    app.perms["dock_ativo"] = True
+    SessaoMixin._sincronizar_dock(app)
+    assert len(criados) == 1 and app.dock is criados[0]
+
+    app.perms["dock_ativo"] = False
+    SessaoMixin._sincronizar_dock(app)
+    assert destruidos == criados and app.dock is None
+    assert restauradas                             # desligar sempre restaura taskbar
+
+
+def test_sincronizar_dock_esconde_taskbar_so_com_dock(monkeypatch):
+    escondidas = []
+    app, criados, destruidos, restauradas = _app_dock(
+        monkeypatch, dock_ativo=True, esconder=True)
+    import pestinha.controle.sessao as sm
+    monkeypatch.setattr(sm.plataforma, "esconder_taskbar",
+                        lambda: escondidas.append(1) or True)
+    SessaoMixin._sincronizar_dock(app)
+    assert escondidas == [1]
+
+    # opt-in sem dock ativo NÃO esconde a taskbar
+    escondidas.clear()
+    app.perms["dock_ativo"] = False
+    SessaoMixin._sincronizar_dock(app)
+    assert escondidas == [] and restauradas

@@ -12,7 +12,7 @@ from ..log import log
 import time
 from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
-from .. import config, store
+from .. import config, store, plataforma
 from ..ui.ui import SettingsDialog
 
 
@@ -41,6 +41,36 @@ class SessaoMixin:
         st.allow_poke = self.perms["cutucar"]
         self._atualizar_parada()
         self.update_visibility()
+        self._sincronizar_dock()
+
+    def _sincronizar_dock(self):
+        """dock_ativo cria a WebDock; desligar destrói. A taskbar só fica escondida
+        enquanto dock ativo + opt-in — qualquer outra combinação restaura (idempotente)."""
+        if not hasattr(self, "dock"):
+            return                          # ainda em __init__, antes da ilha existir
+        ativo = bool(self.perms.get("dock_ativo"))
+        if ativo and self.dock is None:
+            try:
+                from ..ui.web_dock import WebDock
+                self.dock = WebDock(self)
+                self.dock.show()
+                self.dock.ponte.iniciar()
+            except Exception as error:
+                log(f"[dock] não deu para criar: {error}")
+                self.dock = None
+                self.perms["dock_ativo"] = False
+        elif not ativo and self.dock is not None:
+            try:
+                self.dock.shutdown()
+            except Exception as error:
+                log(f"[dock] erro ao encerrar: {error}")
+            self.dock = None
+        if ativo and self.dock is not None and self.perms.get("dock_esconder_taskbar"):
+            plataforma.esconder_taskbar()
+        else:
+            plataforma.restaurar_taskbar()
+        if self.dock is not None:
+            self.dock.reposicionar()
 
     def floats_allowed(self):
         """Painéis sempre na tela: só no modo teste."""
@@ -229,6 +259,14 @@ class SessaoMixin:
             self.floats.shutdown()
         except Exception as error:
             log(f"[app] erro ao encerrar painéis flutuantes: {error}")
+        try:
+            dock = getattr(self, "dock", None)
+            if dock is not None:
+                dock.shutdown()
+                self.dock = None
+            plataforma.restaurar_taskbar()
+        except Exception as error:
+            log(f"[app] erro ao encerrar o dock: {error}")
         try:
             self.ilha.shutdown()
         except Exception as error:

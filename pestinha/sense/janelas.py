@@ -63,10 +63,27 @@ def _nome_do_exe(caminho):
     return os.path.splitext(base)[0] or base
 
 
+_cache_icones = {}
+_CACHE_MAX = 64
+
+
 def icone_do_exe(caminho):
-    """Ícone 32px do executável como data-URL PNG; None quando não dá."""
+    """Ícone 32px do executável como data-URL PNG; None quando não dá.
+
+    O resultado (inclusive a falha) fica em cache por caminho — a leitura do
+    shell é cara para repetir a cada poll do dock."""
     if not caminho or not os.path.exists(caminho):
         return None
+    if caminho in _cache_icones:
+        return _cache_icones[caminho]
+    icone = _ler_icone(caminho)
+    if len(_cache_icones) >= _CACHE_MAX:
+        _cache_icones.clear()
+    _cache_icones[caminho] = icone
+    return icone
+
+
+def _ler_icone(caminho):
     try:
         from PySide6.QtCore import QBuffer, QFileInfo, QIODevice
         from PySide6.QtWidgets import QFileIconProvider
