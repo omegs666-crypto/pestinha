@@ -260,3 +260,52 @@ def iniciar_atalho_busca(callback):
     threading.Thread(target=laco, daemon=True, name="pestinha-busca-hotkey").start()
     pronto.wait(2.0)
     return resultado["ok"]
+
+
+_taskbar_oculta = False
+
+
+def _taskbar_hwnds():
+    hwnds = []
+    for cls in ("Shell_TrayWnd", "Shell_SecondaryTrayWnd"):
+        try:
+            hwnd = win32gui.FindWindow(cls, None)
+            if hwnd:
+                hwnds.append(hwnd)
+        except Exception:
+            pass
+    return hwnds
+
+
+def esconder_taskbar():
+    """Esconde a taskbar do Windows (dock H4). Sempre reversível."""
+    global _taskbar_oculta
+    hwnds = _taskbar_hwnds()
+    if not hwnds:
+        return False
+    for hwnd in hwnds:
+        try:
+            win32gui.ShowWindow(hwnd, win32con.SW_HIDE)
+        except Exception as error:
+            log(f"[dock] esconder taskbar {hwnd} falhou: {error}")
+    _taskbar_oculta = True
+    return True
+
+
+def restaurar_taskbar():
+    """Volta a taskbar; idempotente, chamado no shutdown/atexit."""
+    global _taskbar_oculta
+    if not _taskbar_oculta:
+        return True
+    hwnds = _taskbar_hwnds()
+    for hwnd in hwnds:
+        try:
+            win32gui.ShowWindow(hwnd, win32con.SW_SHOW)
+        except Exception as error:
+            log(f"[dock] restaurar taskbar {hwnd} falhou: {error}")
+    _taskbar_oculta = False
+    return True
+
+
+def taskbar_oculta():
+    return _taskbar_oculta
