@@ -66,9 +66,23 @@ HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_his
               "cutucar", "carinho", "arrastar", "pousar_janelas", "escuta_jorge", "agente_niveis",
               "provedor_llm", "glm_api_key", "glm_modelo", "glm_visao",
               "openrouter_key", "openrouter_modelo", "openrouter_visao", "whatsapp_transporte",
-              "whatsapp_voz_confirma"}
+              "whatsapp_voz_confirma",
+              "dock_ativo", "dock_posicao", "dock_esconder_taskbar", "dock_zoom",
+              "dock_widgets", "dock_fixados"}
 ABAS_COMPACTA = ("musica", "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
                  "controles", "tempo", "tarefas", "ferramentas", "notificacoes")
+DOCK_POSICOES_HUB = ("rodape", "rodape-cheio", "lateral")
+
+
+def _dock_fixados_estado(valor):
+    """dock_fixados gravado como JSON de perms vira lista para o Hub."""
+    try:
+        dados = json.loads(valor or "[]")
+        return [f for f in dados if isinstance(f, dict) and f.get("caminho")]
+    except Exception:
+        return []
+
+
 ATALHOS_INICIO = ("monitor", "som", "grade", "fluxos", "cerebro", "painel", "neural", "chat", "musica",
                   "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
                   "controles", "tempo", "tarefas")
@@ -1020,6 +1034,13 @@ class Ponte(QObject):
                              if self.app.perms.get("provedor_llm") in {"glm", "openrouter", "ollama"} else "glm"),
             "whatsapp_transporte": ("web" if self.app.perms.get("whatsapp_transporte") == "web" else "desktop"),
             "whatsapp_voz_confirma": bool(self.app.perms.get("whatsapp_voz_confirma")),
+            "dock_ativo": bool(self.app.perms.get("dock_ativo")),
+            "dock_posicao": (self.app.perms.get("dock_posicao")
+                             if self.app.perms.get("dock_posicao") in DOCK_POSICOES_HUB else "rodape"),
+            "dock_esconder_taskbar": bool(self.app.perms.get("dock_esconder_taskbar")),
+            "dock_zoom": bool(self.app.perms.get("dock_zoom", True)),
+            "dock_widgets": bool(self.app.perms.get("dock_widgets", True)),
+            "dock_fixados": _dock_fixados_estado(self.app.perms.get("dock_fixados")),
             "glm_api_key_set": bool(str(self.app.perms.get("glm_api_key") or "").strip()),
             "glm_modelo": str(self.app.perms.get("glm_modelo") or "glm-4.7-flash")[:80],
             "glm_visao": str(self.app.perms.get("glm_visao") or "glm-4.6v-flash")[:80],
@@ -1179,6 +1200,16 @@ class Ponte(QObject):
         elif chave == "whatsapp_transporte":
             transporte = str(valor) if str(valor) in {"desktop", "web"} else "desktop"
             self.app.apply_perms({"whatsapp_transporte": transporte})
+        elif chave == "dock_posicao":
+            posicao = str(valor) if str(valor) in DOCK_POSICOES_HUB else "rodape"
+            self.app.apply_perms({"dock_posicao": posicao})
+        elif chave == "dock_fixados":
+            try:
+                fixados = [f for f in json.loads(str(valor) or "[]")
+                           if isinstance(f, dict) and f.get("caminho")]
+            except Exception:
+                fixados = []
+            self.app.apply_perms({"dock_fixados": json.dumps(fixados, ensure_ascii=False)})
         elif chave == "glm_modelo":
             from ..mind.glm import MODELOS_TEXTO
             modelo = str(valor).strip().casefold()

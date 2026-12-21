@@ -115,6 +115,10 @@
       ],
     },
     {
+      id: 'dock', nome: 'Dock', sub: 'A faixa de apps no rodapé ou na lateral da tela.',
+      itens: [],
+    },
+    {
       id: 'jorge', nome: 'Jorge', sub: 'O chat com o modelo local e o que ele consegue analisar.',
       itens: [
         { chave: 'escuta_jorge', titulo: 'Ouvir "Ok Nucleo" o tempo todo', ligado: e => e.escuta_jorge !== false,
@@ -287,6 +291,11 @@
       pintarInicio();
       return;
     }
+    if (g.id === 'dock') {
+      pintarDock(lista);
+      pintarInicio();
+      return;
+    }
     if (g.id === 'paginas') {
       pintarPaginas(g);
       pintarInicio();
@@ -357,6 +366,84 @@
   }
   function niveisSalvos() {
     try { return JSON.parse(estado.agente_niveis || '{}') || {}; } catch { return {}; }
+  }
+  function linhaDockToggle(titulo, desc, chave, ligado, aviso) {
+    const linha = el('div', 'hub-item' + (ligado ? ' ligado' : ''));
+    const texto = el('div', 'hub-item-texto');
+    const t = el('div', 'hub-item-titulo');
+    t.append(el('b', '', titulo), el('span', 'hub-estado' + (ligado ? ' on' : ''), ligado ? 'Ativa' : 'Desligada'));
+    texto.append(t, el('small', '', desc));
+    if (aviso) texto.append(el('small', 'hub-aviso', aviso));
+    const botao = el('button', 'hub-chave');
+    botao.type = 'button';
+    botao.setAttribute('role', 'switch');
+    botao.setAttribute('aria-checked', String(ligado));
+    botao.setAttribute('aria-label', titulo);
+    botao.addEventListener('click', () => {
+      estado = { ...estado, [chave]: !ligado };
+      pintar();
+      enviarDefinicao(chave, String(!ligado));
+    });
+    linha.append(texto, botao);
+    return linha;
+  }
+  function pintarDock(lista) {
+    const ativo = !!estado.dock_ativo;
+    const linhas = [
+      linhaDockToggle('Dock de aplicativos',
+        'Uma faixa com seus apps fixados e as janelas abertas — estilo macOS/Linux. A ilha continua no topo; as duas funcionam juntas.',
+        'dock_ativo', ativo)];
+    if (!ativo) {
+      lista.replaceChildren(...linhas);
+      return;
+    }
+    const linhaPos = el('div', 'hub-item ligado');
+    const textoPos = el('div', 'hub-item-texto');
+    textoPos.append(el('div', 'hub-item-titulo', 'Posição'),
+                    el('small', '', 'Rodapé centralizado, barra inteira ou lateral direita.'));
+    linhaPos.append(textoPos, escolhaMenu({
+      itens: [{ valor: 'rodape', rotulo: 'Rodapé centralizado' },
+              { valor: 'rodape-cheio', rotulo: 'Rodapé largura inteira' },
+              { valor: 'lateral', rotulo: 'Lateral direita' }],
+      valor: estado.dock_posicao || 'rodape',
+      rotulo: 'Posição do dock',
+      aoEscolher: v => {
+        estado = { ...estado, dock_posicao: v };
+        enviarDefinicao('dock_posicao', v);
+        pintar();
+      },
+    }));
+    linhas.push(linhaPos,
+      linhaDockToggle('Zoom ao passar o mouse',
+        'Os ícones crescem sob o cursor, como no macOS.',
+        'dock_zoom', estado.dock_zoom !== false),
+      linhaDockToggle('Widgets',
+        'Hora, data e o que está tocando, na ponta da faixa.',
+        'dock_widgets', estado.dock_widgets !== false),
+      linhaDockToggle('Esconder a barra de tarefas do Windows',
+        'Com o dock ligado, a barra do Windows fica escondida. Desligando o dock ou esta opção, ela volta — sempre.',
+        'dock_esconder_taskbar', !!estado.dock_esconder_taskbar,
+        'Se o Pestinha fechar de repente, a barra pode ficar escondida até reabrir o app ou o Explorer.'));
+    const fixados = estado.dock_fixados || [];
+    if (fixados.length) {
+      linhas.push(el('b', 'hub-secao', 'Apps fixados'));
+      linhas.push(...fixados.map(f => {
+        const linha = el('div', 'hub-item ligado');
+        const texto = el('div', 'hub-item-texto');
+        texto.append(el('div', 'hub-item-titulo', f.nome || f.caminho),
+                     el('small', '', f.caminho));
+        const botao = el('button', 'hub-nivel', 'Remover');
+        botao.addEventListener('click', () => {
+          const novos = fixados.filter(x => x.caminho !== f.caminho);
+          estado = { ...estado, dock_fixados: novos };
+          enviarDefinicao('dock_fixados', JSON.stringify(novos));
+          pintar();
+        });
+        linha.append(texto, botao);
+        return linha;
+      }));
+    }
+    lista.replaceChildren(...linhas);
   }
   function pintarNucleo(lista) {
     const ponte = G && G.ponte();

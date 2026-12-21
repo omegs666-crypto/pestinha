@@ -232,3 +232,38 @@ def test_dock_clique_abre_fixado_e_foca_janela(monkeypatch, tmp_path):
     laco.exec()
     assert focos == [5]
     dock.shutdown()
+
+
+# ------------------------------------------------------- Hub (web_bridge)
+
+from pestinha.ui.web_bridge import Ponte
+
+
+def test_hub_definir_dock_chaves(monkeypatch, tmp_path):
+    _qt()
+    perms = {}
+    app = SimpleNamespace(
+        perms=perms,
+        apply_perms=lambda d: perms.update(d),
+        paused=False,
+        floats=SimpleNamespace(toggle=lambda c: None),
+        persona=None, automacao=None, grafos={}, automacao_apps=None,
+        nome="T", paths=SimpleNamespace(memory=tmp_path), drives=None,
+        pet_state=None, protest=None)
+    ponte = Ponte(app)
+    estados = []
+    ponte.estado.connect(estados.append)
+
+    ponte.hub_definir("dock_ativo", "1")
+    assert perms["dock_ativo"] is True
+    ponte.hub_definir("dock_posicao", "lateral")
+    assert perms["dock_posicao"] == "lateral"
+    ponte.hub_definir("dock_posicao", "banana")
+    assert perms["dock_posicao"] == "rodape"
+    ponte.hub_definir("dock_fixados", "lixo-não-json")   # inválido: vira lista vazia segura
+    assert perms["dock_fixados"] == "[]"
+    ponte.hub_definir("dock_esconder_taskbar", "1")
+    assert perms["dock_esconder_taskbar"] is True
+    assert estados and "dock_ativo" in json.loads(estados[-1])
+    assert json.loads(estados[-1])["dock_ativo"] is True
+    ponte.shutdown()
