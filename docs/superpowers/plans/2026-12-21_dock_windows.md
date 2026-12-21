@@ -33,11 +33,11 @@ abre/foca, zoom no hover, 3 posições, widgets e opt-in que esconde a taskbar.
 - `focar_janela(hwnd:int) -> bool` — restaura se icônica + `SetForegroundWindow` com fallback.
 - `abrir_app(caminho:str) -> bool` — `os.startfile`, False em falha.
 
-- [ ] **Step 1: failing test** — `test_janelas.listar_para_dock` com `plataforma.janelas_visiveis` stubada (2 janelas) + `GetWindowText`/`GetWindowThreadProcessId`/`QueryFullProcessImageName` stubados → devolve 2 dicts com título/nome/exe; janela sem título usa nome do exe.
-- [ ] **Step 2: run FAIL** (`ModuleNotFoundError`)
-- [ ] **Step 3: implementar** `listar_para_dock` chamando `plataforma.janelas_visiveis(excluir)` e enriquecendo cada hwnd (título, pid→exe via `win32process`+`psutil.Process(pid).exe()` ou `QueryFullProcessImageName`, `IsIconic`). `icone_do_exe`: `win32gui.ExtractIconEx(caminho, 0)` → hIcon → `QImage`/`QPixmap.fromWinHICON` se disponível, senão `ctypes` SHGetFileInfo → PNG → `toDataURL` via QBuffer+base64 (ver `whatsapp._foto_do_contato`); falha → `None`.
-- [ ] **Step 4: run PASS** + teste `focar_janela` stubado (IsIconic→ShowWindow(SW_RESTORE), SetForegroundWindow chamado; exceção → False).
-- [ ] **Step 5: commit** `sense: window collection and icons for the dock`
+- [x] **Step 1: failing test** — `test_janelas.listar_para_dock` com `plataforma.janelas_visiveis` stubada (2 janelas) + `GetWindowText`/`GetWindowThreadProcessId`/`QueryFullProcessImageName` stubados → devolve 2 dicts com título/nome/exe; janela sem título usa nome do exe.
+- [x] **Step 2: run FAIL** (`ModuleNotFoundError`)
+- [x] **Step 3: implementar** `listar_para_dock` chamando `plataforma.janelas_visiveis(excluir)` e enriquecendo cada hwnd (título, pid→exe via `win32process`+`psutil.Process(pid).exe()` ou `QueryFullProcessImageName`, `IsIconic`). `icone_do_exe`: `win32gui.ExtractIconEx(caminho, 0)` → hIcon → `QImage`/`QPixmap.fromWinHICON` se disponível, senão `ctypes` SHGetFileInfo → PNG → `toDataURL` via QBuffer+base64 (ver `whatsapp._foto_do_contato`); falha → `None`.
+- [x] **Step 4: run PASS** + teste `focar_janela` stubado (IsIconic→ShowWindow(SW_RESTORE), SetForegroundWindow chamado; exceção → False).
+- [x] **Step 5: commit** `sense: window collection and icons for the dock`
 
 ### Task 2: `plataforma.windows` — esconder/restaurar taskbar
 
@@ -48,11 +48,11 @@ abre/foca, zoom no hover, 3 posições, widgets e opt-in que esconde a taskbar.
 - `restaurar_taskbar() -> bool` — `ShowWindow(SW_SHOW)`; idempotente.
 - `taskbar_oculta() -> bool`.
 
-- [ ] **Step 1: failing test** — `esconder_taskbar` stubando `FindWindow`/`ShowWindow`: chama SW_HIDE em cada tray; `taskbar_oculta()` True; `restaurar_taskbar` chama SW_SHOW e volta False.
-- [ ] **Step 2: run FAIL**
-- [ ] **Step 3: implementar** com `ctypes.windll.user32` + `win32gui.FindWindow("Shell_TrayWnd", None)`; idempotente via flag de módulo.
-- [ ] **Step 4: run PASS** — inclui `restaurar_taskbar` chamado 2× não quebra.
-- [ ] **Step 5: commit** `platform: hide/restore Windows taskbar for the dock`
+- [x] **Step 1: failing test** — `esconder_taskbar` stubando `FindWindow`/`ShowWindow`: chama SW_HIDE em cada tray; `taskbar_oculta()` True; `restaurar_taskbar` chama SW_SHOW e volta False.
+- [x] **Step 2: run FAIL**
+- [x] **Step 3: implementar** com `ctypes.windll.user32` + `win32gui.FindWindow("Shell_TrayWnd", None)`; idempotente via flag de módulo.
+- [x] **Step 4: run PASS** — inclui `restaurar_taskbar` chamado 2× não quebra.
+- [x] **Step 5: commit** `platform: hide/restore Windows taskbar for the dock`
 
 ### Task 3: `DockPonte` — ponte do dock
 
@@ -65,11 +65,11 @@ abre/foca, zoom no hover, 3 posições, widgets e opt-in que esconde a taskbar.
 - Payload `apps`: `{"fixados":[{caminho,nome,icone}], "janelas":[{hwnd,titulo,nome,exe,icone,minimizada}]}`.
 - Payload `widgets`: `{"hora":"HH:MM","data":"dd/mm","midia":{"titulo","artista","tocando"}|null}` (hora via `QTime`; mídia via `LeitorMidia` reusado de `web_bridge` se `app.ilha.ponte` tiver, senão `None`).
 
-- [ ] **Step 1: failing test** — ponte com app fake (`perms["dock_fixados"]=[{caminho:"C:/a.exe",nome:"A"}]`): `definir("dock_posicao","lateral")` aplica perms; `fixar`/`desafixar` mutam a lista; emissão de `apps` traz fixados+janelas stubs.
-- [ ] **Step 2: run FAIL**
-- [ ] **Step 3: implementar** — `fixar` evita duplicata por `caminho`; `definir` whitelista as 4 chaves; `dock_esconder_taskbar` liga/desliga chamando plataforma na hora.
-- [ ] **Step 4: run PASS**
-- [ ] **Step 5: commit** `dock bridge: pinned apps, open windows, widgets, settings`
+- [x] **Step 1: failing test** — ponte com app fake (`perms["dock_fixados"]=[{caminho:"C:/a.exe",nome:"A"}]`): `definir("dock_posicao","lateral")` aplica perms; `fixar`/`desafixar` mutam a lista; emissão de `apps` traz fixados+janelas stubs.
+- [x] **Step 2: run FAIL**
+- [x] **Step 3: implementar** — `fixar` evita duplicata por `caminho`; `definir` whitelista as 4 chaves; `dock_esconder_taskbar` liga/desliga chamando plataforma na hora.
+- [x] **Step 4: run PASS**
+- [x] **Step 5: commit** `dock bridge: pinned apps, open windows, widgets, settings`
 
 ### Task 4: `WebDock` + página web
 
@@ -81,11 +81,11 @@ abre/foca, zoom no hover, 3 posições, widgets e opt-in que esconde a taskbar.
 - `dock.js`: `ponte.apps` → renderiza ícones (`img` data-URL ou bolha-inicial), tooltip=titulo; click → `ponte.focar(hwnd)` ou `ponte.abrir_app(caminho)`; `contextmenu` → menu `#ctx` (Fixar/Desafixar) → `ponte.fixar/desafixar`. Zoom: `mousemove` na faixa → `transform: scale()` com falloff gaussiano (alvo ~1,35 nos ícones sob cursor) — só transform, sem reflow. `ponte.redimensionar(w,h)` após render.
 - `dock.css`: vidro `rgba(14,16,24,.72)` + `backdrop-filter: blur(18px)`, `border-radius: 22px`, ícone 44 px, `.min` reduzido — seguir tokens de `ilha.css` (`--bg`, `--fio`, `--texto`).
 
-- [ ] **Step 1: failing test WebEngine** (`tests/test_dock.py`): `WebDock(FakeApp)` → `ilha.view`-style eval: emit `apps` com 1 fixado + 1 janela → DOM tem 2 `.icone-dock`; click no fixado chama `abrir_app`; `contextmenu` na janela abre `#ctx`.
-- [ ] **Step 2: run FAIL**
-- [ ] **Step 3: implementar** widget+página.
-- [ ] **Step 4: run PASS** + `node --check dock.js`
-- [ ] **Step 5: commit** `dock: WebDock window, strip page, zoom, pin menu`
+- [x] **Step 1: failing test WebEngine** (`tests/test_dock.py`): `WebDock(FakeApp)` → `ilha.view`-style eval: emit `apps` com 1 fixado + 1 janela → DOM tem 2 `.icone-dock`; click no fixado chama `abrir_app`; `contextmenu` na janela abre `#ctx`.
+- [x] **Step 2: run FAIL**
+- [x] **Step 3: implementar** widget+página.
+- [x] **Step 4: run PASS** + `node --check dock.js`
+- [x] **Step 5: commit** `dock: WebDock window, strip page, zoom, pin menu`
 
 ### Task 5: Hub — grupo Dock
 
@@ -94,11 +94,11 @@ abre/foca, zoom no hover, 3 posições, widgets e opt-in que esconde a taskbar.
 - Chaves: `dock_ativo` (bool), `dock_posicao` ("rodape"|"rodape-cheio"|"lateral"), `dock_esconder_taskbar` (bool), `dock_zoom` (bool, default True), `dock_widgets` (bool, default True), `dock_fixados` (json list — já mexida pela DockPonte).
 - Grupo "Dock" no Hub: toggle principal, `.escolha` de posição, checkbox esconder-taskbar, lista de fixados com remover.
 
-- [ ] **Step 1: failing test** — `hub_definir("dock_ativo","1")` aplica perm e emite estado com `dock_ativo:true`.
-- [ ] **Step 2: run FAIL**
-- [ ] **Step 3: implementar** (whitelists em `hub_definir` no estilo `whatsapp_transporte`).
-- [ ] **Step 4: run PASS**
-- [ ] **Step 5: commit** `hub: Dock group — toggle, position, hide-taskbar opt-in`
+- [x] **Step 1: failing test** — `hub_definir("dock_ativo","1")` aplica perm e emite estado com `dock_ativo:true`.
+- [x] **Step 2: run FAIL**
+- [x] **Step 3: implementar** (whitelists em `hub_definir` no estilo `whatsapp_transporte`).
+- [x] **Step 4: run PASS**
+- [x] **Step 5: commit** `hub: Dock group — toggle, position, hide-taskbar opt-in`
 
 ### Task 6: App wiring + lifecycle
 
@@ -107,11 +107,11 @@ abre/foca, zoom no hover, 3 posições, widgets e opt-in que esconde a taskbar.
 - `DEFAULT_PERMISSIONS` += `dock_ativo:False, dock_posicao:"rodape", dock_esconder_taskbar:False, dock_zoom:True, dock_widgets:True, dock_fixados:"[]"`.
 - `PestinhaApp`: `self.dock` criado quando `perms["dock_ativo"]` após `criar_ilha`; `apply_perms` reage a `dock_ativo` (cria/destrói); `shutdown()` → `dock.shutdown()` + `plataforma.restaurar_taskbar()`; `atexit` igual.
 
-- [ ] **Step 1: failing test** — app fake com `dock_ativo` cria `self.dock`; desligar destrói e chama `restaurar_taskbar`.
-- [ ] **Step 2: run FAIL**
-- [ ] **Step 3: implementar**
-- [ ] **Step 4: run PASS** + suíte completa `pytest -q` (regressão).
-- [ ] **Step 5: commit** + changelog + reiniciar app.
+- [x] **Step 1: failing test** — app fake com `dock_ativo` cria `self.dock`; desligar destrói e chama `restaurar_taskbar`.
+- [x] **Step 2: run FAIL**
+- [x] **Step 3: implementar**
+- [x] **Step 4: run PASS** + suíte completa `pytest -q` (regressão).
+- [x] **Step 5: commit** + changelog + reiniciar app.
 
 ## Review Focus
 - `focar_janela` falha silenciosa comum do `SetForegroundWindow` — teste cobre o fallback (attach thread input ou `ShowWindow` antes).
