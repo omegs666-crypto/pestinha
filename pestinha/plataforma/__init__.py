@@ -45,3 +45,8 @@ iniciar_atalho_busca = getattr(_backend, "iniciar_atalho_busca", lambda callback
 TEM_INICIO_AUTOMATICO = hasattr(_backend, "definir_inicio_com_sistema")
 inicia_com_sistema = getattr(_backend, "inicia_com_sistema", lambda: False)
 definir_inicio_com_sistema = getattr(_backend, "definir_inicio_com_sistema", lambda ligado: False)
+
+# dock (H4): esconder a taskbar só existe no Windows; fora dele vira no-op
+esconder_taskbar = getattr(_backend, "esconder_taskbar", lambda: False)
+restaurar_taskbar = getattr(_backend, "restaurar_taskbar", lambda: True)
+taskbar_oculta = getattr(_backend, "taskbar_oculta", lambda: False)
