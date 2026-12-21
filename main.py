@@ -12,7 +12,15 @@ Dependências em requirements.txt. Pânico: Ctrl + Alt + Shift + B (desliga tudo
 
 import argparse
 import hashlib
+import os
 import sys
+
+# A GPU desta máquina derruba o contexto do WebEngine ("Context lost during
+# MakeCurrent") e o renderer passa a rasterizar tudo em software — a ilha fica
+# lenta e gasta CPU direto. --disable-gpu torna o caminho determinístico (os
+# testes WebEngine já rodam assim). PESTINHA_GPU=1 reativa a GPU se precisar.
+if os.environ.get("PESTINHA_GPU") != "1":
+    os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu")
 
 import psutil
 from PySide6.QtCore import QDir, QFile, QLockFile, QTimer

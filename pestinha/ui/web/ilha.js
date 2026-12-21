@@ -662,7 +662,8 @@
       requestAnimationFrame(quadro);
       if (fora) { ultimo = agora; return; }
       const ocioso = !aberta && !balaoOcupado && !respondendo;
-      if (ocioso && agora - ultimoDesenho < 1000 / 30) return;
+      const fpsOcioso = emRepouso ? 8 : 30;            // em repouso o mascote nem aparece
+      if (ocioso && agora - ultimoDesenho < 1000 / fpsOcioso) return;
       desenhar(Math.min(.05, (agora - (ultimo || agora)) / 1000));
       ultimo = ultimoDesenho = agora;
     }
@@ -2501,9 +2502,11 @@
     const dt = lim((t - ultimo) / 1000, 0, .05);
     ultimo = t;
     const humor = atualizarCores();
-    // recolhida e sem balão, o orbe anima a 30 fps: a mesma respiração, metade do trabalho
+    // recolhida e sem balão, o orbe anima a 30 fps; em repouso, 8 fps bastam
+    // (o orbe de 64 px mal se mexe — a CPU do renderer agradece)
     const ocioso = !aberta && !balaoOcupado && !respondendo && !pensandoNarrador;
-    if (!ocioso || t - ultimoOrbe >= 1000 / 30) {
+    const fpsOcioso = emRepouso ? 8 : 30;
+    if (!ocioso || t - ultimoOrbe >= 1000 / fpsOcioso) {
       orbe.desenhar(humor, lim((t - (ultimoOrbe || t)) / 1000, 0, .1));
       jorgeIlha.desenhar(t);
       ultimoOrbe = t;
