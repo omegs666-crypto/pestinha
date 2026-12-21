@@ -83,11 +83,16 @@ que precisa já existir. Riscar/mover para "Feito" conforme for saindo.
 
 ## Ordem recomendada
 
-1. **C1** (envelope de áudio nos braços) — barato, muito visível.
-2. **D2/D3** (resistência + saudade) — aprofunda a narrativa do modo solo.
-3. **B1** (perguntar ao cérebro) — o "uau" técnico: grafo + LLM local.
-4. **A4** (mini-grafo na Home) — o cérebro visível o tempo todo.
-5. **B3** (exportar pro Obsidian) — conecta com o mundo real.
+Prioridade recente (pedidos de 2026-12-20):
+
+1. **I1+I3** (card de confirmação com preview e botões grandes) — melhora direta do fluxo do WhatsApp que já existe.
+2. **J2** (largura máxima da pílula) — correção barata da queixa da ilha esticada.
+3. **H1** (dock de apps) — o projeto maior e mais visível; depende de decisão de escopo.
+4. **C1** (envelope de áudio nos braços) — barato, muito visível.
+5. **D2/D3** (resistência + saudade) — aprofunda a narrativa do modo solo.
+6. **B1** (perguntar ao cérebro) — o "uau" técnico: grafo + LLM local.
+7. **A4** (mini-grafo na Home) — o cérebro visível o tempo todo.
+8. **B3** (exportar pro Obsidian) — conecta com o mundo real.
 
 ## G. Automações — integrações futuras (só análise, nada implementado)
 
@@ -132,3 +137,47 @@ nunca enviar o corpo para a nuvem.
 - Tocar uma playlist específica (Spotify pela API, em vez de teclas de mídia).
 - Abrir um site ou uma pasta de projeto pelo comando de voz.
 - Enviar um aviso para o celular (ex.: serviço de notificação push), com autorização explícita.
+
+---
+
+## H. Barra de tarefas / dock do Windows (referência visual de 2026-12-20)
+
+Pedido do usuário: uma barra estilo dock do macOS / barras do Linux para o Windows, inspirada em
+apps de personalização (fotos: dock de vidro com presets "Vidro claro", "Apple", "Apple Escuro",
+"Só ícones", "Barra inteira", "Mini", "Ilha", "Vidro Líquido" e abas Apps/Painel/Cantos/Geral).
+Opt-in: a barra do Windows fica intocada por padrão.
+
+| # | Ideia | Impacto | Esforço | Notas |
+|---|-------|---------|---------|-------|
+| H1 | **Dock de apps**: pílula de vidro com ícones fixados + janelas abertas; clique abre ou traz a janela | Alto | Alto | `senses.list_windows` já existe; ícones via `SHGetFileInfo`/UIA; abrir app reusa `pc.abrir` |
+| H2 | **Presets de estilo**: "Vidro claro", "Apple", "Apple Escuro", "Só ícones", "Barra inteira", "Mini", "Ilha" escolhidos no Hub | Médio | Médio | Reusar o mecanismo `ilha_estilo` + componente `.escolha` (nunca `<select>` nativo) |
+| H3 | **Posições à la Linux/macOS**: rodapé, topo ou laterais; zoom do ícone ao passar o mouse (efeito dock) | Alto wow | Alto | A ilha já conhece modos topo/livre; o zoom é animação CSS na WebView |
+| H4 | **Esconder a taskbar nativa**: opt-in que oculta a barra do Windows enquanto o dock está ativo | Médio | Médio | `SHAppBarMessage`; sempre restaurar ao sair — risco de deixar sem barra se o app morrer |
+| H5 | **Widgets no dock**: relógio/data, mídia tocando, clima, bateria — mini-cards que abrem a página da ilha | Alto | Médio | Mídia, clima e relógio já existem na ponte |
+| H6 | **Cantos ativos**: ação ao encostar no canto da tela (mostrar desktop, abrir hub) estilo GNOME/macOS | Baixo | Médio | Hook da posição do cursor; desativar automaticamente em jogo/tela cheia |
+| H7 | **Abrir com o Windows**: iniciar o Pestinha e o dock no login | Baixo | Baixo | `plataforma.inicia_com_sistema()` já existe |
+
+## I. Confirmações ricas (referência visual de 2026-12-20)
+
+Pedido do usuário: confirmação no estilo do WhatsApp — foto do contato, nome grande, a mensagem
+como balão de conversa e botões claros "Não" / "Sim, manda!" — em vez do texto corrido atual.
+
+| # | Ideia | Impacto | Esforço | Notas |
+|---|-------|---------|---------|-------|
+| I1 | **Card de prévia estruturado**: payload `{contato, mensagem}` renderizado como card (foto/avatar + nome + balão da mensagem) em vez de texto puro | Alto | Médio | O resultado `preparar()` já devolve contato e texto; mudar só a renderização no chat/balão |
+| I2 | **Foto do contato**: ler o avatar da linha da conversa via UIA (ou screenshot da região do elemento) | Médio | Médio | Fallback: iniciais coloridas; UIA pode não expor a imagem — verificar |
+| I3 | **Botões grandes na prévia**: "Não" e "Sim, manda!" direto no card do chat (além do balão da ilha) | Alto | Baixo | Reusa `ponte.confirmar_voz(true/false)` já existente |
+| I4 | **Prévia antes de ambiguidade**: na lista de contatos ambíguos, mostrar foto/linha da conversa de cada opção | Médio | Médio | Estende I2 para a lista de opções |
+| I5 | **Confirmar por voz (opt-in)**: dizer "sim, manda" confirma a prévia — hoje só o clique envia | Alto | Baixo | Reduz a segurança: manter opt-in separado e o clique como padrão |
+
+## J. Ilha que não estica (referência visual de 2026-12-20)
+
+Queixa do usuário: quando aparece balão/confirmação, a pílula inteira fica "toda esticada" na tela.
+A ilha deve crescer para cima/em card, não em largura.
+
+| # | Ideia | Impacto | Esforço | Notas |
+|---|-------|---------|---------|-------|
+| J1 | **Balão acima da pílula**: confirmações e avisos viram um card que desce acima da ilha, sem aumentar a largura dela | Alto | Médio | Hoje o balão ocupa a própria pílula |
+| J2 | **Largura máxima**: limite fixo para a pílula; texto longo cresce em altura ou recebe rolagem | Alto | Baixo | `max-width` no modo balão da WebView |
+| J3 | **Orbe mínimo em repouso**: fechada, a ilha vira só o orbe redondo (como na foto do usuário), expandindo sob demanda | Médio | Médio | O estado compacta já existe; falta a transição para "só orbe" |
+| J4 | **Ilha vertical**: opção de dock lateral estreito em vez de pílula horizontal | Médio | Alto | Relacionado a H3 |
