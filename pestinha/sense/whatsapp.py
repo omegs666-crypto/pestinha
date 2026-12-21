@@ -35,6 +35,18 @@ def _contato_da_linha(titulo):
     return ""
 
 
+def _recorte_avatar(r, dpr=1.0):
+    """(x, y, lado) do avatar dentro da linha, em coordenadas lógicas do Qt.
+
+    O UIA devolve pixels físicos; QScreen.grabWindow espera coordenadas lógicas (físico / dpr).
+    Sem essa conversão, em telas com escala 125%/150% o recorte sai deslocado."""
+    dpr = dpr if dpr and dpr > 0 else 1.0
+    lado = max(24, min(44, r.bottom - r.top - 20))
+    x = r.left + 14
+    y = r.top + (r.bottom - r.top - lado) // 2
+    return round(x / dpr), round(y / dpr), max(1, round(lado / dpr))
+
+
 def _foto_do_contato(elemento):
     """Avatar da linha da conversa como data-URL PNG; None quando não dá para ler. Nunca levanta erro."""
     try:
@@ -47,9 +59,7 @@ def _foto_do_contato(elemento):
         tela = QGuiApplication.primaryScreen()
         if tela is None:
             return None
-        lado = max(24, min(44, r.bottom - r.top - 20))
-        x = r.left + 14
-        y = r.top + (r.bottom - r.top - lado) // 2
+        x, y, lado = _recorte_avatar(r, tela.devicePixelRatio())
         imagem = tela.grabWindow(0, x, y, lado, lado).toImage()
         if imagem.isNull():
             return None

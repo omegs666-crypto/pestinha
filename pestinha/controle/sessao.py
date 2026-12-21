@@ -10,6 +10,7 @@ Mixin de PestinhaApp: usa os atributos criados em PestinhaApp.__init__.
 from .. import log as log_module
 from ..log import log
 import time
+from pathlib import Path
 from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 from .. import config, store, plataforma
@@ -65,12 +66,21 @@ class SessaoMixin:
             except Exception as error:
                 log(f"[dock] erro ao encerrar: {error}")
             self.dock = None
+        marcador = self._marcador_taskbar()
         if ativo and self.dock is not None and self.perms.get("dock_esconder_taskbar"):
-            plataforma.esconder_taskbar()
+            if plataforma.esconder_taskbar() and marcador is not None:
+                marcador.write_text("1")        # sobrevive a um travamento: o próximo início restaura
         else:
-            plataforma.restaurar_taskbar()
+            # forçar só quando um marcador de execução anterior prova que fomos nós que escondemos
+            plataforma.restaurar_taskbar(forcar=marcador is not None and marcador.exists())
+            if marcador is not None:
+                marcador.unlink(missing_ok=True)
         if self.dock is not None:
             self.dock.reposicionar()
+
+    def _marcador_taskbar(self):
+        memoria = getattr(getattr(self, "paths", None), "memory", None)
+        return Path(memoria) / "taskbar_escondida.flag" if memoria else None
 
     def floats_allowed(self):
         """Painéis sempre na tela: só no modo teste."""
@@ -265,6 +275,9 @@ class SessaoMixin:
                 dock.shutdown()
                 self.dock = None
             plataforma.restaurar_taskbar()
+            marcador = self._marcador_taskbar()
+            if marcador is not None:
+                marcador.unlink(missing_ok=True)
         except Exception as error:
             log(f"[app] erro ao encerrar o dock: {error}")
         try:

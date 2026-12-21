@@ -101,6 +101,9 @@ def _ler_icone(caminho):
         return None
 
 
+_cache_exe = {}
+
+
 def listar_para_dock(excluir):
     """Janelas abertas em ordem de z para o dock; inclui minimizadas."""
     apps = []
@@ -112,9 +115,14 @@ def listar_para_dock(excluir):
     except Exception as error:
         log(f"[dock] não deu para listar janelas: {error}")
         return apps
+    vivos = {hwnd for hwnd, _r, _m in janelas}
+    for velho in [h for h in _cache_exe if h not in vivos]:
+        del _cache_exe[velho]
     for hwnd, _rect, _max in janelas:
         titulo = _titulo(hwnd)
-        exe = _exe_do_hwnd(hwnd)
+        if hwnd not in _cache_exe:      # o dono da janela não muda: evita psutil a cada poll
+            _cache_exe[hwnd] = _exe_do_hwnd(hwnd)
+        exe = _cache_exe[hwnd]
         nome = titulo.strip() or _nome_do_exe(exe)
         if not nome:
             continue

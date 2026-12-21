@@ -1182,19 +1182,31 @@
   });
 
   // interruptores de aparência (Python é quem guarda): rosto do pet, data/hora e cartão de música
+  let midiaPintadaCom = null;
   function aplicarAparencia() {
     $('#mascote').hidden = estado.ilha_mascote === false;
     $('#data').hidden = estado.ilha_relogio === false;
     $('#hora').hidden = estado.ilha_relogio === false;
     nucleo.classList.toggle('estilo-compacta', estiloCompacta());
     if (aberta) ajustarVistaAoEstilo();
-    pintarMidia();
+    if (midiaPintadaCom !== estado.ilha_midia) { midiaPintadaCom = estado.ilha_midia; pintarMidia(); }
   }
 
+  // O estado chega a cada 500 ms e quase nunca muda: reaplicar tudo (ficha, mídia, letras com
+  // scrollIntoView, controles) era o maior custo de CPU parado. Sem mudança, só o gráfico anda.
+  let sigEstado = '';
   function aplicarEstado(e) {
     const antes = estado;
+    const { logs: logsNovos, ...resto } = e || {};
+    const sig = JSON.stringify(resto);
     estado = { ...antes, ...(e || {}) };
     if (!e || e.logs == null) estado.logs = antes.logs || [];   // logs vêm a cada 2 s: mantém os últimos
+    if (sig === sigEstado) {
+      grafico.empurrar(estado);
+      if (logsNovos != null) enviarMetricas();
+      return;
+    }
+    sigEstado = sig;
     $('#pet-nome').textContent = estado.pet || 'Pestinha';
     $('#pet-emocao').textContent = (estado.emocao || '—').toLowerCase();
     $('#cartao-bryan-estado').textContent = estado.emocao_chave === 'dormindo' ? 'dormindo' : (estado.emocao || '—').toLowerCase();
@@ -2914,7 +2926,7 @@
     if (ponte) ponte.midia_buscar(segundos, seekPedidoAtual);
     else { seekPendente = false; seekFalhou = true; pintarProgressoMidia(); }
   });
-  setInterval(pintarProgressoMidia, 200);
+  setInterval(() => { if (aberta || arrastandoSeek) pintarProgressoMidia(); }, 200);   // recolhida, o cartão nem aparece
   // posição real agora: a última leitura do Windows + o tempo que passou tocando
   function posicaoMidiaAgora(m) {
     if (!m) return 0;

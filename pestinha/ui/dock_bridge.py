@@ -48,6 +48,11 @@ class DockPonte(QObject):
         self._timer.start()
         self._poll()
 
+    def reemitir(self):
+        """Força nova emissão (a página recalcula e pede o tamanho da janela)."""
+        self._ultimo_apps = ""
+        self._poll()
+
     def shutdown(self):
         self._timer.stop()
 

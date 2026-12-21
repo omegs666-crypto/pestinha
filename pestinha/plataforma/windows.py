@@ -1,5 +1,6 @@
 """Windows: a API do sistema (user32, dwmapi) via ctypes e pywin32. Retângulos em pixels físicos."""
 
+import atexit
 import ctypes
 import sys
 import threading
@@ -288,14 +289,19 @@ def esconder_taskbar():
             win32gui.ShowWindow(hwnd, win32con.SW_HIDE)
         except Exception as error:
             log(f"[dock] esconder taskbar {hwnd} falhou: {error}")
+    if not _taskbar_oculta:
+        atexit.register(restaurar_taskbar)  # saída normal do interpretador nunca deixa a barra escondida
     _taskbar_oculta = True
     return True
 
 
-def restaurar_taskbar():
-    """Volta a taskbar; idempotente, chamado no shutdown/atexit."""
+def restaurar_taskbar(forcar=False):
+    """Volta a taskbar; idempotente, chamado no shutdown/atexit.
+
+    forcar=True mostra mesmo sem a flag em memória: recupera a barra escondida por uma
+    execução anterior que travou ou foi encerrada à força."""
     global _taskbar_oculta
-    if not _taskbar_oculta:
+    if not _taskbar_oculta and not forcar:
         return True
     hwnds = _taskbar_hwnds()
     for hwnd in hwnds:

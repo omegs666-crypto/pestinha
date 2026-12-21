@@ -50,6 +50,8 @@ class WebDock(QWidget):
         self.view.setUrl(QUrl.fromLocalFile(str(PAGINA)))
         plataforma.sem_foco_nativo(int(self.winId()))
         self._posicionar()
+        tela = self._tela()
+        self._chave_geo = (self._posicao(), tela.getRect() if tela is not None else None)
 
     # ------------------------------------------------------------ geometria
 
@@ -96,7 +98,15 @@ class WebDock(QWidget):
         # rodape-cheio: largura fixa da tela; a altura não muda
 
     def reposicionar(self):
+        """Só mexe na janela quando posição ou área útil mudaram: chamado a cada apply_perms,
+        refazer a geometria aqui desfazia a largura que a página acabou de pedir."""
+        tela = self._tela()
+        chave = (self._posicao(), tela.getRect() if tela is not None else None)
+        if chave == getattr(self, "_chave_geo", None):
+            return
+        self._chave_geo = chave
         self._posicionar()
+        self.ponte.reemitir()
 
     def shutdown(self):
         self.ponte.shutdown()

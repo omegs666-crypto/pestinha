@@ -48,7 +48,10 @@ button, select, textarea, input { font: inherit; color: inherit; }
   position: absolute; inset: 0; border-radius: inherit; padding: 1.4px; pointer-events: none; z-index: 3; overflow: hidden;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor; mask-composite: exclude;
-  animation: respirar 4.2s ease-in-out infinite;
+  /* estática: respirar 4.2s infinite repintava a máscara de ~1000x600 a cada quadro (60-130 ms
+     por quadro em raster por software, o que é o caso com --disable-gpu). O pulso fica só para
+     alerta e escuta, que são curtos. */
+  opacity: .8;
 }
 .aura::before {
   content: ""; position: absolute; left: -50%; top: -50%; width: 200%; height: 200%;
@@ -522,7 +525,7 @@ select { background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 
   transition: height .09s linear; }
 .nucleo.ouvindo #orbe { position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 5; margin: 0; }
 .nucleo.ouvindo { box-shadow: inset 0 0 0 1.5px #45e6ff, inset 0 0 22px rgba(69, 230, 255, .35); }
-.nucleo.ouvindo .aura { animation-duration: .9s; }
+.nucleo.ouvindo .aura { animation: respirar .9s ease-in-out infinite; }
 @keyframes escuta-entra { from { opacity: 0; transform: scaleY(.6); } to { opacity: 1; transform: none; } }
 
 /* menu ⋮ do cabeçalho: modelo, atualizar, ler respostas, sons, analisar, exportar e limpar */

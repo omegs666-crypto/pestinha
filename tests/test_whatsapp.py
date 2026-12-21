@@ -698,3 +698,27 @@ def test_whatsapp_web_valida_destinatario_e_mensagem():
     assert whatsapp_web.validar_pedido("Ana", "")["status"] == "mensagem_invalida"
     assert whatsapp_web.validar_pedido("Ana", "Oi\nagora")["status"] == "mensagem_invalida"
     assert whatsapp_web.validar_pedido("Ana", "x" * 4001)["status"] == "mensagem_invalida"
+
+
+def test_recorte_do_avatar_converte_pixels_fisicos_em_logicos():
+    from types import SimpleNamespace
+    r = SimpleNamespace(left=300, top=200, right=700, bottom=280)
+    x, y, lado = whatsapp._recorte_avatar(r, 1.0)
+    assert (x, y) == (314, 200 + (80 - lado) // 2) and 24 <= lado <= 44
+    x15, y15, lado15 = whatsapp._recorte_avatar(r, 1.5)    # tela a 150%: UIA físico, Qt lógico
+    assert (x15, y15, lado15) == (round(314 / 1.5), round(y / 1.5), round(lado / 1.5))
+    assert whatsapp._recorte_avatar(r, 0)[0] == 314         # dpr inválido não divide por zero
+
+
+def test_timer_grosso_antes_do_prazo_reagenda_em_vez_de_perder_a_expiracao(tmp_path):
+    app, ponte, avisos = _ponte(tmp_path)
+    ponte._whatsapp_pendente = {"contato": "Ana", "mensagem": "oi", "transporte": "desktop",
+                                "expira": time.monotonic() + 5}
+    ponte._expirar_whatsapp()                  # QTimer disparou ~5% cedo
+    assert ponte._whatsapp_pendente is not None        # ainda válida
+    assert ponte._timer_whatsapp.isActive()             # e o prazo restante foi reagendado
+    ponte._whatsapp_pendente["expira"] = time.monotonic() - 1
+    ponte._expirar_whatsapp()
+    assert ponte._whatsapp_pendente is None
+    assert "expirou" in avisos[-1]["texto"].lower()
+    ponte.shutdown()

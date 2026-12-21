@@ -1663,10 +1663,15 @@ class Ponte(QObject):
 
     @Slot()
     def _expirar_whatsapp(self):
-        if self._whatsapp_escolha_pendente and time.monotonic() >= self._whatsapp_escolha_pendente["expira"]:
+        agora = time.monotonic()
+        escolha, pendente = self._whatsapp_escolha_pendente, self._whatsapp_pendente
+        faltam = [p["expira"] - agora for p in (escolha, pendente) if p and p["expira"] > agora]
+        if faltam:      # QTimer grosso pode disparar até ~5% antes do prazo: reagenda o que sobrou
+            self._timer_whatsapp.start(int(min(faltam) * 1000) + 50)
+        if escolha and agora >= escolha["expira"]:
             self._whatsapp_escolha_pendente = None
             return self._aviso_jorge("A lista de contatos expirou. Nada foi preparado ou enviado.")
-        if self._whatsapp_pendente and time.monotonic() >= self._whatsapp_pendente["expira"]:
+        if pendente and agora >= pendente["expira"]:
             self._whatsapp_pendente = None
             self._aviso_jorge("A confirmação expirou. Nada foi enviado; o texto continua como rascunho.")
 

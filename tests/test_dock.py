@@ -297,11 +297,11 @@ def _app_dock(monkeypatch, dock_ativo=False, esconder=False):
     import pestinha.ui.web_dock as wd
     monkeypatch.setattr(wd, "WebDock", DockFalso, raising=False)
     monkeypatch.setattr(sessao_mod.plataforma, "restaurar_taskbar",
-                        lambda: restauradas.append(1) or True)
+                        lambda forcar=False: restauradas.append(forcar) or True)
     monkeypatch.setattr(sessao_mod.plataforma, "esconder_taskbar", lambda: True)
     app = SimpleNamespace(
         perms={"dock_ativo": dock_ativo, "dock_esconder_taskbar": esconder},
-        dock=None)
+        dock=None, _marcador_taskbar=lambda: None)
     return app, criados, destruidos, restauradas
 
 
@@ -335,3 +335,72 @@ def test_sincronizar_dock_esconde_taskbar_so_com_dock(monkeypatch):
     app.perms["dock_ativo"] = False
     SessaoMixin._sincronizar_dock(app)
     assert escondidas == [] and restauradas
+
+
+
+# ------------------------------------------------- revisão: regressões do dock
+
+def test_restaurar_taskbar_forcado_recupera_barra_de_execucao_anterior(taskbar_stub):
+    win_mod._taskbar_oculta = False          # processo novo: flag em memória zerada
+    taskbar_stub["show"].clear()
+    assert win_mod.restaurar_taskbar() is True
+    assert taskbar_stub["show"] == []        # sem prova de que escondemos: não mexe
+    win_mod.restaurar_taskbar(forcar=True)
+    assert (101, win_mod.win32con.SW_SHOW) in taskbar_stub["show"]
+
+
+def test_esconder_registra_atexit_uma_vez(taskbar_stub, monkeypatch):
+    registros = []
+    monkeypatch.setattr(win_mod.atexit, "register", lambda fn: registros.append(fn))
+    win_mod._taskbar_oculta = False
+    win_mod.esconder_taskbar()
+    win_mod.esconder_taskbar()
+    assert registros == [win_mod.restaurar_taskbar]
+
+
+def test_marcador_de_taskbar_sobrevive_e_restaura_no_proximo_inicio(monkeypatch, tmp_path):
+    app, criados, destruidos, restauradas = _app_dock(monkeypatch, dock_ativo=True, esconder=True)
+    app.paths = SimpleNamespace(memory=tmp_path)
+    app._marcador_taskbar = lambda: SessaoMixin._marcador_taskbar(app)
+    monkeypatch.setattr(sessao_mod.plataforma, "esconder_taskbar", lambda: True)
+    SessaoMixin._sincronizar_dock(app)
+    assert (tmp_path / "taskbar_escondida.flag").exists()
+
+    # "travou": app novo, dock desligado, marcador ainda no disco -> restauração forçada
+    app2, _c, _d, restauradas2 = _app_dock(monkeypatch, dock_ativo=False)
+    app2.paths = SimpleNamespace(memory=tmp_path)
+    app2._marcador_taskbar = lambda: SessaoMixin._marcador_taskbar(app2)
+    SessaoMixin._sincronizar_dock(app2)
+    assert restauradas2 == [True]
+    assert not (tmp_path / "taskbar_escondida.flag").exists()
+
+
+def test_reposicionar_nao_desfaz_a_largura_pedida_pela_pagina(monkeypatch):
+    _qt()
+    app, _a, _f = _dock_falso(monkeypatch)
+    dock = dock_mod.WebDock(app)
+    _carregar(dock)
+    dock._redimensionar(300, 60)
+    largura = dock.width()
+    app.perms["voz"] = True                  # qualquer apply_perms chama reposicionar
+    dock.reposicionar()
+    assert dock.width() == largura
+    app.perms["dock_posicao"] = "rodape-cheio"
+    dock.reposicionar()
+    assert dock.width() != largura           # posição mudou: aí sim reposiciona
+    dock.shutdown()
+
+
+def test_listar_para_dock_nao_repete_psutil_por_poll(monkeypatch):
+    from pestinha.sense import janelas as j
+    chamadas = []
+    monkeypatch.setattr(j.plataforma, "janelas_visiveis",
+                        lambda excluir, escala=1.0, incluir_iconizadas=False: [(7, (0, 0, 9, 9), False)])
+    monkeypatch.setattr(j, "_titulo", lambda h: "T")
+    monkeypatch.setattr(j, "_iconizada", lambda h: False)
+    monkeypatch.setattr(j, "icone_do_exe", lambda c: None)
+    monkeypatch.setattr(j, "_exe_do_hwnd", lambda h: chamadas.append(h) or r"C:.exe")
+    j._cache_exe.clear()
+    j.listar_para_dock(set())
+    j.listar_para_dock(set())
+    assert chamadas == [7]                   # dono da janela lido uma vez só

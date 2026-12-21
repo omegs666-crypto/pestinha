@@ -48,5 +48,5 @@ definir_inicio_com_sistema = getattr(_backend, "definir_inicio_com_sistema", lam
 
 # dock (H4): esconder a taskbar só existe no Windows; fora dele vira no-op
 esconder_taskbar = getattr(_backend, "esconder_taskbar", lambda: False)
-restaurar_taskbar = getattr(_backend, "restaurar_taskbar", lambda: True)
+restaurar_taskbar = getattr(_backend, "restaurar_taskbar", lambda forcar=False: True)
 taskbar_oculta = getattr(_backend, "taskbar_oculta", lambda: False)

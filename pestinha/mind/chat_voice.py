@@ -235,7 +235,10 @@ class ChatVoice(QObject):
                     os.unlink(cleanup)
                 except OSError:
                     pass
-            self.activity_changed.emit("parada")
+            try:
+                self.activity_changed.emit("parada")
+            except RuntimeError:
+                pass        # o app já está fechando: o objeto Qt foi destruído sob a thread
 
     def cancel(self):
         """Interrompe um subprocesso de voz ativo ao cancelar ou encerrar o app."""
