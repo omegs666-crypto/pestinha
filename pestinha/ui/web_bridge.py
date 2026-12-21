@@ -65,7 +65,8 @@ HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_his
               "home_atalhos", "ativo", "inicio_windows", "pet", "travessuras", "memes", "fotos", "bilhetes",
               "cutucar", "carinho", "arrastar", "pousar_janelas", "escuta_jorge", "agente_niveis",
               "provedor_llm", "glm_api_key", "glm_modelo", "glm_visao",
-              "openrouter_key", "openrouter_modelo", "openrouter_visao", "whatsapp_transporte"}
+              "openrouter_key", "openrouter_modelo", "openrouter_visao", "whatsapp_transporte",
+              "whatsapp_voz_confirma"}
 ABAS_COMPACTA = ("musica", "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
                  "controles", "tempo", "tarefas", "ferramentas", "notificacoes")
 ATALHOS_INICIO = ("monitor", "som", "grade", "fluxos", "cerebro", "painel", "neural", "chat", "musica",
@@ -1018,6 +1019,7 @@ class Ponte(QObject):
             "provedor_llm": (self.app.perms.get("provedor_llm")
                              if self.app.perms.get("provedor_llm") in {"glm", "openrouter", "ollama"} else "glm"),
             "whatsapp_transporte": ("web" if self.app.perms.get("whatsapp_transporte") == "web" else "desktop"),
+            "whatsapp_voz_confirma": bool(self.app.perms.get("whatsapp_voz_confirma")),
             "glm_api_key_set": bool(str(self.app.perms.get("glm_api_key") or "").strip()),
             "glm_modelo": str(self.app.perms.get("glm_modelo") or "glm-4.7-flash")[:80],
             "glm_visao": str(self.app.perms.get("glm_visao") or "glm-4.6v-flash")[:80],
@@ -1421,6 +1423,8 @@ class Ponte(QObject):
             self._whatsapp_preparando = False
         if self._whatsapp_pendente:
             if eh_confirmacao(comando):
+                if self.app.perms.get("whatsapp_voz_confirma"):
+                    return self.confirmar_voz(True)
                 return self._aviso_jorge("A prévia está no chat. Clique em Confirmar no balão para enviar.")
             if normalizado(comando) in {"cancela", "cancelar", "cancela envio", "nao", "nao enviar"}:
                 return self.confirmar_voz(False)

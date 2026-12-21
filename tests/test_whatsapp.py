@@ -364,6 +364,27 @@ def test_confirmar_envia_uma_vez_e_cancelar_nunca_envia(tmp_path, monkeypatch):
     ponte.shutdown()
 
 
+def test_confirmar_por_voz_eh_opt_in(tmp_path, monkeypatch):
+    """I5: com whatsapp_voz_confirma ligado no hub, 'sim' envia; desligado (padrão), só o clique."""
+    from pestinha.sense import whatsapp as wa
+    app, ponte, avisos = _ponte(tmp_path)
+    envios = []
+    monkeypatch.setattr(wa, "preparar", lambda c, m: {
+        "status": "pronto", "contato": "Ana Silva", "mensagem": m, "texto": "Prévia completa"})
+    monkeypatch.setattr(wa, "enviar", lambda c, m: envios.append((c, m)) or {
+        "status": "enviado", "texto": "Enviado."})
+    ponte._executar_comando_voz("manda no WhatsApp para Ana dizendo oi")
+    assert _esperar(lambda: ponte._whatsapp_pendente is not None)
+    ponte._executar_comando_voz("sim")                     # padrão desligado: não envia
+    assert envios == [] and ponte._whatsapp_pendente is not None
+    ponte.hub_definir("whatsapp_voz_confirma", "1")
+    assert app.perms.get("whatsapp_voz_confirma") is True
+    ponte._executar_comando_voz("sim")                     # opt-in ligado: a voz confirma
+    assert _esperar(lambda: envios == [("Ana Silva", "oi")])
+    assert ponte._whatsapp_pendente is None
+    ponte.shutdown()
+
+
 def test_confirmacao_expirada_descarta_envio(tmp_path, monkeypatch):
     from pestinha.sense import whatsapp as wa
     app, ponte, avisos = _ponte(tmp_path)

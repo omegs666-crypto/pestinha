@@ -1199,7 +1199,8 @@
     $('#cartao-bryan-estado').textContent = estado.emocao_chave === 'dormindo' ? 'dormindo' : (estado.emocao || '—').toLowerCase();
     mascote.definirEmocao(estado.emocao_chave);
     if (antes.provedor_llm !== estado.provedor_llm && provedorUiPronta) renderizarProvedor();
-    if (antes.whatsapp_transporte !== estado.whatsapp_transporte && whatsappUiPronta) renderizarWhatsapp();
+    if ((antes.whatsapp_transporte !== estado.whatsapp_transporte
+         || antes.whatsapp_voz_confirma !== estado.whatsapp_voz_confirma) && whatsappUiPronta) renderizarWhatsapp();
     atualizarFicha();   // voz/modelo/humor da ficha acompanham o estado
     mascote.definirCarinho(estado.carinho);
     mascote.definirFora(estado.solo && estado.solo_livre);   // um-persona-só: fora da ilha, o mascote some
@@ -2283,6 +2284,7 @@
     whatsappBotao.textContent = atual.rotulo;
     whatsappLista.hidden = true;
     whatsappBotao.setAttribute('aria-expanded', 'false');
+    $('#whatsapp-voz-confirma').checked = !!estado.whatsapp_voz_confirma;
   }
   whatsappBotao.addEventListener('click', e => {
     e.stopPropagation();
@@ -2300,6 +2302,10 @@
   $('#whatsapp-web-conectar').addEventListener('click', () => {
     if (ponte) ponte.conectar_whatsapp_web();
     $('#menu-chat').open = false;
+  });
+  $('#whatsapp-voz-confirma').addEventListener('change', e => {
+    estado = { ...estado, whatsapp_voz_confirma: e.target.checked };
+    if (ponte) ponte.hub_definir('whatsapp_voz_confirma', e.target.checked ? '1' : '0');
   });
   document.addEventListener('click', e => {
     if (!$('#escolha-whatsapp').contains(e.target)) {
