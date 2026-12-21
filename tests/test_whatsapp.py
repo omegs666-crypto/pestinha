@@ -294,8 +294,24 @@ def test_voz_prepara_e_mostra_preview_sem_enviar_antes_do_confirmar(tmp_path, mo
     ponte._executar_comando_voz("manda no WhatsApp para Ana dizendo chego às 6")
     assert _esperar(lambda: ponte._whatsapp_pendente is not None)
     assert envios == []
-    assert "Ana Silva" in chats[-1]["texto"] and "chego às 6" in chats[-1]["texto"]
+    assert chats[-1]["whatsapp_confirma"] == {"contato": "Ana Silva", "mensagem": "chego às 6"}
     assert avisos[-1]["confirmar"] is True
+    ponte.shutdown()
+
+
+def test_previa_vira_card_no_chat_e_abre_a_conversa(tmp_path, monkeypatch):
+    """O card estruturado carrega destinatário e texto; o chat abre sozinho, como na lista ambígua."""
+    from pestinha.sense import whatsapp as wa
+    app, ponte, _avisos = _ponte(tmp_path)
+    chats, mostrados = [], []
+    ponte.chat_voz.connect(lambda s: chats.append(json.loads(s)))
+    ponte.mostrar_chat.connect(lambda: mostrados.append(True))
+    monkeypatch.setattr(wa, "preparar", lambda c, m: {
+        "status": "pronto", "contato": "Amiguitos", "mensagem": m, "texto": "prévia"})
+    ponte._executar_comando_voz("manda no WhatsApp para Amiguitos dizendo oi tudo bem")
+    assert _esperar(lambda: ponte._whatsapp_pendente is not None)
+    assert chats[-1]["whatsapp_confirma"] == {"contato": "Amiguitos", "mensagem": "oi tudo bem"}
+    assert mostrados == [True]
     ponte.shutdown()
 
 

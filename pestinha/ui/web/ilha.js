@@ -1812,6 +1812,49 @@
     bolhaElemento.append(lista);
   }
 
+  function adicionarConfirmacaoWhatsapp(bolhaElemento, previa) {
+    const contato = String(previa && previa.contato || '').trim();
+    const mensagem = String(previa && previa.mensagem || '');
+    if (!contato || !mensagem) return;
+    const card = document.createElement('div');
+    card.className = 'whatsapp-previa';
+    const cab = document.createElement('div');
+    cab.className = 'whatsapp-previa-cab';
+    const inicial = document.createElement('span');
+    inicial.className = 'whatsapp-previa-inicial';
+    inicial.textContent = contato.slice(0, 1).toUpperCase();
+    const ident = document.createElement('span');
+    ident.className = 'whatsapp-previa-ident';
+    const nome = document.createElement('span');
+    nome.className = 'whatsapp-previa-nome';
+    nome.textContent = contato;
+    const tag = document.createElement('span');
+    tag.className = 'whatsapp-previa-tag';
+    tag.textContent = 'WhatsApp';
+    ident.append(nome, tag);
+    cab.append(inicial, ident);
+    const msg = document.createElement('div');
+    msg.className = 'whatsapp-previa-msg';
+    msg.textContent = mensagem;
+    const acoes = document.createElement('div');
+    acoes.className = 'whatsapp-previa-acoes';
+    const nao = document.createElement('button');
+    nao.type = 'button'; nao.className = 'wp-nao'; nao.textContent = 'Não';
+    const sim = document.createElement('button');
+    sim.type = 'button'; sim.className = 'wp-sim'; sim.textContent = 'Sim, manda!';
+    const resolver = ok => {
+      if (!ponte || card.classList.contains('resolvido')) return;
+      card.classList.add('resolvido');
+      nao.disabled = sim.disabled = true;
+      ponte.confirmar_voz(ok);
+    };
+    nao.addEventListener('click', e => { e.stopPropagation(); resolver(false); });
+    sim.addEventListener('click', e => { e.stopPropagation(); resolver(true); });
+    acoes.append(nao, sim);
+    card.append(cab, msg, acoes);
+    bolhaElemento.append(card);
+  }
+
   // ----- markdown mínimo e seguro: negrito/itálico/código/listas + blocos cercados -----
   const escHtml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const inlineMd = s => escHtml(s)
@@ -2634,6 +2677,7 @@
         const m = JSON.parse(s);
         const b = bolha(m.role === 'user' ? 'usuario' : 'assistente', m.texto);
         if (m.whatsapp_opcoes) adicionarOpcoesWhatsapp(b, m.whatsapp_opcoes, m.whatsapp_token);
+        if (m.whatsapp_confirma) adicionarConfirmacaoWhatsapp(b, m.whatsapp_confirma);
         historico.push({ role: m.role, content: m.texto });
         historico = historico.slice(-MAX_HISTORICO);
       });

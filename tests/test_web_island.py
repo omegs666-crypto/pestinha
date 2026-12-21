@@ -1293,6 +1293,51 @@ def test_balao_de_confirmacao_fica_ate_o_usuario_clicar(tmp_path):
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_card_confirmacao_whatsapp_mostra_contato_mensagem_e_botoes_grandes(tmp_path):
+    """A prévia vira card com nome, balão da mensagem e botões grandes; Não cancela no núcleo."""
+    _qt()
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    ilha.show()
+    _js(ilha, "1")
+    avisos = []
+    ilha.ponte.aviso.connect(lambda s: avisos.append(json.loads(s)))
+    ilha.ponte._whatsapp_pendente = {"contato": "Amiguitos", "mensagem": "oi tudo bem",
+                                   "transporte": "desktop", "expira": time.monotonic() + 90}
+    ilha.ponte.chat_voz.emit(json.dumps({
+        "role": "assistant", "texto": "Enviar pelo WhatsApp?",
+        "whatsapp_confirma": {"contato": "Amiguitos", "mensagem": "oi tudo bem"}}, ensure_ascii=False))
+    espera = QEventLoop()
+    QTimer.singleShot(600, espera.quit)
+    espera.exec()
+    codigo = """(() => {
+        const card = document.querySelector('.whatsapp-previa');
+        if (!card) return JSON.stringify({card: false});
+        return JSON.stringify({card: true,
+            nome: card.querySelector('.whatsapp-previa-nome')?.textContent,
+            msg: card.querySelector('.whatsapp-previa-msg')?.textContent,
+            nao: card.querySelector('.wp-nao')?.textContent,
+            sim: card.querySelector('.wp-sim')?.textContent});
+    })()"""
+    dados = json.loads(_js_pagina(ilha, codigo))
+    assert dados["card"] and dados["nome"] == "Amiguitos" and dados["msg"] == "oi tudo bem"
+    assert dados["nao"] == "Não" and dados["sim"] == "Sim, manda!"
+    _js_pagina(ilha, "document.querySelector('.wp-nao').click(); 1")
+    espera = QEventLoop()
+    QTimer.singleShot(700, espera.quit)
+    espera.exec()
+    assert any("cancelad" in a["texto"].lower() for a in avisos)
+    # um card já resolvido não dispara outra confirmação nem envio
+    antes = len(avisos)
+    _js_pagina(ilha, "document.querySelector('.wp-sim').click(); 1")
+    espera = QEventLoop()
+    QTimer.singleShot(500, espera.quit)
+    espera.exec()
+    assert len(avisos) == antes
+    ilha.shutdown()
+    ilha.close()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
 def test_whatsapp_web_usa_perfil_persistente_separado_e_view_oculta(tmp_path):
     from pestinha.sense.whatsapp_web import LOGIN_URL, WhatsAppWebSession
 

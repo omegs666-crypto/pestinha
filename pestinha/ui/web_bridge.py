@@ -1613,8 +1613,12 @@ class Ponte(QObject):
             "transporte": resultado.get("transporte", "desktop"),
             "expira": time.monotonic() + 120,
         }
-        previa = f"Prévia de envio pelo WhatsApp\nDestinatário: {contato}\n\nMensagem:\n{mensagem}"
-        self.chat_voz.emit(json.dumps({"role": "assistant", "texto": previa}, ensure_ascii=False))
+        self.mostrar_chat.emit()
+        self.chat_voz.emit(json.dumps({
+            "role": "assistant",
+            "texto": "Enviar pelo WhatsApp?",
+            "whatsapp_confirma": {"contato": contato, "mensagem": mensagem},
+        }, ensure_ascii=False))
         self.chat_fim.emit()
         self._timer_whatsapp.start(120_000)
         self._aviso_jorge(f"Confira o destinatário e a mensagem no chat. Confirmar envia para {contato}.",
