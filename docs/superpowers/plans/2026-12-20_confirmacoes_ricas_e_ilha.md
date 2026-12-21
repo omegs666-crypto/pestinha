@@ -1,6 +1,6 @@
 # Confirmações ricas (foto) + Ilha que não estica — Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Completar os itens I2, I4, I5 e J1–J3 do backlog `docs/POSSIVEIS_ATUALIZACOES.md`: foto do contato no card/lista de confirmação, confirmar por voz opt-in, e o balão da ilha crescendo como card acima da pílula em vez de esticá-la.
 
@@ -40,7 +40,7 @@
 **Interfaces:**
 - Produces: `preparar()` retorna `resultado["foto"]` → `None` ou data-URL `"data:image/png;base64,…"`. `whatsapp_confirma` ganha campo `"foto"`. `_linhas_conversa()` já retorna `(titulo, elemento)` — a foto usa o retângulo do elemento da linha.
 
-- [ ] **Step 1: failing test** — `preparar` chama `_foto_do_contato(elemento_linha)` e devolve `foto` no resultado `pronto`; UIA falsa devolve `foto is None` sem quebrar:
+- [x] **Step 1: failing test** — `preparar` chama `_foto_do_contato(elemento_linha)` e devolve `foto` no resultado `pronto`; UIA falsa devolve `foto is None` sem quebrar:
 ```python
 def test_previa_inclui_foto_quando_a_linha_entrega_recorte(monkeypatch):
     ui = UIWhatsappFalsa()
@@ -50,22 +50,22 @@ def test_previa_inclui_foto_quando_a_linha_entrega_recorte(monkeypatch):
     assert whatsapp.preparar("Ana", "Oi", ui=ui)["foto"] is None
 ```
 
-- [ ] **Step 2: run, verify FAIL** (`KeyError: 'foto'` ou ausência do helper)
+- [x] **Step 2: run, verify FAIL** (`KeyError: 'foto'` ou ausência do helper)
 
-- [ ] **Step 3: implementar** `def _foto_do_contato(elemento) -> str | None` em `whatsapp.py`:
+- [x] **Step 3: implementar** `def _foto_do_contato(elemento) -> str | None` em `whatsapp.py`:
   recorta do retângulo da linha o quadrado do avatar (margem esquerda ~12 px, lado ~40 px, centrado na altura da linha) via `QApplication.primaryScreen().grabWindow(0, x, y, w, h)` (padrão de `tela.py:178`), converte para PNG `QBuffer`+base64 data-URL; retorna `None` em qualquer exceção/retângulo vazio. Chamar em `preparar` depois de `selecionar_contato` confirmar o contato, ANTES de `_devolver_tela`. Guardar `resultado["foto"]`.
 
-- [ ] **Step 4: run, verify PASS**
+- [x] **Step 4: run, verify PASS**
 
-- [ ] **Step 5: failing test** — ponte repassa `foto` no payload: `chats[-1]["whatsapp_confirma"]["foto"]` presente; e WebEngine: `adicionarConfirmacaoWhatsapp` mostra `<img class="whatsapp-previa-foto">` quando `foto` é data-URL e a `.whatsapp-previa-inicial` quando ausente.
+- [x] **Step 5: failing test** — ponte repassa `foto` no payload: `chats[-1]["whatsapp_confirma"]["foto"]` presente; e WebEngine: `adicionarConfirmacaoWhatsapp` mostra `<img class="whatsapp-previa-foto">` quando `foto` é data-URL e a `.whatsapp-previa-inicial` quando ausente.
 
-- [ ] **Step 6: run, verify FAIL**
+- [x] **Step 6: run, verify FAIL**
 
-- [ ] **Step 7: implementar** — em `_whatsapp_preparado`, incluir `"foto": resultado.get("foto")` no dict `whatsapp_confirma`; em `adicionarConfirmacaoWhatsapp`, se `previa.foto` começar com `data:image/`, criar `img` (src = data-URL, alt = "") no lugar do span de inicial; CSS `.whatsapp-previa-foto { width:34px; height:34px; border-radius:50%; object-fit:cover; }`.
+- [x] **Step 7: implementar** — em `_whatsapp_preparado`, incluir `"foto": resultado.get("foto")` no dict `whatsapp_confirma`; em `adicionarConfirmacaoWhatsapp`, se `previa.foto` começar com `data:image/`, criar `img` (src = data-URL, alt = "") no lugar do span de inicial; CSS `.whatsapp-previa-foto { width:34px; height:34px; border-radius:50%; object-fit:cover; }`.
 
-- [ ] **Step 8: run, verify PASS** + `node --check ilha.js`
+- [x] **Step 8: run, verify PASS** + `node --check ilha.js`
 
-- [ ] **Step 9: commit** `whatsapp contact photo in confirmation card`
+- [x] **Step 9: commit** `whatsapp contact photo in confirmation card`
 
 ### Task 2: Foto nas opções de contato ambíguo (I4)
 
@@ -80,7 +80,7 @@ def test_previa_inclui_foto_quando_a_linha_entrega_recorte(monkeypatch):
 - Consumes: `_foto_do_contato` da Task 1; `whatsapp_opcoes`/`whatsapp_token` já emitidos.
 - Produces: `resultado["fotos"]` → dict `{nome_opcao: data-URL|None}`; `chat_voz` ganha `whatsapp_fotos`.
 
-- [ ] **Step 1: failing test** — `preparar` ambíguo devolve `fotos` dict alinhado às `opcoes`:
+- [x] **Step 1: failing test** — `preparar` ambíguo devolve `fotos` dict alinhado às `opcoes`:
 ```python
 def test_ambiguo_inclui_mapa_de_fotos_das_opcoes(monkeypatch):
     monkeypatch.setattr(whatsapp, "_foto_do_contato", lambda el: "data:image/png;base64,AA")
@@ -89,13 +89,13 @@ def test_ambiguo_inclui_mapa_de_fotos_das_opcoes(monkeypatch):
     assert set(r.get("fotos", {})) == set(r["opcoes"])
 ```
 
-- [ ] **Step 2: run, verify FAIL**
+- [x] **Step 2: run, verify FAIL**
 
-- [ ] **Step 3: implementar** — no resultado `ambiguo`, mapear cada opção ao seu elemento de linha (reusar `dict(_linhas_conversa())`) e preencher `fotos`; opção sem elemento ⇒ `None`. Na ponte, emitir `whatsapp_fotos` junto a `whatsapp_opcoes`. Em `adicionarOpcoesWhatsapp`, aceitar `fotos` opcional e trocar a inicial por `img.whatsapp-opcao-foto` quando houver data-URL.
+- [x] **Step 3: implementar** — no resultado `ambiguo`, mapear cada opção ao seu elemento de linha (reusar `dict(_linhas_conversa())`) e preencher `fotos`; opção sem elemento ⇒ `None`. Na ponte, emitir `whatsapp_fotos` junto a `whatsapp_opcoes`. Em `adicionarOpcoesWhatsapp`, aceitar `fotos` opcional e trocar a inicial por `img.whatsapp-opcao-foto` quando houver data-URL.
 
-- [ ] **Step 4: run, verify PASS** + WebEngine: lista com `whatsapp_fotos` renderiza img, sem `fotos` mantém iniciais.
+- [x] **Step 4: run, verify PASS** + WebEngine: lista com `whatsapp_fotos` renderiza img, sem `fotos` mantém iniciais.
 
-- [ ] **Step 5: commit** `contact photos in ambiguous contact list`
+- [x] **Step 5: commit** `contact photos in ambiguous contact list`
 
 ### Task 3: Balão acima da pílula, ilha com largura fixa (J1+J2)
 
@@ -109,7 +109,7 @@ def test_ambiguo_inclui_mapa_de_fotos_das_opcoes(monkeypatch):
 - Consumes: `#balao`, `#balao-txt`, `#balao-confirma`, `filarBalao`/`proximoBalao` existentes.
 - Produces: mesmo contrato de ids — testes existentes (`test_balao_de_confirmacao_fica_ate_o_usuario_clicar`, `test_botoes_de_confirmacao_estao_na_ilha`) devem continuar verdes.
 
-- [ ] **Step 1: failing test** — WebEngine: com aviso de texto longo (~200 chars) ativo, `getBoundingClientRect().width` de `#nucleo` não ultrapassa a largura de repouso + 24 px, e o `#balao` renderiza como card acima da pílula:
+- [x] **Step 1: failing test** — WebEngine: com aviso de texto longo (~200 chars) ativo, `getBoundingClientRect().width` de `#nucleo` não ultrapassa a largura de repouso + 24 px, e o `#balao` renderiza como card acima da pílula:
 ```python
 dados = json.loads(_js_pagina(ilha, """(() => {
     const n = document.querySelector('#nucleo').getBoundingClientRect();
@@ -119,13 +119,13 @@ dados = json.loads(_js_pagina(ilha, """(() => {
 assert dados["largura"] <= LARGURA_REPOUSO + 24 and dados["balaoAcima"]
 ```
 
-- [ ] **Step 2: run, verify FAIL** (hoje o balão estica a pílula em linha)
+- [x] **Step 2: run, verify FAIL** (hoje o balão estica a pílula em linha)
 
-- [ ] **Step 3: implementar** — `#balao` sai do fluxo flex: `position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); width: min(320px, 86vw)` com `white-space: normal`, sombra e `border-radius` de card; `#nucleo` ganha `position: relative`. Manter `.ativo` controlando opacidade/pointer-events (não mais `max-width` inline). `.balao-letra`/`.balao-vibra` seguem dentro do card.
+- [x] **Step 3: implementar** — `#balao` sai do fluxo flex: `position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); width: min(320px, 86vw)` com `white-space: normal`, sombra e `border-radius` de card; `#nucleo` ganha `position: relative`. Manter `.ativo` controlando opacidade/pointer-events (não mais `max-width` inline). `.balao-letra`/`.balao-vibra` seguem dentro do card.
 
-- [ ] **Step 4: run, verify PASS** + rerun `test_balao_de_confirmacao_fica_ate_o_usuario_clicar` e `test_botoes_de_confirmacao_estao_na_ilha`.
+- [x] **Step 4: run, verify PASS** + rerun `test_balao_de_confirmacao_fica_ate_o_usuario_clicar` e `test_botoes_de_confirmacao_estao_na_ilha`.
 
-- [ ] **Step 5: commit** `island balloon floats above pill instead of stretching it`
+- [x] **Step 5: commit** `island balloon floats above pill instead of stretching it`
 
 ### Task 4: Orbe mínimo em repouso (J3)
 
@@ -133,11 +133,11 @@ assert dados["largura"] <= LARGURA_REPOUSO + 24 and dados["balaoAcima"]
 - Modify: `pestinha/ui/web/ilha.css`, `pestinha/ui/web/index.html`/`ilha.js` se o orbe ainda não for standalone
 - Test: `tests/test_web_island.py`
 
-- [ ] **Step 1: failing test** — sem balão ativo e chat fechado, a pílula colapsa para ~40–48 px de largura (só o orbe/olho visível).
-- [ ] **Step 2: run, verify FAIL**
-- [ ] **Step 3: implementar** — estado `repouso` no `#nucleo`: esconder controles laterais, manter orbe + onda de áudio; expandir no hover/clique (reusar a máquina de estados `aberto`/compacto existente).
-- [ ] **Step 4: run, verify PASS**
-- [ ] **Step 5: commit** `idle island collapses to the orb`
+- [x] **Step 1: failing test** — sem balão ativo e chat fechado, a pílula colapsa para ~40–48 px de largura (só o orbe/olho visível).
+- [x] **Step 2: run, verify FAIL**
+- [x] **Step 3: implementar** — estado `repouso` no `#nucleo`: esconder controles laterais, manter orbe + onda de áudio; expandir no hover/clique (reusar a máquina de estados `aberto`/compacto existente).
+- [x] **Step 4: run, verify PASS**
+- [x] **Step 5: commit** `idle island collapses to the orb`
 
 ### Task 5: Confirmar por voz (I5, opt-in)
 
@@ -150,7 +150,7 @@ assert dados["largura"] <= LARGURA_REPOUSO + 24 and dados["balaoAcima"]
 **Interfaces:**
 - Consumes: `eh_confirmacao`, `confirmar_voz`, `_whatsapp_pendente` existentes; padrão de perms do app.
 
-- [ ] **Step 1: failing test** — com perm desligada (default), falar "sim" durante prévia não envia; com perm ligada, envia:
+- [x] **Step 1: failing test** — com perm desligada (default), falar "sim" durante prévia não envia; com perm ligada, envia:
 ```python
 app.perms["whatsapp_confirmar_voz"] = False
 ponte._executar_comando_voz("sim")
@@ -160,10 +160,10 @@ ponte._executar_comando_voz("sim")
 assert _esperar(lambda: envios == [("Ana Silva", "oi")])
 ```
 
-- [ ] **Step 2: run, verify FAIL**
-- [ ] **Step 3: implementar** — no ramo `eh_confirmacao` dentro de `_whatsapp_pendente`, só chamar `confirmar_voz(True)` se `app.perms.get("whatsapp_confirmar_voz")`; senão aviso "Confirmar por voz está desligado — use o botão no chat." Toggle "Confirmar envio por voz" no Hub junto ao bloco de transporte.
-- [ ] **Step 4: run, verify PASS**
-- [ ] **Step 5: commit** `opt-in voice confirmation for WhatsApp send`
+- [x] **Step 2: run, verify FAIL**
+- [x] **Step 3: implementar** — no ramo `eh_confirmacao` dentro de `_whatsapp_pendente`, só chamar `confirmar_voz(True)` se `app.perms.get("whatsapp_confirmar_voz")`; senão aviso "Confirmar por voz está desligado — use o botão no chat." Toggle "Confirmar envio por voz" no Hub junto ao bloco de transporte.
+- [x] **Step 4: run, verify PASS**
+- [x] **Step 5: commit** `opt-in voice confirmation for WhatsApp send`
 
 ### Task 6: Higiene — falhas pré-existentes da suíte
 
@@ -172,11 +172,11 @@ assert _esperar(lambda: envios == [("Ana Silva", "oi")])
 - Modify: arquivo/teste do pet "Bryan" conforme o teste exigir
 - Test: `tests/` (os 3 testes hoje vermelhos)
 
-- [ ] **Step 1** — rodar `pytest tests/test_camadas* tests/ -k "camadas or bryan" -x` e ler a regra violada.
-- [ ] **Step 2** — corrigir a violação em `tela.py` (mover a dependência para a camada certa ou injetar) com teste verde.
-- [ ] **Step 3** — ajustar o texto visível legado "Bryan" no código (o teste proíbe o nome) ou atualizar o teste se a regra mudou de intenção.
-- [ ] **Step 4** — rodar a suíte completa; documentar no changelog o que restar flaky (GPU/WebEngine).
-- [ ] **Step 5: commit** `fix preexisting architecture and legacy-name test failures`
+- [x] **Step 1** — rodar `pytest tests/test_camadas* tests/ -k "camadas or bryan" -x` e ler a regra violada.
+- [x] **Step 2** — corrigir a violação em `tela.py` (mover a dependência para a camada certa ou injetar) com teste verde.
+- [x] **Step 3** — ajustar o texto visível legado "Bryan" no código (o teste proíbe o nome) ou atualizar o teste se a regra mudou de intenção.
+- [x] **Step 4** — rodar a suíte completa; documentar no changelog o que restar flaky (GPU/WebEngine).
+- [x] **Step 5: commit** `fix preexisting architecture and legacy-name test failures`
 
 ### Task 7: WhatsApp Web — validação em DOM real (depende do usuário)
 
