@@ -1598,6 +1598,7 @@ class Ponte(QObject):
                     "texto": resultado.get("texto") or "Qual contato?",
                     "whatsapp_opcoes": opcoes,
                     "whatsapp_token": token,
+                    "whatsapp_fotos": resultado.get("fotos") or {},
                 }, ensure_ascii=False))
                 self.chat_fim.emit()
                 self._timer_whatsapp.start(120_000)
@@ -1617,7 +1618,8 @@ class Ponte(QObject):
         self.chat_voz.emit(json.dumps({
             "role": "assistant",
             "texto": "Enviar pelo WhatsApp?",
-            "whatsapp_confirma": {"contato": contato, "mensagem": mensagem},
+            "whatsapp_confirma": {"contato": contato, "mensagem": mensagem,
+                                  "foto": resultado.get("foto")},
         }, ensure_ascii=False))
         self.chat_fim.emit()
         self._timer_whatsapp.start(120_000)

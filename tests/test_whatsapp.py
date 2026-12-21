@@ -31,6 +31,12 @@ class UIWhatsappFalsa:
         self.cabecalho = contato
         return True
 
+    def foto_contato(self, contato):
+        return whatsapp._foto_do_contato(None)
+
+    def fotos_contatos(self, nomes):
+        return {str(n): whatsapp._foto_do_contato(None) for n in nomes}
+
     def contato_atual(self, esperado=None):
         return self.cabecalho
 
@@ -77,6 +83,22 @@ def test_preparar_ambiguo_devolve_opcoes_de_nome_para_o_chat():
     assert resultado["status"] == "ambiguo"
     assert resultado["opcoes"] == ["Gabriel", "Gabriel Lucas Mercado Livre", "Gabriel Venturim"]
     assert ui.selecionados == [] and ui.rascunho == "" and ui.envios == 0
+
+
+def test_previa_inclui_foto_quando_a_linha_entrega_recorte(monkeypatch):
+    monkeypatch.setattr(whatsapp, "_foto_do_contato", lambda el: "data:image/png;base64,XX")
+    assert whatsapp.preparar("Ana", "Oi", ui=UIWhatsappFalsa())["foto"] == "data:image/png;base64,XX"
+    monkeypatch.setattr(whatsapp, "_foto_do_contato", lambda el: None)
+    assert whatsapp.preparar("Ana", "Oi", ui=UIWhatsappFalsa())["foto"] is None
+
+
+def test_ambiguo_inclui_mapa_de_fotos_das_opcoes(monkeypatch):
+    ui = UIWhatsappFalsa(contatos=["Gabriel Silva", "Gabriel Venturim"])
+    monkeypatch.setattr(whatsapp, "_foto_do_contato", lambda el: "data:image/png;base64,AA")
+    resultado = whatsapp.preparar("Gabriel", "Oi", ui=ui)
+    assert resultado["status"] == "ambiguo"
+    assert resultado["fotos"] == {"Gabriel Silva": "data:image/png;base64,AA",
+                                  "Gabriel Venturim": "data:image/png;base64,AA"}
 
 
 def test_preparar_espera_a_conversa_e_o_rascunho_atualizarem():
@@ -294,23 +316,26 @@ def test_voz_prepara_e_mostra_preview_sem_enviar_antes_do_confirmar(tmp_path, mo
     ponte._executar_comando_voz("manda no WhatsApp para Ana dizendo chego às 6")
     assert _esperar(lambda: ponte._whatsapp_pendente is not None)
     assert envios == []
-    assert chats[-1]["whatsapp_confirma"] == {"contato": "Ana Silva", "mensagem": "chego às 6"}
+    assert chats[-1]["whatsapp_confirma"] == {"contato": "Ana Silva", "mensagem": "chego às 6",
+                                            "foto": None}
     assert avisos[-1]["confirmar"] is True
     ponte.shutdown()
 
 
 def test_previa_vira_card_no_chat_e_abre_a_conversa(tmp_path, monkeypatch):
-    """O card estruturado carrega destinatário e texto; o chat abre sozinho, como na lista ambígua."""
+    """O card estruturado carrega destinatário, texto e foto; o chat abre sozinho, como na lista ambígua."""
     from pestinha.sense import whatsapp as wa
     app, ponte, _avisos = _ponte(tmp_path)
     chats, mostrados = [], []
     ponte.chat_voz.connect(lambda s: chats.append(json.loads(s)))
     ponte.mostrar_chat.connect(lambda: mostrados.append(True))
     monkeypatch.setattr(wa, "preparar", lambda c, m: {
-        "status": "pronto", "contato": "Amiguitos", "mensagem": m, "texto": "prévia"})
+        "status": "pronto", "contato": "Amiguitos", "mensagem": m,
+        "foto": "data:image/png;base64,AA", "texto": "prévia"})
     ponte._executar_comando_voz("manda no WhatsApp para Amiguitos dizendo oi tudo bem")
     assert _esperar(lambda: ponte._whatsapp_pendente is not None)
-    assert chats[-1]["whatsapp_confirma"] == {"contato": "Amiguitos", "mensagem": "oi tudo bem"}
+    assert chats[-1]["whatsapp_confirma"] == {"contato": "Amiguitos", "mensagem": "oi tudo bem",
+                                            "foto": "data:image/png;base64,AA"}
     assert mostrados == [True]
     ponte.shutdown()
 
@@ -426,7 +451,9 @@ def test_lista_ambiguo_permite_escolher_nome_e_prepara_sem_enviar(tmp_path, monk
     ponte.mostrar_chat.connect(lambda: mostrados.append(True))
     monkeypatch.setattr(wa, "preparar", lambda c, m: (
         {"status": "ambiguo", "contato": c, "mensagem": m,
-         "opcoes": ["Gabriel", "Gabriel Lucas Mercado Livre", "Gabriel Venturim"], "texto": "Qual Gabriel?"}
+         "opcoes": ["Gabriel", "Gabriel Lucas Mercado Livre", "Gabriel Venturim"],
+         "fotos": {"Gabriel": None, "Gabriel Lucas Mercado Livre": None,
+                   "Gabriel Venturim": "data:image/png;base64,AA"}, "texto": "Qual Gabriel?"}
         if c == "Gabriel" else
         {"status": "pronto", "contato": "Gabriel Venturim", "mensagem": m, "texto": "Prévia pronta"}))
     monkeypatch.setattr(wa, "enviar", lambda c, m: envios.append((c, m)) or {"status": "enviado"})
@@ -434,6 +461,7 @@ def test_lista_ambiguo_permite_escolher_nome_e_prepara_sem_enviar(tmp_path, monk
     assert _esperar(lambda: ponte._whatsapp_escolha_pendente is not None)
     lista = chats[-1]
     assert lista["whatsapp_opcoes"] == ["Gabriel", "Gabriel Lucas Mercado Livre", "Gabriel Venturim"]
+    assert lista["whatsapp_fotos"]["Gabriel Venturim"] == "data:image/png;base64,AA"
     assert mostrados == [True]
     assert avisos[-1]["confirmar"] is False
     ponte.selecionar_contato_whatsapp(lista["whatsapp_token"], 2)

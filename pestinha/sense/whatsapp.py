@@ -35,6 +35,33 @@ def _contato_da_linha(titulo):
     return ""
 
 
+def _foto_do_contato(elemento):
+    """Avatar da linha da conversa como data-URL PNG; None quando não dá para ler. Nunca levanta erro."""
+    try:
+        r = _retangulo(elemento)
+        if r.right - r.left < 24 or r.bottom - r.top < 24:
+            return None
+        from PySide6.QtCore import QBuffer, QIODevice
+        from PySide6.QtGui import QGuiApplication
+        import base64
+        tela = QGuiApplication.primaryScreen()
+        if tela is None:
+            return None
+        lado = max(24, min(44, r.bottom - r.top - 20))
+        x = r.left + 14
+        y = r.top + (r.bottom - r.top - lado) // 2
+        imagem = tela.grabWindow(0, x, y, lado, lado).toImage()
+        if imagem.isNull():
+            return None
+        buffer = QBuffer()
+        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        if not imagem.save(buffer, "PNG"):
+            return None
+        return "data:image/png;base64," + base64.b64encode(bytes(buffer.data())).decode("ascii")
+    except Exception:
+        return None
+
+
 def _retangulo(elemento):
     try:
         return elemento.CachedBoundingRectangle
@@ -426,6 +453,28 @@ class _WhatsAppUI:
         needle = normalizar(pedido)
         return [(c, e) for c, e in self._linhas_conversa() if needle in normalizar(c)]
 
+    def foto_contato(self, contato):
+        nome = normalizar(contato)
+        try:
+            for c, e in self._linhas_conversa():
+                if normalizar(c) == nome:
+                    return _foto_do_contato(e)
+        except Exception:
+            pass
+        return None
+
+    def fotos_contatos(self, nomes):
+        mapa = {str(n): None for n in nomes}
+        try:
+            alvo = {normalizar(n): str(n) for n in nomes}
+            for c, e in self._linhas_conversa():
+                chave = alvo.get(normalizar(c))
+                if chave and mapa[chave] is None:
+                    mapa[chave] = _foto_do_contato(e)
+        except Exception:
+            pass
+        return mapa
+
     def _resultados_busca(self, pedido):
         return [c for c, _ in self._contatos_que_contem(pedido)]
 
@@ -628,15 +677,18 @@ def preparar(contato, mensagem, ui=None):
                     "ambiguo", contato=contato, mensagem=mensagem, opcoes=[],
                     texto="Encontrei contatos com o mesmo nome. Diga outro detalhe para diferenciar.",
                 )
-            return _resultado(
+            resultado = _resultado(
                 "ambiguo", contato=contato, mensagem=mensagem, opcoes=opcoes,
                 texto=f"Qual {contato}?",
             )
+            resultado["fotos"] = getattr(ui, "fotos_contatos", lambda _n: {})(opcoes)
+            return resultado
         resolvido = elegiveis[0]
         if not ui.selecionar_contato(resolvido):
             return _resultado("selecao_falhou", texto="Não consegui abrir o contato com segurança.")
         if not _aguardar_correspondencia(lambda: ui.contato_atual(resolvido), resolvido):
             return _resultado("conversa_alterada", texto="A conversa aberta não corresponde exatamente ao contato encontrado.")
+        foto = getattr(ui, "foto_contato", lambda _c: None)(resolvido)
         rascunho = _aguardar_valor_disponivel(ui.rascunho_atual)
         if rascunho is None:
             return _resultado("campo_indisponivel", texto="Não consigo verificar o campo de mensagem do WhatsApp.")
@@ -645,8 +697,10 @@ def preparar(contato, mensagem, ui=None):
         if not ui.definir_rascunho(mensagem) or not _aguardar_correspondencia(
                 ui.rascunho_atual, mensagem, comparar_normalizado=False):
             return _resultado("rascunho_falhou", texto="Não consegui preparar o texto. Nada foi enviado.")
-        return _resultado("pronto", contato=resolvido, mensagem=mensagem,
-                          texto=f"Destinatário: {resolvido}\nMensagem: {mensagem}")
+        resultado = _resultado("pronto", contato=resolvido, mensagem=mensagem,
+                               texto=f"Destinatário: {resolvido}\nMensagem: {mensagem}")
+        resultado["foto"] = foto
+        return resultado
     except Exception:
         return _resultado("erro", texto="A interface do WhatsApp mudou ou está indisponível. Nada foi enviado.")
     finally:

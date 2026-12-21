@@ -1805,7 +1805,7 @@
     return b;   // o elemento de conteúdo: texto puro (usuário) ou markdown (assistente)
   }
 
-  function adicionarOpcoesWhatsapp(bolhaElemento, opcoes, token) {
+  function adicionarOpcoesWhatsapp(bolhaElemento, opcoes, token, fotos) {
     if (!Array.isArray(opcoes) || opcoes.length < 2) return;
     const lista = document.createElement('div');
     lista.className = 'whatsapp-contatos';
@@ -1814,9 +1814,11 @@
       opcao.type = 'button';
       opcao.className = 'whatsapp-opcao';
       opcao.setAttribute('aria-label', 'Selecionar contato ' + nome);
-      const inicial = document.createElement('span');
-      inicial.className = 'whatsapp-opcao-inicial';
-      inicial.textContent = String(nome).trim().slice(0, 1).toUpperCase() || '?';
+      const foto = fotos && fotos[nome];
+      const inicial = foto && String(foto).startsWith('data:image/')
+        ? Object.assign(document.createElement('img'), { className: 'whatsapp-opcao-foto', src: foto, alt: '' })
+        : Object.assign(document.createElement('span'), { className: 'whatsapp-opcao-inicial',
+            textContent: String(nome).trim().slice(0, 1).toUpperCase() || '?' });
       const rotulo = document.createElement('span');
       rotulo.className = 'whatsapp-opcao-nome';
       rotulo.textContent = nome;
@@ -1843,9 +1845,10 @@
     card.className = 'whatsapp-previa';
     const cab = document.createElement('div');
     cab.className = 'whatsapp-previa-cab';
-    const inicial = document.createElement('span');
-    inicial.className = 'whatsapp-previa-inicial';
-    inicial.textContent = contato.slice(0, 1).toUpperCase();
+    const inicial = previa.foto && String(previa.foto).startsWith('data:image/')
+      ? Object.assign(document.createElement('img'), { className: 'whatsapp-previa-foto', src: previa.foto, alt: '' })
+      : Object.assign(document.createElement('span'), { className: 'whatsapp-previa-inicial',
+          textContent: contato.slice(0, 1).toUpperCase() });
     const ident = document.createElement('span');
     ident.className = 'whatsapp-previa-ident';
     const nome = document.createElement('span');
@@ -2699,7 +2702,7 @@
       ponte.chat_voz.connect(s => {
         const m = JSON.parse(s);
         const b = bolha(m.role === 'user' ? 'usuario' : 'assistente', m.texto);
-        if (m.whatsapp_opcoes) adicionarOpcoesWhatsapp(b, m.whatsapp_opcoes, m.whatsapp_token);
+        if (m.whatsapp_opcoes) adicionarOpcoesWhatsapp(b, m.whatsapp_opcoes, m.whatsapp_token, m.whatsapp_fotos);
         if (m.whatsapp_confirma) adicionarConfirmacaoWhatsapp(b, m.whatsapp_confirma);
         historico.push({ role: m.role, content: m.texto });
         historico = historico.slice(-MAX_HISTORICO);

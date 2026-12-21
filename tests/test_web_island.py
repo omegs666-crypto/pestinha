@@ -1365,6 +1365,36 @@ def test_card_confirmacao_whatsapp_mostra_contato_mensagem_e_botoes_grandes(tmp_
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_card_e_opcoes_mostram_foto_quando_a_previa_traz_data_url(tmp_path):
+    """Com `foto`/`whatsapp_fotos` em data-URL, o card e as opções mostram <img>; sem, a inicial."""
+    _qt()
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    ilha.show()
+    _js(ilha, "1")
+    ilha.ponte.chat_voz.emit(json.dumps({
+        "role": "assistant", "texto": "Enviar?",
+        "whatsapp_confirma": {"contato": "Ana", "mensagem": "oi",
+                              "foto": "data:image/png;base64,AA"}}, ensure_ascii=False))
+    ilha.ponte.chat_voz.emit(json.dumps({
+        "role": "assistant", "texto": "Qual?",
+        "whatsapp_opcoes": ["Gabriel Bispo", "Gabriel Lima"], "whatsapp_token": 1,
+        "whatsapp_fotos": {"Gabriel Bispo": "data:image/png;base64,BB"}}, ensure_ascii=False))
+    espera = QEventLoop()
+    QTimer.singleShot(600, espera.quit)
+    espera.exec()
+    dados = json.loads(_js_pagina(ilha, """(() => JSON.stringify({
+        cardImg: !!document.querySelector('.whatsapp-previa img.whatsapp-previa-foto'),
+        cardInicial: !!document.querySelector('.whatsapp-previa .whatsapp-previa-inicial'),
+        opcImg: !!document.querySelector('.whatsapp-opcao img.whatsapp-opcao-foto'),
+        opcIniciais: document.querySelectorAll('.whatsapp-opcao .whatsapp-opcao-inicial').length,
+    }))()"""))
+    assert dados["cardImg"] and not dados["cardInicial"]
+    assert dados["opcImg"] and dados["opcIniciais"] == 1     # a opção sem foto cai na inicial
+    ilha.shutdown()
+    ilha.close()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
 def test_whatsapp_web_usa_perfil_persistente_separado_e_view_oculta(tmp_path):
     from pestinha.sense.whatsapp_web import LOGIN_URL, WhatsAppWebSession
 

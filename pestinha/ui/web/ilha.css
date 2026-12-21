@@ -397,6 +397,9 @@ select { background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 
 .whatsapp-previa-inicial { display: grid; flex: none; width: 34px; height: 34px; place-items: center;
   border-radius: 50%; color: #d8fff0;
   background: linear-gradient(145deg, rgba(77, 255, 176, .28), rgba(69, 230, 255, .18)); font-weight: 750; }
+.whatsapp-previa-foto, .whatsapp-opcao-foto { flex: none; width: 34px; height: 34px; border-radius: 50%;
+  object-fit: cover; }
+.whatsapp-opcao-foto { width: 29px; height: 29px; }
 .whatsapp-previa-ident { display: grid; gap: 1px; min-width: 0; }
 .whatsapp-previa-nome { overflow-wrap: anywhere; font-size: 12px; font-weight: 700; }
 .whatsapp-previa-tag { font: 600 8.5px/1 var(--fonte-num); letter-spacing: .08em; text-transform: uppercase;
