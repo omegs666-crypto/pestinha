@@ -688,7 +688,7 @@ def test_faixa_aparece_no_balao_da_ilha_e_volta_apos_os_comentarios():
     html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     assert "atualizarBalaoMidia(midiaAtual)" in js
     assert "balao.classList.add('ativo', 'midia')" in js
-    assert "if (!item) { balaoOcupado = false; mostrarMidiaNoBalao(); return; }" in js
+    assert "if (!item) { balaoOcupado = false; mostrarMidiaNoBalao(); agendarRepouso(); return; }" in js
     assert "texto: [titulo, artista].filter(Boolean).join(' · ').slice(0, 150)" in js
     assert "m.letras[indice]" in js and "indiceLetra(m)" in js and "balao-letra" in html
     assert "sincronizarPersonasMusica(!!(musicaNoBalao && musicaNoBalao.tocando))" in js
@@ -1360,6 +1360,48 @@ def test_card_confirmacao_whatsapp_mostra_contato_mensagem_e_botoes_grandes(tmp_
     QTimer.singleShot(500, espera.quit)
     espera.exec()
     assert len(avisos) == antes
+    ilha.shutdown()
+    ilha.close()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_ilha_em_repouso_colapsa_para_so_o_orbe(tmp_path):
+    """Parada e fechada, a pílula encolhe para o orbe; passar o mouse traz a mini-faixa de volta."""
+    _qt()
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    ilha.show()
+    _js(ilha, "1")
+    ilha.ponte.estado.emit(json.dumps({"ilha_repouso_ms": 60}))          # acelera o repouso só no teste
+    ilha.ponte.aviso.emit(json.dumps({"texto": "Oi.", "origem": "sistema", "tom": "calmo"}))
+    # poll: sinais reais (narrador, mídia, humor) podem acordar a ilha — o repouso precisa ser estável
+    # #mascote e #jorge-slot-ilha não moram mais no núcleo (foram para o Hub): sobra só o orbe
+    codigo = """(() => {
+        const n = document.querySelector('#nucleo');
+        return JSON.stringify({
+            repouso: window.nucleoDebug.repouso.ativo() && n.classList.contains('repouso'),
+            w: Math.round(n.getBoundingClientRect().width),
+            orbe: getComputedStyle(document.querySelector('#orbe')).display !== 'none'});
+    })()"""
+    dados = None
+    estavel = 0
+    for _ in range(75):
+        espera = QEventLoop()
+        QTimer.singleShot(400, espera.quit)
+        espera.exec()
+        dados = json.loads(_js_pagina(ilha, codigo))
+        if dados["repouso"] and dados["w"] <= 90 and dados["orbe"]:
+            estavel += 1
+            if estavel >= 3:
+                break
+        else:
+            estavel = 0
+    assert dados and estavel >= 3, f"repouso não ficou estável: {dados}"
+    _js_pagina(ilha, "document.querySelector('#nucleo').dispatchEvent(new PointerEvent('pointerenter')); 1")
+    espera = QEventLoop()
+    QTimer.singleShot(1200, espera.quit)
+    espera.exec()
+    dados = json.loads(_js_pagina(ilha, codigo))
+    assert not dados["repouso"] and dados["w"] > 200 and dados["orbe"]
     ilha.shutdown()
     ilha.close()
 

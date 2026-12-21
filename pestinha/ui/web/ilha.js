@@ -20,6 +20,7 @@
 
   const TAM = {
     compacta: { w: 280, h: 40, r: 20 },      // fechada: a mesma mini-faixa do rodapé, em cima ou solta
+    repouso: { w: 64, h: 40, r: 20 },        // parada e fechada: só o orbe (personas e ondas somem)
     rodape: { w: 280, h: 40, r: 20 },        // modo escondido: mini-faixa no rodapé (como o Coucou)
     home: { w: 1000, h: 480, r: 30 },
     grande: { w: 1000, h: 594, r: 30 },
@@ -51,6 +52,7 @@
   let provedorUiPronta = false;
   let whatsappUiPronta = false;
   let aberta = false, fixada = false, vista = 'home';
+  let repousoTimer = 0, emRepouso = false;
   let timerFechar = null;
   let audioAtivo = false, bandas = new Array(24).fill(0), rms = 0, pico = 0;
   let pensandoNarrador = false, alertaAte = 0;
@@ -77,6 +79,7 @@
     aplicarForma();
     informarRegiao(mola.w, mola.h);
     moverPara(tamanhoAtual());        // rodapé tem tamanho próprio (mini-faixa)
+    agendarRepouso();                 // troca de modo conta como atividade
   }
 
   function posicionarBalao() {
@@ -184,13 +187,37 @@
     if (!aberta && musicaTocandoFlag && estado.ilha_musica_auto !== false) return TAM.mini_musica;
     if (aberta && vista === 'musica') return musicaLetraAberta ? TAM.musicaLetra : TAM.musica;
     if (aberta) return vista === 'compacto' ? TAM.mini : VISTAS_GRANDES.has(vista) ? TAM.grande : TAM.home;
+    if (emRepouso && !modoRodape) return TAM.repouso;         // em repouso a pílula vira só o orbe
     return modoRodape ? TAM.rodape : TAM.compacta;   // o balão é card flutuante: a pílula nunca estica
+  }
+
+  function sairRepouso() {
+    clearTimeout(repousoTimer);
+    if (!emRepouso) return;
+    emRepouso = false;
+    nucleo.classList.remove('repouso');
+    moverPara(tamanhoAtual());
+  }
+
+  function entrarRepouso() {
+    if (estado.ilha_repouso === false) return;
+    if (aberta || modoRodape || balaoOcupado || musicaTocandoFlag || micAtivo || ouvindoNucleo
+        || $('#balao').classList.contains('ativo')) return;
+    emRepouso = true;
+    nucleo.classList.add('repouso');
+    moverPara(tamanhoAtual());
+  }
+
+  function agendarRepouso() {
+    sairRepouso();
+    repousoTimer = setTimeout(entrarRepouso, Number(estado.ilha_repouso_ms) || 8000);
   }
 
   function abrir(valor) {
     if (valor === aberta) return;
     if (valor && musicaTocandoFlag && estado.ilha_musica_auto !== false && (vista === 'home' || vista === 'compacto')) mostrarVista('musica');
     aberta = valor;
+    agendarRepouso();
     nucleo.classList.toggle('aberto', valor);
     if (!valor) cancelarContagem();
     if (valor) ajustarVistaAoEstilo();
@@ -300,6 +327,10 @@
   document.addEventListener('pointerup', soltar);
   document.addEventListener('pointercancel', soltar);
   $('#orbe').addEventListener('click', () => { if (arrastou) return; orbe.explodir(); abrir(!aberta); });
+  // encostar no orbe em repouso já devolve a mini-faixa; o repouso volta a ser armado
+  nucleo.addEventListener('pointerenter', () => { clearTimeout(repousoTimer); sairRepouso(); });   // mouse em cima: mini-faixa fica
+  nucleo.addEventListener('pointerleave', () => agendarRepouso());
+  agendarRepouso();
   // o balão de música abre o painel com capa, tempo e controles, mesmo com a faixa pausada
   $('#balao').addEventListener('click', () => {
     if (arrastou) return;
@@ -904,6 +935,7 @@
   function sincronizarModoMusica() {
     if (musicaTocandoFlag === tocandoAntes) return;
     tocandoAntes = musicaTocandoFlag;
+    agendarRepouso();
     if (musicaTocandoFlag && aberta && estado.ilha_musica_auto !== false && (vista === 'home' || vista === 'compacto')) mostrarVista('musica');
     else if (!aberta) moverPara(tamanhoAtual());
   }
@@ -944,11 +976,13 @@
     $('#balao-vibra').hidden = !musicaNoBalao.tocando;
     balao.classList.add('ativo', 'midia');
     posicionarBalao();
+    sairRepouso();              // um card aparecendo na ilha acaba com o repouso
     if (!aberta) requestAnimationFrame(() => moverPara(tamanhoAtual()));
   }
 
   function falar(texto, origem, tom, confirmar = false) {
     if (!texto) return;
+    agendarRepouso();
     filaBalao.push({ texto, origem, tom, confirmar });
     adicionarFala(texto, origem);
     if (tom === 'alerta') alertaAte = performance.now() + 3500;
@@ -960,7 +994,7 @@
     const balao = $('#balao');
     clearTimeout(balao._tBalao);
     $('#balao-confirma').hidden = true;   // nunca deixa botão de confirmação antiga no balão seguinte
-    if (!item) { balaoOcupado = false; mostrarMidiaNoBalao(); return; }
+    if (!item) { balaoOcupado = false; mostrarMidiaNoBalao(); agendarRepouso(); return; }
     balaoOcupado = true;
     balao.classList.remove('midia');
     $('#balao-letra').hidden = true;
@@ -2750,6 +2784,7 @@
       function atualizarOuvindo() {
         const ativo = ouvindoNucleo || performance.now() < micFalaAte;
         micAtivo = performance.now() < micFalaAte;
+        if (nucleoEl.classList.contains('ouvindo') !== ativo) agendarRepouso();
         nucleoEl.classList.toggle('ouvindo', ativo);
       }
       ponte.voz_nivel.connect(v => {
@@ -3160,5 +3195,6 @@
   window.nucleoDebug = { abrir, mostrarVista, pontePronta: () => !!ponte,
     falar, niveis: aoReceberNiveis, audio: aoEstadoAudio, modelos: aoModelos, agendar: agendarRecolher,
     controles: atualizarControles, marcar: () => $("#estudio").dispatchEvent(new MouseEvent("click")),
+    repouso: { ativo: () => emRepouso, fila: () => filaBalao.length, entrar: entrarRepouso, sair: sairRepouso },
     cerebro, jorgeIlha };   // testes e capturas
 })();

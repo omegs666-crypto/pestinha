@@ -101,6 +101,8 @@ button, select, textarea, input { font: inherit; color: inherit; }
   pointer-events: none;
 }
 .nucleo.personas-ocultas #mascote, .nucleo.personas-ocultas #jorge-slot-ilha { display: none; }
+/* repouso: parada e fechada, a ilha encolhe para só o orbe */
+.nucleo.repouso #mascote, .nucleo.repouso .slot-jorge, .nucleo.repouso .nucleo-ondas { display: none; }
 .nucleo.personas-retornando #mascote, .nucleo.personas-retornando #jorge-slot-ilha {
   animation: personas-voltam .36s cubic-bezier(.2, .8, .2, 1.15) both;
 }
