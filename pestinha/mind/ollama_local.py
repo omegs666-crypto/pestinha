@@ -8,8 +8,10 @@ import time
 import requests
 from PySide6.QtCore import QObject, Signal
 
+from ..config import OLLAMA_HOST
 
-OLLAMA_HOST = "http://127.0.0.1:11434"
+
+__all__ = ["OllamaLocal", "OLLAMA_HOST"]
 MAX_RESPONSE_CHARS = 16_000
 MAX_MESSAGES = 22
 MAX_MESSAGE_CHARS = 24_000

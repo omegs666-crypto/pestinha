@@ -1,10 +1,14 @@
 """Ilha em WebEngine: análise do áudio, ponte com ações permitidas, persistência e página local."""
 import json
+import os
 import re
 import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace
+
+# GPU desta máquina derruba o contexto do WebEngine em testes ("Context lost"): força software.
+os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu --disable-gpu-compositing")
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -1169,10 +1173,14 @@ def test_grade_termina_arrasto_quando_o_soltar_se_perde(tmp_path):
     _qt()
     ilha = web_island.WebIlha(FakeApp(tmp_path))
     ilha.show()
-    _js(ilha, "document.querySelector('#mascote').click(); document.querySelector('button[data-vista=\"grade\"]').click(); 1")
-    espera = QEventLoop()
-    QTimer.singleShot(1500, espera.quit)
-    espera.exec()
+    _js(ilha, "window.nucleoDebug.abrir(true); window.nucleoDebug.mostrarVista('grade'); 1")
+    for _ in range(25):                                        # o iframe da grade carrega sob demanda
+        espera = QEventLoop()
+        QTimer.singleShot(400, espera.quit)
+        espera.exec()
+        if _js_pagina(ilha, """(() => { const f = document.querySelector('iframe[data-quadro="parrilla"]');
+            return !!(f && f.src && f.contentDocument && f.contentDocument.querySelector('.pa-caja')); })()"""):
+            break
     codigo = """(() => {
         const d = document.querySelector('iframe[data-quadro="parrilla"]').contentDocument;
         const cab = d.querySelector('.pa-w .pa-cab'), r = cab.getBoundingClientRect();

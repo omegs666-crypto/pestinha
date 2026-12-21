@@ -207,7 +207,7 @@ def descrever_com_visao(modelo, pergunta, png):
     import base64
     import json
     import urllib.request
-    from ..mind.ollama_local import OLLAMA_HOST
+    from ..config import OLLAMA_HOST
     corpo = json.dumps({"model": modelo, "stream": False, "keep_alive": "10m", "messages": [
         {"role": "user", "content": pergunta, "images": [base64.b64encode(png).decode("ascii")]}]}).encode("utf-8")
     pedido = urllib.request.Request(f"{OLLAMA_HOST}/api/chat", data=corpo, headers={"Content-Type": "application/json"})

@@ -22,7 +22,7 @@ FUNCOES = {
     "tarefas": "Processos que mais usam CPU e memória.",
     "ferramentas": "Capturas e conversão de imagens e áudio.",
     "notificacoes": "Notificações do Windows.",
-    "personas": "Pet (Bryan) e Jorge: escolha, interações e aparência.",
+    "personas": "Pet e Jorge: escolha, interações e aparência.",
 }
 
 

@@ -26,6 +26,8 @@ EMOTION_NAMES = {
 
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
 
+OLLAMA_HOST = "http://127.0.0.1:11434"   # servidor local do Ollama (só loopback)
+
 PANIC_HOTKEY_TEXT = "Ctrl + Alt + Shift + B"
 
 # ============================================================
