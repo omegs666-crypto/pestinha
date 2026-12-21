@@ -1293,6 +1293,33 @@ def test_balao_de_confirmacao_fica_ate_o_usuario_clicar(tmp_path):
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_balao_flutua_como_card_sem_esticar_a_pilula(tmp_path):
+    """Com aviso longo a pílula mantém a largura compacta; o balão vira card colado fora dela."""
+    _qt()
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    ilha.show()
+    _js(ilha, "1")
+    texto = "Notícia longa: " + "o Pestinha continua contando detalhes " * 6
+    ilha.ponte.aviso.emit(json.dumps({"texto": texto, "origem": "sistema", "tom": "calmo"}))
+    espera = QEventLoop()
+    QTimer.singleShot(900, espera.quit)
+    espera.exec()
+    codigo = """(() => {
+        const n = document.querySelector('#nucleo').getBoundingClientRect();
+        const b = document.querySelector('#balao').getBoundingClientRect();
+        return JSON.stringify({nucleoW: n.width,
+            fora: !(b.top >= n.top && b.bottom <= n.bottom && b.left >= n.left && b.right <= n.right),
+            colado: Math.abs(b.top - n.bottom) < 30 || Math.abs(n.top - b.bottom) < 30});
+    })()"""
+    dados = json.loads(_js_pagina(ilha, codigo))
+    assert dados["nucleoW"] <= 290                      # pílula compacta não estica mais
+    assert dados["fora"] and dados["colado"]            # card flutuando fora da pílula
+    assert ilha._regiao.height() > 60                   # a área clicável cobre o card, não só a cápsula
+    ilha.shutdown()
+    ilha.close()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
 def test_card_confirmacao_whatsapp_mostra_contato_mensagem_e_botoes_grandes(tmp_path):
     """A prévia vira card com nome, balão da mensagem e botões grandes; Não cancela no núcleo."""
     _qt()

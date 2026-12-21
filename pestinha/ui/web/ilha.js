@@ -65,6 +65,7 @@
     nucleo.style.height = mola.h.toFixed(1) + 'px';
     // todos os cantos arredondados, encostada ou solta (como os painéis do macOS): a cápsula fica afastada da borda
     nucleo.style.borderRadius = mola.r.toFixed(1) + 'px';
+    posicionarBalao();              // o card acompanha a cápsula durante a mola e o arrasto
   }
 
   function aplicarModo(m) {
@@ -78,14 +79,40 @@
     moverPara(tamanhoAtual());        // rodapé tem tamanho próprio (mini-faixa)
   }
 
+  function posicionarBalao() {
+    // o card flutua colado na barra: embaixo no topo/livre, em cima no rodapé ou quando não cabe abaixo
+    const balao = $('#balao');
+    if (!balao || !balao.classList.contains('ativo')) return;
+    const ancora = ($('#barra') || nucleo).getBoundingClientRect();
+    const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+    const b = balao.getBoundingClientRect();
+    balao.style.left = lim(ancora.left + ancora.width / 2 - b.width / 2, 8, Math.max(8, vw - b.width - 8)) + 'px';
+    balao.style.right = 'auto';
+    if (modoRodape || ancora.bottom + 8 + b.height > vh - 4) {
+      balao.style.top = 'auto';
+      balao.style.bottom = Math.max(8, vh - ancora.top + 8) + 'px';
+    } else {
+      balao.style.bottom = 'auto';
+      balao.style.top = (ancora.bottom + 8) + 'px';
+    }
+  }
+
   function informarRegiao(w, h) {
     if (!ponte) return;
     // região clicável só um pouco maior que a cápsula (sem a "caixa invisível" que capturava o mouse ao redor)
     const folga = 2, recuo = 6, largura = document.documentElement.clientWidth;
-    const x = (largura - w) / 2 - folga;
+    let x = (largura - w) / 2 - folga;
     // encostada no topo ou no rodapé, a cápsula fica recuada 6 px da borda; a região acompanha esse recuo
-    const y = modoRodape ? document.documentElement.clientHeight - h - recuo - folga : recuo - folga;
-    ponte.definir_regiao(Math.round(x), Math.round(y), Math.round(w + folga * 2), Math.round(h + folga * 2));
+    let y = modoRodape ? document.documentElement.clientHeight - h - recuo - folga : recuo - folga;
+    let direita = x + w + folga * 2, base = y + h + folga * 2;
+    const balao = $('#balao');
+    if (balao && balao.classList.contains('ativo')) {
+      posicionarBalao();                                  // mede o card já no lugar certo
+      const b = balao.getBoundingClientRect();
+      x = Math.min(x, b.left - folga); y = Math.min(y, b.top - folga);
+      direita = Math.max(direita, b.right + folga); base = Math.max(base, b.bottom + folga);
+    }
+    ponte.definir_regiao(Math.round(x), Math.round(y), Math.round(direita - x), Math.round(base - y));
   }
 
   // Valores do Coucou (island/island.ts + core/anim.ts): abrir é uma mola com resposta 0,5 s e amortecimento 0,72
@@ -157,13 +184,7 @@
     if (!aberta && musicaTocandoFlag && estado.ilha_musica_auto !== false) return TAM.mini_musica;
     if (aberta && vista === 'musica') return musicaLetraAberta ? TAM.musicaLetra : TAM.musica;
     if (aberta) return vista === 'compacto' ? TAM.mini : VISTAS_GRANDES.has(vista) ? TAM.grande : TAM.home;
-    const base = modoRodape ? TAM.rodape : TAM.compacta;
-    const balao = $('#balao');
-    if (balao.classList.contains('ativo')) {
-      const extra = Math.min(560, balao.scrollWidth + 22);   // largura real do texto, mesmo durante a transição
-      return { ...base, w: base.w + extra };
-    }
-    return base;
+    return modoRodape ? TAM.rodape : TAM.compacta;   // o balão é card flutuante: a pílula nunca estica
   }
 
   function abrir(valor) {
@@ -922,6 +943,7 @@
     $('#balao-letra').hidden = !musicaNoBalao.letra;
     $('#balao-vibra').hidden = !musicaNoBalao.tocando;
     balao.classList.add('ativo', 'midia');
+    posicionarBalao();
     if (!aberta) requestAnimationFrame(() => moverPara(tamanhoAtual()));
   }
 
@@ -948,6 +970,7 @@
       : item.origem === 'pet' ? (estado.pet || 'Pestinha').toUpperCase() : 'NÚCLEO';
     $('#balao-txt').textContent = item.texto;
     balao.classList.add('ativo');
+    posicionarBalao();
     if (!aberta) requestAnimationFrame(() => moverPara(tamanhoAtual()));
     orbe.explodir();
     $('#balao-confirma').hidden = !item.confirmar;
