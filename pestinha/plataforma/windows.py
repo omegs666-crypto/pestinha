@@ -101,15 +101,19 @@ def _frame_rect(hwnd):
     return win32gui.GetWindowRect(hwnd)
 
 
-def janelas_visiveis(excluir, escala=1.0):
-    """Janelas visíveis em ordem de z (de cima para baixo): [(hwnd, (l, t, r, b), maximizada)]."""
+def janelas_visiveis(excluir, escala=1.0, incluir_iconizadas=False):
+    """Janelas visíveis em ordem de z (de cima para baixo): [(hwnd, (l, t, r, b), maximizada)].
+
+    incluir_iconizadas=True mantém janelas minimizadas (o dock precisa listá-las)."""
     found = []
     user32 = ctypes.windll.user32
 
     def callback(hwnd, _):
         """Chamado pelo Windows para cada janela: guarda só as que estão visíveis e são janelas de verdade."""
         try:
-            if hwnd in excluir or not win32gui.IsWindowVisible(hwnd) or win32gui.IsIconic(hwnd):
+            if hwnd in excluir or not win32gui.IsWindowVisible(hwnd):
+                return True
+            if not incluir_iconizadas and win32gui.IsIconic(hwnd):
                 return True
             if win32gui.GetClassName(hwnd) in SHELL_CLASSES:
                 return True
