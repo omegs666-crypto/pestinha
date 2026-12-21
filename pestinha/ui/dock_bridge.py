@@ -64,7 +64,10 @@ class DockPonte(QObject):
         except Exception as error:
             log(f"[dock] coleta falhou: {error}")
             abertas = []
-        return {"fixados": fixados, "janelas": abertas}
+        return {"fixados": fixados, "janelas": abertas, "cfg": {
+            "posicao": self.app.perms.get("dock_posicao", "rodape"),
+            "zoom": bool(self.app.perms.get("dock_zoom", True)),
+        }}
 
     def _coletar_widgets(self):
         agora = time.localtime()

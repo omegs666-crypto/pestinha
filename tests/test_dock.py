@@ -136,3 +136,99 @@ def test_widgets_hora_data_e_midia(monkeypatch, tmp_path):
     dados = ponte._coletar_widgets()
     assert dados["midia"]["titulo"] == "T"
     assert dados["midia"]["tocando"] is True
+
+
+# ------------------------------------------------------------- WebDock
+
+import time as _time
+
+from PySide6.QtCore import QEventLoop, QTimer
+from PySide6.QtWidgets import QApplication
+
+from pestinha.ui import web_dock as dock_mod
+from pestinha.ui import dock_bridge as bmod
+
+
+def _qt():
+    return QApplication.instance() or QApplication([])
+
+
+def _js_dock(dock, codigo, espera_ms=3000):
+    coletar = {}
+    prazo = _time.monotonic() + espera_ms / 1000
+    while _time.monotonic() < prazo:
+        laco = QEventLoop()
+        QTimer.singleShot(50, laco.quit)
+        dock.view.page().runJavaScript(
+            codigo, lambda v: (coletar.setdefault("v", v), laco.quit()))
+        laco.exec()
+        if coletar.get("v") not in (None, ""):
+            return coletar["v"]
+    return coletar.get("v")
+
+
+def _dock_falso(monkeypatch):
+    aberturas, focos = [], []
+    monkeypatch.setattr(
+        bmod.janelas, "listar_para_dock",
+        lambda excluir: [{"hwnd": 5, "titulo": "Doc", "nome": "Doc",
+                          "exe": r"C:\Apps\doc.exe", "icone": None,
+                          "minimizada": True}])
+    monkeypatch.setattr(bmod.janelas, "icone_do_exe", lambda c: None)
+    monkeypatch.setattr(bmod.janelas, "focar_janela",
+                        lambda hwnd: focos.append(hwnd) or True)
+    monkeypatch.setattr(bmod.janelas, "abrir_app",
+                        lambda c: aberturas.append(c) or True)
+    perms = {"dock_fixados": json.dumps(
+                 [{"caminho": r"C:\Apps\notepad.exe", "nome": "Notas"}]),
+             "dock_posicao": "rodape", "dock_zoom": False,
+             "dock_widgets": True, "dock_esconder_taskbar": False}
+    app = SimpleNamespace(perms=perms, ilha=None,
+                          apply_perms=lambda d: perms.update(d))
+    return app, aberturas, focos
+
+
+def _carregar(dock):
+    laco = QEventLoop()
+    dock.view.loadFinished.connect(lambda _ok: laco.quit())
+    QTimer.singleShot(4000, laco.quit)
+    laco.exec()
+    _js_dock(dock, "window.dockPronto === true ? 'ok' : ''")
+
+
+def test_dock_renderiza_fixados_e_janelas(monkeypatch, tmp_path):
+    _qt()
+    app, _aberturas, _focos = _dock_falso(monkeypatch)
+    dock = dock_mod.WebDock(app)
+    _carregar(dock)
+    dock.ponte._poll()
+    total = _js_dock(
+        dock, "document.querySelectorAll('.icone-dock').length")
+    assert int(total) == 2                       # 1 fixado + 1 janela aberta
+    minim = _js_dock(
+        dock, "document.querySelectorAll('.icone-dock.minimizada').length")
+    assert int(minim) == 1
+    dock.shutdown()
+
+
+def test_dock_clique_abre_fixado_e_foca_janela(monkeypatch, tmp_path):
+    _qt()
+    app, aberturas, focos = _dock_falso(monkeypatch)
+    dock = dock_mod.WebDock(app)
+    _carregar(dock)
+    dock.ponte._poll()
+    _js_dock(dock, "document.querySelectorAll('.icone-dock').length")
+    dock.view.page().runJavaScript(
+        "document.querySelector('.icone-dock[data-caminho]').click()",
+        lambda _v: None)
+    laco = QEventLoop()
+    QTimer.singleShot(300, laco.quit)
+    laco.exec()
+    assert aberturas == [r"C:\Apps\notepad.exe"]
+    dock.view.page().runJavaScript(
+        "document.querySelector('.icone-dock[data-hwnd]').click()",
+        lambda _v: None)
+    QTimer.singleShot(300, laco.quit)
+    laco.exec()
+    assert focos == [5]
+    dock.shutdown()
