@@ -42,7 +42,6 @@
   const MAX_HISTORICO = 20;
 
   let ponte = null;
-  let micAtivo = false;        // microfone captou sua voz agora: a ilha já mostra que está ouvindo
   let ouvindoNucleo = false;   // "Ok Núcleo" ouvido: o orbe vira o modo escuta
   const DIAGRAMAS = ['persona', 'automacao', 'automacao_apps'];
   let modoTopo = true;                    // encostada no topo da tela (false: livre, arrastável)
@@ -161,7 +160,7 @@
 
   function entrarRepouso() {
     if (estado.ilha_repouso === false) return;
-    if (aberta || modoRodape || balaoOcupado || musicaTocandoFlag || micAtivo || ouvindoNucleo
+    if (aberta || modoRodape || balaoOcupado || musicaTocandoFlag || ouvindoNucleo
         || $('#balao').classList.contains('ativo')) return;
     emRepouso = true;
     nucleo.classList.add('repouso');
@@ -340,7 +339,7 @@
 
   function humorAtual() {
     if (performance.now() < alertaAte) return 'alerta';
-    if (ouvindoNucleo || micAtivo) return 'escuta';
+    if (ouvindoNucleo) return 'escuta';
     if (respondendo || pensandoNarrador) return 'pensando';
     if (estado.processando) return 'processando';
     if (audioAtivo && rms > .004) return 'som';
@@ -2789,24 +2788,17 @@
       const barrasOnda = [...document.querySelectorAll('.onda i')];
       const barrasNucleo = [...document.querySelectorAll('#nucleo-ondas i')];
       const historicoNivel = new Array(barrasNucleo.length).fill(0);
-      let ruidoMic = .006, micFalaAte = 0, micTimer = 0;
       const nucleoEl = document.getElementById('nucleo');
       function atualizarOuvindo() {
-        const ativo = ouvindoNucleo || performance.now() < micFalaAte;
-        micAtivo = performance.now() < micFalaAte;
-        if (nucleoEl.classList.contains('ouvindo') !== ativo) agendarRepouso();
-        nucleoEl.classList.toggle('ouvindo', ativo);
+        // a escuta acende SÓ com a palavra "Ok Núcleo" (humor 'escutando'): a escuta contínua
+        // deixa o microfone sempre aberto, então animar por volume ligava com qualquer fala
+        if (nucleoEl.classList.contains('ouvindo') !== ouvindoNucleo) agendarRepouso();
+        nucleoEl.classList.toggle('ouvindo', ouvindoNucleo);
       }
       ponte.voz_nivel.connect(v => {
         const agora = performance.now();
         nivelVoz = v; nivelT = agora;
         const jorgeFalando = agora < nivelFalaAte;            // o microfone ouvindo a voz do próprio Jorge não conta
-        const limiar = Math.max(.02, ruidoMic * 3);
-        if (!jorgeFalando && v > limiar) {
-          micFalaAte = agora + 900;
-          clearTimeout(micTimer); micTimer = setTimeout(atualizarOuvindo, 950);
-          atualizarOuvindo();
-        } else if (v < limiar) ruidoMic = .95 * ruidoMic + .05 * v;
         // as barras só existem na tela ditando (.composer.ouvindo) ou com a faixa de escuta do núcleo;
         // escrever o estilo de 22 <i> ocultas a 15 Hz invalidava o estilo da página à toa
         if (document.querySelector('.composer').classList.contains('ouvindo')) barrasOnda.forEach(b => {

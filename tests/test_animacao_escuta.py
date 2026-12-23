@@ -16,7 +16,7 @@ def test_escuta_mao_sobe_para_a_orelha_e_luz_de_gravacao():
 
 def test_cache_do_ilha_js_foi_atualizado():
     html = (ROOT / "pestinha" / "ui" / "web" / "index.html").read_text(encoding="utf-8")
-    assert "ilha.js?v=2026-12-20-glm-chat" in html
+    assert "ilha.js?v=2026-12-21-escuta-oknucleo" in html
 
 
 def test_faixa_de_escuta_fica_dentro_da_ilha_e_liga_com_o_microfone():
@@ -26,7 +26,9 @@ def test_faixa_de_escuta_fica_dentro_da_ilha_e_liga_com_o_microfone():
     assert "left: calc(50% + 44px)" in bloco and "width: 60px" in bloco
     assert "background:" not in bloco and "inset: 0" not in bloco   # deixa o orbe central visível
     assert ".nucleo.ouvindo #orbe" in css and "left: 50%" in css
-    assert "micFalaAte" in ILHA and "atualizarOuvindo" in ILHA     # liga ao detectar voz, sem esperar a transcrição
+    # a escuta acende só com a palavra "Ok Núcleo" (humor 'escutando'): a escuta contínua
+    # deixa o microfone sempre aberto, então animar por volume ligava com qualquer fala
+    assert "micFalaAte" not in ILHA and "atualizarOuvindo" in ILHA and "ouvindoNucleo" in ILHA
     html = (ROOT / "pestinha" / "ui" / "web" / "index.html").read_text(encoding="utf-8")
     segmento = html[html.index('id="nucleo-ondas"'):html.index("</span>", html.index('id="nucleo-ondas"'))]
     assert segmento.count("<i></i>") == 11
