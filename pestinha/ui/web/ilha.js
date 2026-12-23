@@ -59,8 +59,8 @@
   let historico = [], modelos = [], respondendo = false, bolhaAtual = null, textoAtual = '';
   let tocandoAntes = false, musicaLetraAberta = false, musicaTocandoFlag = false, anexos = [];
 
-  /* ======================= mola física do corpo ======================= */
-  const mola = { w: TAM.compacta.w, h: TAM.compacta.h, r: TAM.compacta.r, vw: 0, vh: 0, vr: 0, alvo: { ...TAM.compacta }, rodando: false };
+  /* ======================= forma do corpo ======================= */
+  const mola = { w: TAM.compacta.w, h: TAM.compacta.h, r: TAM.compacta.r, alvo: { ...TAM.compacta } };
 
   function aplicarForma() {
     nucleo.style.width = mola.w.toFixed(1) + 'px';
@@ -118,69 +118,29 @@
     ponte.definir_regiao(Math.round(x), Math.round(y), Math.round(direita - x), Math.round(base - y));
   }
 
-  // Valores do Coucou (island/island.ts + core/anim.ts): abrir é uma mola com resposta 0,5 s e amortecimento 0,72
-  // (K = ω², C = 2ζω); fechar é uma curva cúbica de 340 ms (.45, 0, .2, 1), sem balanço.
-  const MOLA_ABRIR = { K: (2 * Math.PI / .5) ** 2, C: 2 * .72 * (2 * Math.PI / .5) };
-  const CURVA_FECHAR = { ms: 340, ease: bezier(.45, 0, .2, 1) };
-  let tween = null;
-
-  function bezier(x1, y1, x2, y2) {
-    const cx = t => 3 * (1 - t) ** 2 * t * x1 + 3 * (1 - t) * t * t * x2 + t ** 3;
-    const cy = t => 3 * (1 - t) ** 2 * t * y1 + 3 * (1 - t) * t * t * y2 + t ** 3;
-    return x => {
-      let lo = 0, hi = 1, t = x;
-      for (let i = 0; i < 12; i++) { if (cx(t) < x) lo = t; else hi = t; t = (lo + hi) / 2; }
-      return cy(t);
-    };
-  }
+  // Abrir/fechar animam SÓ transform:scale (compositor). A mola antiga escrevia
+  // width/height/border-radius a cada quadro: layout + repaint da página inteira ~60x/s,
+  // que era o "abrir a 3 fps". Agora o corpo vai ao tamanho final num único layout.
+  let animaForma = null;
 
   function moverPara(alvo) {
-    const encolhendo = alvo.h < mola.h - .5 && alvo.w < mola.w - .5;
+    const de = { w: mola.w, h: mola.h };
+    const mudou = Math.abs(de.w - alvo.w) > .5 || Math.abs(de.h - alvo.h) > .5;
     mola.alvo = { ...alvo };
-    tween = encolhendo ? { de: { w: mola.w, h: mola.h, r: mola.r }, t0: performance.now() } : null;
-    informarRegiao(Math.max(mola.w, alvo.w), Math.max(mola.h, alvo.h));   // cobre a forma durante o movimento
-    if (!mola.rodando) { mola.rodando = true; requestAnimationFrame(passoMola); }
-  }
-
-  let ultimoMola = 0;
-  function passoMola(t) {
-    const dt = lim((t - (ultimoMola || t)) / 1000, 0, 1 / 30) || 1 / 60;
-    ultimoMola = t;
-    if (tween) {
-      const p = Math.min(1, (t - tween.t0) / CURVA_FECHAR.ms), k = CURVA_FECHAR.ease(p);
-      for (const q of ['w', 'h', 'r']) mola[q] = tween.de[q] + (mola.alvo[q] - tween.de[q]) * k;
-      mola.vw = mola.vh = mola.vr = 0;
-      aplicarForma();
-      if (p < 1) { requestAnimationFrame(passoMola); return; }
-      tween = null;
-      Object.assign(mola, mola.alvo, { vw: 0, vh: 0, vr: 0 });
-      mola.rodando = false; ultimoMola = 0;
-      aplicarForma();
-      informarRegiao(mola.w, mola.h);
-      return;
-    }
-    const K = MOLA_ABRIR.K, C = MOLA_ABRIR.C;
-    let parado = true;
-    for (let s = 0; s < 4; s++) {
-      for (const p of ['w', 'h', 'r']) {
-        const v = 'v' + p;
-        const a = -K * (mola[p] - mola.alvo[p]) - C * mola[v];
-        mola[v] += a * dt / 4;
-        mola[p] += mola[v] * dt / 4;
-      }
-    }
-    for (const p of ['w', 'h', 'r']) {
-      if (Math.abs(mola[p] - mola.alvo[p]) > .4 || Math.abs(mola['v' + p]) > .4) parado = false;
-    }
-    if (parado) {
-      Object.assign(mola, mola.alvo, { vw: 0, vh: 0, vr: 0 });
-      mola.rodando = false; ultimoMola = 0;
-      aplicarForma();
-      informarRegiao(mola.w, mola.h);
-      return;
-    }
-    aplicarForma();
-    requestAnimationFrame(passoMola);
+    Object.assign(mola, alvo);
+    aplicarForma();                                    // um único layout, já no tamanho final
+    informarRegiao(Math.max(de.w, alvo.w), Math.max(de.h, alvo.h));   // cobre a forma durante o movimento
+    if (animaForma) { animaForma.cancel(); animaForma = null; }
+    if (!mudou) { informarRegiao(alvo.w, alvo.h); return; }
+    const sx = de.w / alvo.w, sy = de.h / alvo.h;
+    const encolhendo = alvo.h < de.h && alvo.w < de.w;
+    // a cápsula cresce a partir da borda em que está ancorada; transform compõe o translateX(-50%) do CSS
+    const origem = modoRodape ? '50% 100%' : '50% 0%';
+    animaForma = nucleo.animate([
+      { transform: `translateX(-50%) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`, transformOrigin: origem, offset: 0 },
+      { transform: 'translateX(-50%) scale(1, 1)', transformOrigin: origem, offset: 1 },
+    ], { duration: encolhendo ? 320 : 380, easing: encolhendo ? 'cubic-bezier(.45, 0, .2, 1)' : 'cubic-bezier(.25, 1.15, .35, 1)' });
+    animaForma.onfinish = () => { animaForma = null; informarRegiao(alvo.w, alvo.h); };
   }
 
   function tamanhoAtual() {

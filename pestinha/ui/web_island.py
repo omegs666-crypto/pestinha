@@ -148,6 +148,11 @@ class WebIlha(QWidget):
             else QTimer.singleShot(100, lambda: self._tentar_abrir_busca(tentativas - 1)),
         )
 
+    def _tela_salva(self, dados):
+        """Monitor onde a ilha estava ao salvar; se ele foi desligado, o principal."""
+        centro = QPoint(dados[0] + JANELA[0] // 2, dados[1] + JANELA[1] // 2) if dados else None
+        return (centro and QGuiApplication.screenAt(centro)) or self.screen() or QGuiApplication.primaryScreen()
+
     def _posicionar(self):
         largura, altura = JANELA
         self.setFixedSize(largura, altura)      # sempre o tamanho cheio: só `move` deixava a janela em 100x30
@@ -162,10 +167,10 @@ class WebIlha(QWidget):
         if dados and dados[2] == "rodape":
             self.modo = "rodape"
             self.ponte.modo = "rodape"
-            tela = (self.screen() or QGuiApplication.primaryScreen()).availableGeometry()
+            tela = self._tela_salva(dados).availableGeometry()
             self.move(*posicao_rodape(tela, largura, altura))
             return
-        tela = self.screen().geometry() if self.screen() else QGuiApplication.primaryScreen().geometry()
+        tela = self._tela_salva(dados).geometry()
         x_topo, y_topo = posicao_topo(tela, largura)
         if dados and dados[2] == "topo":
             # deslizada pelo topo: volta para onde estava, sempre dentro da tela
