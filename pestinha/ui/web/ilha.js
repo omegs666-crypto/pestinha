@@ -399,6 +399,7 @@
   }
 
   const ultimoCss = { a1: '', a2: '' };
+  let ultimaEscritaCss = 0;
   function atualizarCores() {
     const humor = humorAtual();
     if (nucleo.dataset.humor !== humor) nucleo.dataset.humor = humor;
@@ -411,8 +412,13 @@
     // var no :root invalida o estilo da ilha inteira — só escreve quando o valor muda
     const s1 = css(cor.a1), s2 = css(cor.a2);
     const st = document.documentElement.style;
-    if (s1 !== ultimoCss.a1) { st.setProperty('--a1', s1); ultimoCss.a1 = s1; }
-    if (s2 !== ultimoCss.a2) { st.setProperty('--a2', s2); ultimoCss.a2 = s2; }
+    // com música a cor segue o espectro e muda todo quadro: cada escrita aqui invalida o estilo da
+    // página inteira (Hub incluso) e reinicia as transições de dezenas de botões. 10 Hz bastam.
+    const agora = performance.now();
+    if ((s1 !== ultimoCss.a1 || s2 !== ultimoCss.a2) && (humor !== 'som' || agora - ultimaEscritaCss >= 100)) {
+      st.setProperty('--a1', s1); st.setProperty('--a2', s2);
+      ultimoCss.a1 = s1; ultimoCss.a2 = s2; ultimaEscritaCss = agora;
+    }
     return humor;
   }
 
@@ -1088,13 +1094,16 @@
   }));
   const BARRAS_PET = [['energia', 'ctl-energia', 'ctl-energia-b'], ['estimulacao', 'ctl-estimulo', 'ctl-estimulo-b'],
     ['insatisfacao', 'ctl-insatisfacao', 'ctl-insatisfacao-b']];
-  function atualizarControles() {
-    $('#ctl-emocao').textContent = (estado.emocao || '—').toLowerCase();
+  function pintarBarrasPet() {
     BARRAS_PET.forEach(([chave, valor, barra]) => {
       const pct = estado[chave] ?? 0;
       $('#' + valor).textContent = pct + '%';
       $('#' + barra).style.transform = `scaleX(${lim(pct / 100, 0, 1).toFixed(3)})`;
     });
+  }
+  function atualizarControles() {
+    $('#ctl-emocao').textContent = (estado.emocao || '—').toLowerCase();
+    pintarBarrasPet();
     const marcado = { pausa: !!estado.pausado, voz: !!estado.voz, travessuras: !!estado.travessuras,
       avion: !!estado.offline, narrador: narradorLigado, solo: !!estado.solo,
       ilha_mascote: estado.ilha_mascote !== false, ilha_relogio: estado.ilha_relogio !== false,
@@ -1194,16 +1203,32 @@
 
   // O estado chega a cada 500 ms e quase nunca muda: reaplicar tudo (ficha, mídia, letras com
   // scrollIntoView, controles) era o maior custo de CPU parado. Sem mudança, só o gráfico anda.
+  // As quatro métricas (energia, estímulo, insatisfação, atividade) oscilam quase a cada tick;
+  // por isso ficam fora da assinatura: mudar só elas repinta apenas os medidores.
+  const METRICAS = ['energia', 'estimulacao', 'insatisfacao', 'atividade'];
   let sigEstado = '';
+  function pintarMetricas() {
+    $('#st-energia').textContent = (estado.energia ?? 0) + '%';
+    $('#st-estimulo').textContent = (estado.estimulacao ?? 0) + '%';
+    $('#st-insatisfacao').textContent = (estado.insatisfacao ?? 0) + '%';
+    [['#st-energia', estado.energia], ['#st-estimulo', estado.estimulacao], ['#st-insatisfacao', estado.insatisfacao]]
+      .forEach(([id, v]) => $(id).parentElement.style.setProperty('--p', Math.max(0, Math.min(100, v ?? 0)) + '%'));
+    $('#anel-energia').style.strokeDashoffset = (163.4 * (1 - (estado.energia ?? 0) / 100)).toFixed(1);
+    pintarBarrasPet();
+  }
   function aplicarEstado(e) {
     const antes = estado;
     const { logs: logsNovos, ...resto } = e || {};
-    const sig = JSON.stringify(resto);
+    const estrutura = { ...resto };
+    for (const k of METRICAS) delete estrutura[k];
+    const sig = JSON.stringify(estrutura);
     estado = { ...antes, ...(e || {}) };
     if (!e || e.logs == null) estado.logs = antes.logs || [];   // logs vêm a cada 2 s: mantém os últimos
     if (sig === sigEstado) {
+      const mudou = METRICAS.some(k => antes[k] !== estado[k]);
+      if (mudou) pintarMetricas();
       grafico.empurrar(estado);
-      if (logsNovos != null) enviarMetricas();
+      if (mudou || logsNovos != null) enviarMetricas();
       return;
     }
     sigEstado = sig;
@@ -1222,12 +1247,7 @@
       ajustarVistaAoEstilo(true);
     }
     pintarVoz();
-    $('#st-energia').textContent = (estado.energia ?? 0) + '%';
-    $('#st-estimulo').textContent = (estado.estimulacao ?? 0) + '%';
-    $('#st-insatisfacao').textContent = (estado.insatisfacao ?? 0) + '%';
-    [['#st-energia', estado.energia], ['#st-estimulo', estado.estimulacao], ['#st-insatisfacao', estado.insatisfacao]]
-      .forEach(([id, v]) => $(id).parentElement.style.setProperty('--p', Math.max(0, Math.min(100, v ?? 0)) + '%'));
-    $('#anel-energia').style.strokeDashoffset = (163.4 * (1 - (estado.energia ?? 0) / 100)).toFixed(1);
+    pintarMetricas();
     $('#bt-pausa').textContent = estado.pausado ? 'Retomar' : 'Pausar';
     $('#bt-voz').classList.toggle('ligada', !!estado.voz);
     grafico.empurrar(estado);
@@ -2738,6 +2758,15 @@
             enviar(q, { tipo: 'remoto', nome, origem, texto: dados });
         });
       });
+      try {   // diagnóstico: quadro > 120 ms vai para o log com o script responsável
+        new PerformanceObserver(lista => {
+          for (const e of lista.getEntries()) {
+            if (e.duration < 120) continue;
+            ponte.registrar_lag(JSON.stringify({ ms: Math.round(e.duration), vista, aberta,
+              scripts: (e.scripts || []).slice(0, 3).map(x => ({ fn: x.sourceFunctionName || x.invoker, arq: String(x.sourceURL || '').split('/').pop().split('?')[0], pos: x.sourceCharPosition, ms: Math.round(x.duration) })) }));
+          }
+        }).observe({ type: 'long-animation-frame', buffered: false });
+      } catch (_) { /* navegador sem long-animation-frame */ }
       ponte.modo_inicial(m => aplicarModo(m));
       ponte.modo_mudou.connect(m => aplicarModo(m));
       ponte.abrir_aba.connect(aba => { if (window.nucleoCompacta) window.nucleoCompacta.mostrarAba(aba); });
@@ -2818,12 +2847,14 @@
           clearTimeout(micTimer); micTimer = setTimeout(atualizarOuvindo, 950);
           atualizarOuvindo();
         } else if (v < limiar) ruidoMic = .95 * ruidoMic + .05 * v;
-        barrasOnda.forEach(b => {
+        // as barras só existem na tela ditando (.composer.ouvindo) ou com a faixa de escuta do núcleo;
+        // escrever o estilo de 22 <i> ocultas a 15 Hz invalidava o estilo da página à toa
+        if (document.querySelector('.composer').classList.contains('ouvindo')) barrasOnda.forEach(b => {
           b.style.animation = 'none';
           b.style.height = Math.max(4, Math.min(24, 4 + v * 90 * (.4 + Math.random() * .8))).toFixed(1) + 'px';
         });
         historicoNivel.push(jorgeFalando ? 0 : v); historicoNivel.shift();
-        barrasNucleo.forEach((b, i) => {
+        if (nucleoEl.classList.contains('ouvindo')) barrasNucleo.forEach((b, i) => {
           const x = historicoNivel[i];
           b.style.height = Math.max(4, Math.min(34, 4 + x * 260 * (.75 + Math.random() * .5))).toFixed(1) + 'px';
         });

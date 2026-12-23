@@ -30,6 +30,7 @@ from PySide6.QtCore import QObject, Qt, QTimer
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QSystemTrayIcon
 
+from .lag_watchdog import LagWatchdog
 from . import config
 from . import log as log_module
 from . import migracao
@@ -224,6 +225,8 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
                     "dormindo": False, "fugas": self.castigo.vitorias["fugir"],
                     "emocao": None}
         self.ilha = criar_ilha(self)                # ilha no topo: WebEngine (Coucou) ou nativa como fallback
+        self.lag_watchdog = LagWatchdog()           # registra no log o que trava a interface (ver [lag])
+        self.lag_watchdog.iniciar()
         self.dock = None                            # faixa de apps (H) — criada quando dock_ativo liga
         self._sincronizar_dock()
         self.busca_hotkey = None

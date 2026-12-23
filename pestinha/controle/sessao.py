@@ -270,6 +270,12 @@ class SessaoMixin:
         except Exception as error:
             log(f"[app] erro ao encerrar painéis flutuantes: {error}")
         try:
+            vigia = getattr(self, "lag_watchdog", None)
+            if vigia is not None:
+                vigia.parar()
+        except Exception as error:
+            log(f"[app] erro ao parar o vigia de travadas: {error}")
+        try:
             dock = getattr(self, "dock", None)
             if dock is not None:
                 dock.shutdown()

@@ -15,11 +15,10 @@ import hashlib
 import os
 import sys
 
-# A GPU desta máquina derruba o contexto do WebEngine ("Context lost during
-# MakeCurrent") e o renderer passa a rasterizar tudo em software — a ilha fica
-# lenta e gasta CPU direto. --disable-gpu torna o caminho determinístico (os
-# testes WebEngine já rodam assim). PESTINHA_GPU=1 reativa a GPU se precisar.
-if os.environ.get("PESTINHA_GPU") != "1":
+# GPU ligada é o padrão: medido na janela real, abrir o Hub roda ~50 fps com GPU e ~15 fps em
+# raster por software (23-25 quadros lentos, pior 167 ms). PESTINHA_SOFTWARE=1 força o modo
+# software para quem tem driver gráfico problemático.
+if os.environ.get("PESTINHA_SOFTWARE") == "1":
     os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu")
 
 import psutil

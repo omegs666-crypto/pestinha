@@ -230,6 +230,8 @@ class Ponte(QObject):
         self._pendente_voz = None
         self._whatsapp_pendente = None
         self._whatsapp_escolha_pendente = None
+        self._lag_relatos = 0
+        self._lag_ultimo = 0.0
         self._whatsapp_operacao = 0
         self._whatsapp_preparando = False
         self._whatsapp_envio_operacao = 0
@@ -1097,6 +1099,17 @@ class Ponte(QObject):
                     self.aviso.emit(json.dumps(fala, ensure_ascii=False))
         except Exception as error:  # dado corrompido no backend não derruba a ilha
             log_module.log(f"[ilha-web] estado indisponível: {error}")
+
+    @Slot(str)
+    def registrar_lag(self, texto):
+        """Quadro lento medido pela própria página (com o script que o causou). Só vai para o log,
+        no máximo 1 por segundo e 60 por sessão."""
+        agora = time.monotonic()
+        if self._lag_relatos >= 60 or agora - self._lag_ultimo < 1.0:
+            return
+        self._lag_relatos += 1
+        self._lag_ultimo = agora
+        log_module.log(f"[lag-pagina] {str(texto)[:700]}")
 
     @Slot(result=str)
     def obter_estado(self):
