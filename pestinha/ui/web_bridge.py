@@ -656,6 +656,17 @@ class Ponte(QObject):
         """Modelo escolhido no chat; o narrador o usa se ele for local."""
         self._modelo_preferido = str(nome)[:200]
 
+    @Slot(result=str)
+    def clis_ia(self):
+        """CLIs de IA instaladas no PC (o Hub mostra em "Suas assinaturas de IA")."""
+        import shutil
+        comandos = {
+            "claude": ["claude"], "gemini": ["gemini"], "codex": ["codex"],
+            "cursor": ["cursor-agent", "cursor"], "copilot": ["copilot", "gh-copilot"],
+            "devin": ["devin", "devin-desktop"],
+        }
+        return json.dumps({nome: any(shutil.which(c) for c in cmds) for nome, cmds in comandos.items()})
+
     @Slot(str)
     def baixar_modelo(self, nome):
         """Baixa o modelo fixo do chat pelo /api/pull (a ilha mostra o progresso)."""

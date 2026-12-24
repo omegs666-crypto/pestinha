@@ -128,6 +128,10 @@
       ],
     },
     {
+      id: 'ias', nome: 'IAs e modelos', sub: 'Chaves de API, modelos locais e CLIs de IA instaladas no PC.',
+      itens: [],
+    },
+    {
       id: 'abas', nome: 'Abas da compacta', sub: 'Quais funções aparecem na faixa de ícones da ilha compacta.',
       itens: ABAS.map(([aba, titulo, desc]) => ({
         chave: 'aba:' + aba, titulo, desc, ligado: e => (e.compacta_abas || []).includes(aba),
@@ -273,6 +277,7 @@
     abas:      ['#8ce6e0', '<rect x="3" y="5" width="9" height="7.5" rx="2"/><rect x="12" y="11" width="9" height="7.5" rx="2"/>'],
     nucleo:    ['#ff9ec2', '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'],
     historico: ['#cfd6e4', '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3.5 2"/>'],
+    ias:       ['#86a5ff', '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M9 2.5v2.5M15 2.5v2.5M9 19v2.5M15 19v2.5M2.5 9H5M2.5 15H5M19 9h2.5M19 15h2.5"/>'],
     outras:    ['#b8f0c4', '<path d="M12 5v14M5 12h14"/>'],
     paginas:   ['#fcf8f2', '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'],
   };
@@ -289,7 +294,8 @@
       ico.style.background = cor + '26';
       ico.style.color = cor;
       ico.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${glifo}</svg>`;
-      b.append(ico, el('b', '', g.nome), el('small', '', (g.id === 'nucleo' || g.id === 'historico') ? 'agente' : `${ativas}/${interruptores.length} ativas`));
+      const marcador = (g.id === 'nucleo' || g.id === 'historico') ? 'agente' : g.id === 'ias' ? 'chaves' : `${ativas}/${interruptores.length} ativas`;
+      b.append(ico, el('b', '', g.nome), el('small', '', marcador));
       b.addEventListener('click', () => { grupo = g.id; if (window.hubFantasma) window.hubFantasma.escolher(g.id); pintar(); });
       return b;
     }));
@@ -306,6 +312,11 @@
     lista.classList.remove('paginas');
     if (g.id === 'nucleo') {
       pintarNucleo(lista);
+      pintarInicio();
+      return;
+    }
+    if (g.id === 'ias') {
+      pintarIas(lista);
       pintarInicio();
       return;
     }
@@ -473,14 +484,139 @@
     if (!ferramentasCache && ponte) {
       ponte.agente_ferramentas(j => { ferramentasCache = JSON.parse(j); pintar(); });
     }
-    const linhas = [linhaProvedor()];
-    if (estado.provedor_llm === 'glm') {
-      linhas.push(linhaChaveGlm(), linhaModeloGlm(), linhaVisaoGlm());
-    } else if (estado.provedor_llm === 'openrouter') {
-      linhas.push(linhaChaveNuvem(), linhaModeloNuvem(), linhaVisaoNuvem());
+    // as chaves/provedores moram na aba "IAs e modelos"; aqui ficam as permissões
+    lista.replaceChildren(...(ferramentasCache || []).map(linhaNivel));
+  }
+
+  /* ===== IAs e modelos — cards no modelo das telas do Coucou ===== */
+  let clisCache = null, modelosLocais = [], pullStatus = null;
+  function pintarIas(lista) {
+    const ponte = G && G.ponte();
+    if (ponte && ponte.clis_ia) ponte.clis_ia(j => { const novo = JSON.parse(j);
+      if (JSON.stringify(novo) !== JSON.stringify(clisCache)) { clisCache = novo; pintar(); } });
+    if (ponte && ponte.listar_modelos) ponte.listar_modelos();
+    if (ponte && !pintarIas._ligado) {
+      pintarIas._ligado = true;
+      if (ponte.modelos) ponte.modelos.connect(s => { try { modelosLocais = JSON.parse(s); } catch (e) {} });
+      if (ponte.modelo_pull) ponte.modelo_pull.connect(s => { try { pullStatus = JSON.parse(s); } catch (e) {} pintar(); });
     }
-    linhas.push(...(ferramentasCache || []).map(linhaNivel));
-    lista.replaceChildren(...linhas);
+    lista.replaceChildren(cardApis(), cardLocais(ponte), cardAssinaturas(ponte));
+  }
+  function linhaApi({ cor, nome, placeholder, chave, setFlag, sub }) {
+    const linha = el('div', 'prov');
+    const dot = el('i', 'prov-dot'); dot.style.background = cor;
+    const caixa = el('input', 'prov-campo');
+    caixa.type = 'password';
+    caixa.placeholder = estado[setFlag] ? 'Chave salva neste PC' : placeholder;
+    const botao = el('button', 'prov-acao', 'Salvar');
+    botao.addEventListener('click', () => {
+      const v = caixa.value.trim();
+      if (!v) return;
+      enviarDefinicao(chave, v);            // grava em memory/permissions.json, nunca no código
+      estado = { ...estado, [setFlag]: true };
+      caixa.value = '';
+      pintar();
+    });
+    const status = el('i', 'prov-status');
+    status.style.background = estado[setFlag] ? '#34d399' : '#ff5a6e';
+    status.title = estado[setFlag] ? 'Chave salva' : 'Sem chave';
+    linha.append(dot, el('b', 'prov-nome', nome), caixa, botao, status);
+    const bloco = el('div');
+    bloco.append(linha, el('small', 'prov-sub', sub));
+    return bloco;
+  }
+  function cardApis() {
+    const card = el('div', 'hub-card');
+    card.append(el('b', 'hub-card-titulo', 'Chaves de API'),
+      el('small', 'hub-card-sub', 'O cérebro do Núcleo. A chave fica só neste PC, no arquivo local de permissões.'));
+    card.append(linhaApi({ cor: '#5b8def', nome: 'Z.ai (GLM)', placeholder: 'Chave Z.ai',
+      chave: 'glm_api_key', setFlag: 'glm_api_key_set', sub: 'Chave em z.ai — os dois modelos da lista são gratuitos.' }));
+    card.append(linhaApi({ cor: '#a78bfa', nome: 'OpenRouter', placeholder: 'sk-or-…',
+      chave: 'openrouter_key', setFlag: 'openrouter_key_set', sub: 'Chave em openrouter.ai/keys — limitado a modelos :free.' }));
+    card.append(linhaProvedor());
+    if (estado.provedor_llm === 'glm') card.append(linhaModeloGlm(), linhaVisaoGlm());
+    else if (estado.provedor_llm === 'openrouter') card.append(linhaModeloNuvem(), linhaVisaoNuvem());
+    return card;
+  }
+  function cardLocais(ponte) {
+    const card = el('div', 'hub-card');
+    card.append(el('b', 'hub-card-titulo', 'Modelos locais'),
+      el('small', 'hub-card-sub', 'Converse com um modelo que você mesmo executa. Nada sai do seu PC.'));
+    const linha = el('div', 'prov');
+    const dot = el('i', 'prov-dot'); dot.style.background = '#f7b32b';
+    linha.append(dot, el('b', 'prov-nome', 'Ollama'), el('span', 'prov-url', 'http://127.0.0.1:11434'));
+    const emUso = estado.provedor_llm === 'ollama';
+    if (emUso) {
+      linha.append(el('span', 'prov-chip', 'Em uso'));
+      const off = el('button', 'prov-acao', 'Desconectar');
+      off.addEventListener('click', () => { estado = { ...estado, provedor_llm: 'glm' }; enviarDefinicao('provedor_llm', 'glm'); pintar(); });
+      linha.append(off);
+    } else {
+      const on = el('button', 'prov-acao', 'Conectar');
+      on.addEventListener('click', () => { estado = { ...estado, provedor_llm: 'ollama' }; enviarDefinicao('provedor_llm', 'ollama'); pintar(); });
+      linha.append(on);
+    }
+    card.append(linha, el('small', 'prov-sub', 'Nada sai do seu PC: o servidor roda neste computador.'));
+    // baixar modelo pelo /api/pull
+    const bx = el('div', 'prov');
+    bx.append(el('i', 'prov-dot'), el('b', 'prov-nome', 'Baixar modelo'));
+    const campo = el('input', 'prov-campo');
+    campo.type = 'text'; campo.placeholder = 'lfm3-omni, qwen3:4b…';
+    const baixar = el('button', 'prov-acao', 'Baixar');
+    baixar.addEventListener('click', () => {
+      const v = campo.value.trim();
+      if (v && ponte && ponte.baixar_modelo) ponte.baixar_modelo(v);
+    });
+    bx.append(campo, baixar);
+    card.append(bx);
+    if (pullStatus && pullStatus.status !== 'pronto') {
+      card.append(el('small', 'prov-sub', `Baixando ${pullStatus.modelo || 'modelo'}… ${Math.round(pullStatus.pct || 0)}%`));
+    }
+    if (modelosLocais.length) {
+      const chips = el('div', 'prov-modelos');
+      modelosLocais.forEach(m => chips.append(el('i', '', m)));
+      card.append(chips);
+    }
+    // LM Studio e OpenAI-compatível: ainda não suportados pelo backend
+    for (const [nome, url] of [['LM Studio', 'http://127.0.0.1:1234'], ['Compatível com OpenAI', 'https://llm.example.com']]) {
+      const l = el('div', 'prov');
+      const d = el('i', 'prov-dot'); d.style.background = '#34d399';
+      const c = el('input', 'prov-campo'); c.type = 'text'; c.value = url; c.disabled = true;
+      const b = el('button', 'prov-acao', 'Conectar'); b.disabled = true;
+      l.append(d, el('b', 'prov-nome', nome), c, b);
+      card.append(l, el('small', 'prov-sub', 'Em breve — o backend do Pestinha fala só com Ollama por enquanto.'));
+    }
+    return card;
+  }
+  function cardAssinaturas(ponte) {
+    const card = el('div', 'hub-card');
+    card.append(el('b', 'hub-card-titulo', 'Suas assinaturas de IA'),
+      el('small', 'hub-card-sub', 'Converse usando o plano que você já paga. O Pestinha usa a ferramenta oficial de terminal da IA conectada à sua conta; a confirmação de ações vem junto com a integração do Devin.'));
+    const CLIS = [
+      ['claude', 'Claude Code', '#e07950'], ['gemini', 'Google Gemini', '#3b9eff'],
+      ['codex', 'ChatGPT (Codex)', '#34d399'], ['cursor', 'Cursor', '#8e939c'],
+      ['copilot', 'GitHub Copilot', '#a78bfa'], ['devin', 'Devin', '#5b8cff']];
+    for (const [id, nome, cor] of CLIS) {
+      const linha = el('div', 'prov');
+      const dot = el('i', 'prov-dot'); dot.style.background = cor;
+      const achou = clisCache && clisCache[id];
+      linha.append(dot, el('b', 'prov-nome', nome),
+        el('small', 'prov-url', clisCache ? (achou ? 'Encontrado no PC' : 'Não encontrado') : 'Verificando…'));
+      if (id === 'devin' && achou) linha.append(el('span', 'prov-chip breve', 'Integração em breve'));
+      const status = el('i', 'prov-status');
+      status.style.background = achou ? '#34d399' : '#ff5a6e';
+      linha.append(status);
+      card.append(linha);
+    }
+    const deNovo = el('button', 'prov-acao', 'Verificar de novo');
+    deNovo.style.marginTop = '8px';
+    deNovo.addEventListener('click', () => {
+      clisCache = null;
+      if (ponte && ponte.clis_ia) ponte.clis_ia(j => { clisCache = JSON.parse(j); pintar(); });
+      pintar();
+    });
+    card.append(deNovo);
+    return card;
   }
   function linhaProvedor() {
     const linha = el('div', 'hub-item ligado');
@@ -500,28 +636,6 @@
       },
     });
     linha.append(texto, menu);
-    return linha;
-  }
-  function linhaChaveGlm() {
-    const linha = el('div', 'hub-item ligado');
-    const texto = el('div', 'hub-item-texto');
-    texto.append(el('div', 'hub-item-titulo', 'Chave Z.ai (GLM Free)'),
-                 el('small', '', estado.glm_api_key_set
-                   ? 'Chave salva neste PC. Cole outra para trocar.'
-                   : 'Cole sua chave Z.ai. Ela fica no arquivo local de permissões, nunca no código.'));
-    const caixa = el('input', 'hub-nivel');
-    caixa.type = 'password';
-    caixa.placeholder = 'Chave Z.ai';
-    const botao = el('button', 'hub-nivel', 'Salvar');
-    botao.addEventListener('click', () => {
-      const valor = caixa.value.trim();
-      if (!valor || !ponte) return;
-      ponte.hub_definir('glm_api_key', valor);
-      estado = { ...estado, glm_api_key_set: true };
-      caixa.value = '';
-      pintar();
-    });
-    linha.append(texto, caixa, botao);
     return linha;
   }
   function linhaModeloGlm() {
@@ -547,28 +661,6 @@
     const linha = el('div', 'hub-item ligado');
     linha.append(el('div', 'hub-item-texto',
       'Visão: GLM-4.6V-Flash · gratuito. Prints e fotos são enviados à Z.ai somente com GLM selecionado.'));
-    return linha;
-  }
-  function linhaChaveNuvem() {
-    const linha = el('div', 'hub-item ligado');
-    const texto = el('div', 'hub-item-texto');
-    texto.append(el('div', 'hub-item-titulo', 'Chave do OpenRouter'),
-                 el('small', '', estado.openrouter_key_set
-                   ? 'Chave salva. Cole outra para trocar.'
-                   : 'Cole a chave (sk-or-…). Ela fica só no seu PC.'));
-    const caixa = el('input', 'hub-nivel');
-    caixa.type = 'password';
-    caixa.placeholder = 'sk-or-…';
-    const botao = el('button', 'hub-nivel', 'Salvar');
-    botao.addEventListener('click', () => {
-      const valor = caixa.value.trim();
-      if (!valor) return;
-      ponte.hub_definir('openrouter_key', valor);
-      estado = { ...estado, openrouter_key_set: true };
-      caixa.value = '';
-      pintar();
-    });
-    linha.append(texto, caixa, botao);
     return linha;
   }
   function linhaModeloNuvem() {
