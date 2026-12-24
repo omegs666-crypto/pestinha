@@ -64,14 +64,7 @@
   function aplicarForma() {
     nucleo.style.width = mola.w.toFixed(1) + 'px';
     nucleo.style.height = mola.h.toFixed(1) + 'px';
-    // encostada no topo: cantos de cima retos — quem liga a pílula na borda é o fillet
-    // côncavo (.notch-filete) colado fora de cada canto; solta ou no rodapé, 4 cantos arredondados
-    const r = mola.r.toFixed(1) + 'px';
-    nucleo.style.borderRadius = modoTopo ? `0 0 ${r} ${r}` : r;
-    // os filetes do notch acompanham as laterais da pílula
-    const nx = (document.documentElement.clientWidth - mola.w) / 2;
-    nucleo.parentElement.style.setProperty('--nx', nx.toFixed(1) + 'px');
-    nucleo.parentElement.style.setProperty('--nr', (nx + mola.w).toFixed(1) + 'px');
+    nucleo.style.borderRadius = mola.r.toFixed(1) + 'px';
     posicionarBalao();              // o card acompanha a cápsula durante a mola e o arrasto
   }
 

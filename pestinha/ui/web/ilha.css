@@ -25,19 +25,10 @@ button, select, textarea, input { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 
 /* ----- o corpo flutuante ----- */
-.palco { position: absolute; inset: 0;
-  --fr: 18px;   /* raio do fillet côncavo dos cantos (Coucou: ~20px numa ilha de 40px) */
-}
+.palco { position: absolute; inset: 0; }
 
-/* ----- filetes do notch (só no modo topo, fora do repouso): quartos de disco côncavos
-   colados fora dos cantos de cima — a junção suave entre a borda e a pílula (Coucou) ----- */
-.notch-filete { position: absolute; top: 0; width: var(--fr); height: var(--fr);
-  display: none; pointer-events: none; }
-.palco:has(> .nucleo.topo:not(.repouso)) .notch-filete { display: block; }
-.notch-filete.esq { left: calc(var(--nx, 0px) - var(--fr));
-  background: radial-gradient(circle var(--fr) at 100% 0, var(--vidro) calc(var(--fr) - .5px), transparent var(--fr)); }
-.notch-filete.dir { left: var(--nr, 100%);
-  background: radial-gradient(circle var(--fr) at 0 0, var(--vidro) calc(var(--fr) - .5px), transparent var(--fr)); }
+/* ----- notch: encostada no topo a pílula tem os 4 cantos arredondados,
+   acompanhando a silhueta arredondada da tela ----- */
 .nucleo {
   position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
   width: 380px; height: 46px; border-radius: 23px;

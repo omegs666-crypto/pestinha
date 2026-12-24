@@ -24,3 +24,8 @@
 - `pestinha/ui/web/index.html` — spans `.notch-filete` + bump `?v=`.
 - `pestinha/ui/web/ilha.css` — estilo dos filetes + var `--fr`.
 - `pestinha/ui/web/ilha.js` — `--nx`/`--nr` no `aplicarForma` + raio só embaixo no topo.
+
+## Reversão final (pedido do usuário)
+Todos os filetes/asas removidos — spans, CSS, vars `--nx`/`--nr`/`--fr`. A pílula
+fica simples: colada no topo (`top: 0`) com os 4 cantos arredondados
+(`border-radius: r`), acompanhando a silhueta arredondada da tela.
