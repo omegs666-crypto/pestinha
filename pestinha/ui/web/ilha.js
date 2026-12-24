@@ -25,6 +25,7 @@
     home: { w: 1000, h: 480, r: 30 },
     grande: { w: 1000, h: 594, r: 30 },
     mini: { w: 460, h: 286, r: 26 },          // ilha compacta: uma função por aba
+    chat: { w: 560, h: 420, r: 26 },          // aba do chat na compacta: conversa cabe inteira
     mini_musica: { w: 400, h: 40, r: 20 },    // tocando: a cápsula vira o cartão da música (nota, título, letra)
     musica: { w: 400, h: 184, r: 26 },        // painel da música: capa, tempo, controles
     musicaLetra: { w: 640, h: 184, r: 26 },   // o mesmo painel com a letra ao lado (botão ⤢)
@@ -188,7 +189,7 @@
   function tamanhoAtual() {
     if (!aberta && musicaTocandoFlag && estado.ilha_musica_auto !== false) return TAM.mini_musica;
     if (aberta && vista === 'musica') return musicaLetraAberta ? TAM.musicaLetra : TAM.musica;
-    if (aberta) return vista === 'compacto' ? TAM.mini : VISTAS_GRANDES.has(vista) ? TAM.grande : TAM.home;
+    if (aberta) return vista === 'compacto' ? (chatAberto() ? TAM.chat : TAM.mini) : VISTAS_GRANDES.has(vista) ? TAM.grande : TAM.home;
     if (emRepouso && !modoRodape) return TAM.repouso;         // em repouso a pílula vira só o orbe
     return modoRodape ? TAM.rodape : TAM.compacta;   // o balão é card flutuante: a pílula nunca estica
   }
@@ -225,7 +226,7 @@
     if (valor) ajustarVistaAoEstilo();
     moverPara(tamanhoAtual());
     if (valor) setTimeout(redimensionarCanvases, 60);
-    levarJorge(valor && vista === 'chat');
+    levarJorge(valor && chatAberto());
   }
 
   // Um único Jorge: o da barra. Com o chat aberto ele se transfere para o cabeçalho (sem crescer),
@@ -1056,22 +1057,26 @@
     if (estiloCompacta() && (vista === 'home' || vista === 'compacto' || hubAberto)) mostrarVista('compacto');
     else if (!estiloCompacta() && (vista === 'compacto' || hubAberto)) mostrarVista('home');
   }
+  // o chat mora na ilha compacta (aba "chat") — chatAberto() reflete isso
+  const chatAberto = () => vista === 'compacto' && window.nucleoCompacta && window.nucleoCompacta.aba() === 'chat';
   function mostrarVista(nome) {
     if (nome === 'segundaio') nome = 'hub';
     // o Hub é uma janela própria (separada da ilha); sem a ponte ainda, cai na vista interna
     if (nome === 'hub' && ponte) { ponte.abrir_hub(); return; }
-    if (nome === 'home' && estiloCompacta()) nome = 'compacto';
+    const querChat = nome === 'chat';
+    if (nome === 'home' || nome === 'chat') nome = 'compacto';   // a ilha grande foi aposentada
     vista = nome;
     nucleo.dataset.vista = nome;
-    if (ponte && ponte.vista_mudou) ponte.vista_mudou(nome);
+    if (ponte && ponte.vista_mudou) ponte.vista_mudou(querChat ? 'chat' : nome);
+    if (querChat && window.nucleoCompacta) window.nucleoCompacta.mostrarAba('chat');
     if (nome === 'hub' && window.nucleoHub) window.nucleoHub.mostrar();
-    levarJorge(aberta && nome === 'chat');
+    levarJorge(aberta && chatAberto());
     const aba = NO_HUB.has(nome) ? 'hub' : nome;
     $$('.dock [data-vista]').forEach(b => b.classList.toggle('ativo', b.dataset.vista === aba));
     $$('.vista').forEach(s => s.classList.toggle('ativa', s.dataset.vista === nome));
     const quadro = $(`.vista[data-vista="${nome}"] iframe`);
     if (quadro && !quadro.hidden) carregarQuadro(quadro);
-    if (nome === 'chat' && !modelos.length && ponte) ponte.listar_modelos();
+    if (querChat && !modelos.length && ponte) ponte.listar_modelos();
     if (nome === 'cerebro') cerebro.pedir();       // o mapa da memória atualiza ao abrir a aba
     if (aberta) moverPara(tamanhoAtual());
     setTimeout(redimensionarCanvases, 60);
@@ -2491,7 +2496,7 @@
       if (($('#ler').checked || veioDeVoz) && ponte) {
         ponte.falar_resposta($('#modelo').value, textoParaVoz(textoAtual) || 'Te mandei um arquivo — dá uma olhada no chat.');
       }
-      if (!aberta || vista !== 'chat') falar('Respondi no chat, quer dar uma olhada?', 'sistema', 'calmo');
+      if (!aberta || !chatAberto()) falar('Respondi no chat, quer dar uma olhada?', 'sistema', 'calmo');
     } else if (bolhaAtual) bolhaAtual.remove();
     bolhaAtual = null;
     setOcupado(false);
@@ -2555,9 +2560,9 @@
     }
     if (aberta && vista === 'monitor' && t - ultimoHome >= 33) { ultimoHome = t; grafico.desenhar(); desenharSomMini(); }
     if (aberta && vista === 'som') estudio.desenhar(dt);
-    if (aberta && vista === 'chat') vibra.desenhar(dt);
+    if (aberta && chatAberto()) vibra.desenhar(dt);
     if (aberta && vista === 'cerebro') cerebro.desenhar(dt);
-    if (aberta && vista === 'chat' && estado.mente) { jorgito.desenhar(t); jorgito.pensando(respondendo || estado.processando); }
+    if (aberta && chatAberto() && estado.mente) { jorgito.desenhar(t); jorgito.pensando(respondendo || estado.processando); }
     requestAnimationFrame(quadro);
   }
   requestAnimationFrame(quadro);
@@ -2795,7 +2800,7 @@
         bt.classList.toggle('ouvindo', s === 'ouvindo' || s === 'transcrevendo');
         if (s === 'ouvindo' || s === 'transcrevendo') fichaStatus('ouvindo');
         else fichaStatus(respondendo ? 'pensando' : 'pronto');
-        if (vista === 'chat') $('#vibra-estado').textContent = s === 'ouvindo' ? 'Ouvindo você…' : s === 'transcrevendo' ? 'Entendendo…' : 'Pronta';
+        if (chatAberto()) $('#vibra-estado').textContent = s === 'ouvindo' ? 'Ouvindo você…' : s === 'transcrevendo' ? 'Entendendo…' : 'Pronta';
       });
       ponte.voz_modelo.connect(aoModeloVoz);
       ponte.tts_estado.connect(aoTtsEstado);
@@ -3164,6 +3169,8 @@
     vista: () => vista, mostrarVista, abrir, compacta: estiloCompacta, ponte: () => ponte,
     midia: () => midiaAtual, posicaoMidia: posicaoMidiaAgora, indiceLetra, textoSemLetra,
     bipe: () => bipe(880, 160, .05),
+    // a aba mudou (ex.: chat): a ilha pode precisar de outro tamanho e o Jorge de outro lugar
+    abaMudou() { if (aberta) moverPara(tamanhoAtual()); levarJorge(aberta && chatAberto()); },
   });
   // o pet e o Jorge saíram da ilha: aparecem animados nos cartões do Início, no lugar dos ícones
   function montarPersonasNoInicio() {

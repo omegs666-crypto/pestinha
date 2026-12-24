@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pestinha · Núcleo</title>
 <link rel="stylesheet" href="ilha.css?v=2026-12-24-ombros-seguem">
-<link rel="stylesheet" href="compacta.css?v=2026-12-24-grade3">
-<link rel="stylesheet" href="hub.css?v=2026-12-24-secoes">
+<link rel="stylesheet" href="compacta.css?v=2026-12-25-chat">
+<link rel="stylesheet" href="hub.css?v=2026-12-25-chat">
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 </head>
 <body>
@@ -203,7 +203,7 @@
           <button type="button" data-aba="ferramentas" title="Capturas e conversor"><svg viewBox="0 0 24 24"><path d="M4 7h16v13H4zM8 7l1.5-3h5L16 7"/><circle cx="12" cy="13" r="3"/></svg></button>
           <button type="button" data-aba="notificacoes" title="Notificações do Windows"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button>
           <i class="cp-sep" aria-hidden="true"></i>
-          <button type="button" data-vista-classica="chat" title="Chat com o Jorge"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
+          <button type="button" data-aba="chat" title="Chat com o Jorge"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
           <button type="button" data-vista-classica="hub" title="Hub: páginas, funções e prévias"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><path d="M17 14v6m-3-3h6"/></svg></button>
         </nav>
 
@@ -318,6 +318,26 @@
           <ul class="cp-lista cp-notif-lista" id="cp-notif-lista"></ul>
         </div>
       </section>
+
+        <div class="cp-painel" data-aba="chat" hidden>
+        <div class="chat">
+          <!-- coluna principal: a conversa -->
+          <div class="chat-conversa">
+            <div class="topo">
+              <select id="modelo" aria-label="Modelo local" hidden></select>
+              <span class="slot-jorge slot-chat" id="chat-jorge-slot" aria-hidden="true"></span>
+              <span class="chat-nome" id="chat-nome">Jorge</span>
+              <span class="chat-modelo" id="chat-modelo">—</span>              <details class="menu-chat" id="menu-chat">
+                <summary class="menu-chat-botao" aria-label="Opções da conversa" title="Opções"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="3.5" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="8" cy="12.5" r="1.4"/></svg></summary>
+                <div class="menu-chat-itens">
+                  <section class="menu-bloco" id="bloco-provedor">
+                    <span class="menu-rotulo">Cérebro do Jorge</span>
+                    <div class="escolha" id="escolha-provedor">
+                      <button type="button" class="pilula escolha-botao" id="provedor-atual" aria-haspopup="listbox" aria-expanded="false">GLM Free (Z.ai)</button>
+                      <ul class="escolha-lista" id="provedor-lista" role="listbox" hidden></ul>
+                    </div>
+                    <span class="menu-dica" id="provedor-dica"></span>
+        </div>
 
       <!-- Som do sistema: gravador no estilo da Grabadora (cronômetro, onda, LEDs, marcas em lista) -->
       <section class="vista" data-vista="som">
@@ -434,25 +454,6 @@
         </div>
       </section>
 
-      <section class="vista" data-vista="chat">
-        <div class="chat">
-          <!-- coluna principal: a conversa -->
-          <div class="chat-conversa">
-            <div class="topo">
-              <select id="modelo" aria-label="Modelo local" hidden></select>
-              <span class="slot-jorge slot-chat" id="chat-jorge-slot" aria-hidden="true"></span>
-              <span class="chat-nome" id="chat-nome">Jorge</span>
-              <span class="chat-modelo" id="chat-modelo">—</span>              <details class="menu-chat" id="menu-chat">
-                <summary class="menu-chat-botao" aria-label="Opções da conversa" title="Opções"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="3.5" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="8" cy="12.5" r="1.4"/></svg></summary>
-                <div class="menu-chat-itens">
-                  <section class="menu-bloco" id="bloco-provedor">
-                    <span class="menu-rotulo">Cérebro do Jorge</span>
-                    <div class="escolha" id="escolha-provedor">
-                      <button type="button" class="pilula escolha-botao" id="provedor-atual" aria-haspopup="listbox" aria-expanded="false">GLM Free (Z.ai)</button>
-                      <ul class="escolha-lista" id="provedor-lista" role="listbox" hidden></ul>
-                    </div>
-                    <span class="menu-dica" id="provedor-dica"></span>
-                  </section>
                   <section class="menu-bloco" id="bloco-whatsapp">
                     <span class="menu-rotulo">Envio pelo WhatsApp</span>
                     <div class="escolha" id="escolha-whatsapp">
@@ -569,9 +570,9 @@
   </div>
   <p class="balao" id="balao" aria-live="polite" title="Clique para abrir"><span class="origem" id="balao-origem"></span><span id="balao-txt"></span><span class="balao-letra" id="balao-letra" hidden></span><span class="balao-confirma" id="balao-confirma" hidden><button type="button" id="confirma-sim">Confirmar</button><button type="button" id="confirma-nao">Cancelar</button></span><span class="balao-vibra" id="balao-vibra" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></p>
 </div>
-<script src="compacta.js?v=2026-12-20-geral"></script>
-<script src="hub.js?v=2026-12-24-secoes"></script>
+<script src="compacta.js?v=2026-12-25-chat"></script>
+<script src="hub.js?v=2026-12-25-chat"></script>
 <script src="fantasma.js?v=2026-12-24-ghost2"></script>
-<script src="ilha.js?v=2026-12-24-hub-janela"></script>
+<script src="ilha.js?v=2026-12-25-chat"></script>
 </body>
 </html>

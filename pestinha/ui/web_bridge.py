@@ -70,7 +70,7 @@ HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_his
               "dock_ativo", "dock_posicao", "dock_esconder_taskbar", "dock_zoom",
               "dock_widgets", "dock_fixados"}
 ABAS_COMPACTA = ("musica", "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
-                 "controles", "tempo", "tarefas", "ferramentas", "notificacoes")
+                 "controles", "tempo", "tarefas", "ferramentas", "notificacoes", "chat")
 DOCK_POSICOES_HUB = ("rodape", "rodape-cheio", "lateral")
 
 
@@ -1035,8 +1035,7 @@ class Ponte(QObject):
             "ilha_relogio": bool(self.app.perms.get("ilha_relogio", True)),
             "ilha_midia": bool(self.app.perms.get("ilha_midia", True)),
             "ilha_ocultar_sozinha": bool(self.app.perms.get("ilha_ocultar_sozinha", True)),
-            "ilha_estilo": self.app.perms.get("ilha_estilo", "classica")
-                           if self.app.perms.get("ilha_estilo") in ESTILOS_ILHA else "classica",
+            "ilha_estilo": "compacta",   # a ilha grande foi aposentada: só existe a compacta
             "letras_online": bool(self.app.perms.get("letras_online", False)),
             "ilha_musica_auto": bool(self.app.perms.get("ilha_musica_auto", True)),
             "jorge_visao": bool(self.app.perms.get("jorge_visao", True)),
@@ -1155,7 +1154,7 @@ class Ponte(QObject):
                 self._letras_online_cache = None
                 self._reemitir_midia()
         elif nome == "ilha_compacta":
-            self.app.apply_perms({"ilha_estilo": "compacta" if valor else "classica"})
+            self.app.apply_perms({"ilha_estilo": "compacta"})   # estilo único: sempre compacta
         elif nome == "limpar_tela":
             self.ocultar.emit()
         elif nome == "mente":
@@ -1175,6 +1174,8 @@ class Ponte(QObject):
                    "clipboard", "controles", "tempo", "tarefas"}
         if set(escolhidas) == antigas:
             escolhidas.extend(("ferramentas", "notificacoes"))
+        if set(escolhidas) == set(ABAS_COMPACTA) - {"chat"}:
+            escolhidas.append("chat")      # migração: quem tinha todas ganha a aba do chat
         return [aba for aba in ABAS_COMPACTA if aba in escolhidas]
 
     def _atalhos_inicio(self):
@@ -1256,7 +1257,7 @@ class Ponte(QObject):
             elif chave == "openrouter_modelo":
                 self.app.apply_perms({"openrouter_modelo": "openrouter/free"})
         elif chave == "ilha_estilo":
-            self.app.apply_perms({"ilha_estilo": "compacta" if str(valor) == "compacta" else "classica"})
+            self.app.apply_perms({"ilha_estilo": "compacta"})   # estilo único: sempre compacta
         elif chave == "pet":
             if str(valor) in config.list_pets(self.app.paths):
                 self.app.apply_perms({"pet": str(valor)})

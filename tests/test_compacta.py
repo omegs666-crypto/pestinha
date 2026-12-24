@@ -201,7 +201,7 @@ def test_ilha_compacta_abre_pequena_e_mostra_as_abas(tmp_path):
         abas: document.querySelectorAll('.cp-abas button[data-aba]').length,
         dock: getComputedStyle(document.querySelector('#dock')).display,
         musica: !document.querySelector('.cp-painel[data-aba="musica"]').hidden })"""))
-    assert dados["vista"] == "compacto" and dados["abas"] == 13 and dados["musica"]
+    assert dados["vista"] == "compacto" and dados["abas"] == 14 and dados["musica"]
     assert _js_pagina(ilha, """(() => {
       window.nucleoCompacta.abrirBusca();
       return document.querySelector('#nucleo').dataset.vista === 'compacto'

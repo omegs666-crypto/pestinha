@@ -25,6 +25,7 @@
     ['tarefas', 'Tarefas', 'Processos que mais usam CPU e memória, com opção de encerrar.'],
     ['ferramentas', 'Ferramentas', 'Capturas e conversão local de imagens; áudio/vídeo com FFmpeg.'],
     ['notificacoes', 'Notificações', 'Notificações recebidas pelo Windows; exige identidade MSIX.'],
+    ['chat', 'Chat do Jorge', 'Conversa com o Jorge dentro da compacta: bolhas, anexos, voz e modelos.'],
   ];
   const PAGINAS = [
     ['monitor', 'Monitor', 'Espectro, gráficos de atividade e narrador.', 'monitor'],
@@ -103,9 +104,6 @@
     {
       id: 'ilha', nome: 'Ilha', sub: 'A forma da cápsula e o que aparece nela.',
       itens: [
-        { chave: 'ilha_estilo', titulo: 'Ilha compacta', ligado: e => e.ilha_estilo === 'compacta',
-          valorLigado: 'compacta', valorDesligado: 'classica',
-          desc: 'Faixa de ícones com uma função por aba (460 × 286). Desligada: o painel clássico, com Início e cards.' },
         { chave: 'ilha_mascote', titulo: 'Rosto do pet', ligado: e => e.ilha_mascote !== false,
           desc: 'O rosto do pet ao lado do núcleo. Durante a música ele some para dar espaço.' },
         { chave: 'ilha_relogio', titulo: 'Data e hora', ligado: e => e.ilha_relogio !== false,
@@ -319,6 +317,7 @@
     tarefas: ['#ff9ec2', '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>'],
     ferramentas: ['#f7b32b', '<path d="M14.5 4a4.5 4.5 0 0 0-5.9 5.9L4 14.5V20h5.5l4.6-4.6A4.5 4.5 0 0 0 20 9.5l-3 3-3-3z"/>'],
     notificacoes: ['#ff5a6e', '<path d="M12 4a6 6 0 0 1 6 6c0 4 1.5 5.5 1.5 5.5h-15S6 14 6 10a6 6 0 0 1 6-6z"/><path d="M10 19a2 2 0 0 0 4 0"/>'],
+    chat: ['#ffe08c', '<path d="M4 5h16v11H9l-5 4z"/>'],
   };
   // seções internas de cada aba — os itens deixam de ser uma lista só
   const SECAO_CHAVE = {

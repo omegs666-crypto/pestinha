@@ -43,9 +43,11 @@
     const entrar = { busca: () => { $('#cp-busca').focus(); buscar(); }, calendario: pintarCalendario,
       notas: carregarNotas, prateleira: pedirPrateleira, wallpapers: () => pedirWallpapers(secaoWall, 1),
       clipboard: pedirClipboard, controles: pedirControles, tempo: pedirTempo, tarefas: pedirTarefas,
-      ia: pintarIAs, musica: () => { pintarMusica(); ligarOnda(); }, ferramentas: () => {} };
+      ia: pintarIAs, musica: () => { pintarMusica(); ligarOnda(); }, ferramentas: () => {},
+      chat: () => { const p = G && G.ponte(); if (p && p.listar_modelos) p.listar_modelos(); const e = $('#entrada'); if (e) e.focus(); } };
     entrar.notificacoes = pedirNotificacoes;
     if (entrar[nome]) entrar[nome]();
+    if (G && G.abaMudou) G.abaMudou(nome);
   }
   $$('.cp-abas button[data-aba]').forEach(b => b.addEventListener('click', () => mostrarAba(b.dataset.aba)));
   $$('.cp-abas button[data-vista-classica]').forEach(b => b.addEventListener('click', () => G && G.mostrarVista(b.dataset.vistaClassica)));

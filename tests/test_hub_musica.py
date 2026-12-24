@@ -82,6 +82,8 @@ def test_hub_so_altera_chaves_permitidas(tmp_path, monkeypatch):
     assert app.perms["ilha_estilo"] == "compacta"
     ponte.hub_definir("jorge_visao", "false")
     assert app.perms["jorge_visao"] is False
+    ponte.hub_definir("ilha_estilo", "classica")
+    assert app.perms["ilha_estilo"] == "compacta"              # o estilo clássico não volta mais
     ponte.hub_definir("compacta_abas", "tempo,musica,inventado")
     assert app.perms["compacta_abas"] == "musica,tempo"          # ordem fixa e só abas conhecidas
     ponte.hub_definir("home_atalhos", "monitor,calendario,inventado")
@@ -92,7 +94,7 @@ def test_hub_so_altera_chaves_permitidas(tmp_path, monkeypatch):
     ponte.hub_definir("executar_algo", "true")                   # fora da lista: ignorado
     assert "executar_algo" not in app.perms
     assert {"ilha_musica_auto", "letras_online", "jorge_visao"} <= HUB_CHAVES
-    assert len(ABAS_COMPACTA) == 13
+    assert len(ABAS_COMPACTA) == 14   # as 13 funções + a aba do chat
     assert {"monitor", "calendario", "tarefas"} <= set(ATALHOS_INICIO)
     assert "home_atalhos" in HUB_CHAVES
     ponte.shutdown()
@@ -132,7 +134,8 @@ def test_clique_no_interruptor_do_hub_aplica_a_permissao_e_atualiza_estado(tmp_p
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="sem QtWebEngine")
-def test_ativar_ilha_compacta_no_hub_abre_a_vista_compacta(tmp_path):
+def test_ilha_e_sempre_compacta_mesmo_com_perm_classica(tmp_path):
+    """A ilha grande foi aposentada: qualquer rota cai na compacta, mesmo com 'classica' salva."""
     from tests.test_web_island import FakeApp, _js, _js_pagina
     _qt()
     app = FakeApp(tmp_path)
@@ -148,42 +151,20 @@ def test_ativar_ilha_compacta_no_hub_abre_a_vista_compacta(tmp_path):
         espera_canal = QEventLoop()
         QTimer.singleShot(100, espera_canal.quit)
         espera_canal.exec()
-    assert _js_pagina(ilha, "window.nucleoDebug.pontePronta()")
     ilha.ponte._emitir_estado()
     espera_estado = QEventLoop()
-    QTimer.singleShot(100, espera_estado.quit)
+    QTimer.singleShot(150, espera_estado.quit)
     espera_estado.exec()
-    _js_pagina(ilha, "window.nucleoDebug.abrir(true); window.nucleoDebug.mostrarVista('home')")
-    ilha.abrir_hub()
-    vista_hub = _esperar_hub(ilha)
-    clique = _js_hub(vista_hub, """(() => {
-      const grupo = [...document.querySelectorAll('aside button')].find(b => b.textContent.includes('Ilha'));
-      if (!grupo) return 'sem grupo Ilha';
-      grupo.click();
-      const item = [...document.querySelectorAll('.hub-item')].find(b => b.textContent.includes('Ilha compacta'));
-      if (!item) return 'sem item compacta';
-      const chave = item.querySelector('.hub-chave');
-      if (!chave) return 'sem interruptor';
-      const antes = chave.getAttribute('aria-checked');
-      window.__compactaClique = 0;
-      chave.addEventListener('click', () => window.__compactaClique++);
-      chave.click();
-      return JSON.stringify({checked: [...document.querySelectorAll('.hub-item')]
-        .find(b => b.textContent.includes('Ilha compacta')).querySelector('.hub-chave').getAttribute('aria-checked'),
-        antes, eventos: window.__compactaClique, connected: chave.isConnected});
-    })()""")
-    assert '"antes":"false"' in clique and '"checked":"true"' in clique, clique
-    espera = QEventLoop()
-    QTimer.singleShot(900, espera.quit)
-    espera.exec()
-    estado_ui = _js_pagina(ilha, """JSON.stringify({
-      vista: document.querySelector('#nucleo').dataset.vista,
-      largura: document.querySelector('#nucleo').getBoundingClientRect().width
-    })""")
-    assert app.perms["ilha_estilo"] == "compacta", clique
-    dados = json.loads(estado_ui)
-    assert dados["vista"] == "compacto"
-    assert dados["largura"] < 480
+    dados = json.loads(_js_pagina(ilha, """(() => {
+      window.nucleoDebug.abrir(true);
+      window.nucleoDebug.mostrarVista('home');
+      return JSON.stringify({
+        vista: document.querySelector('#nucleo').dataset.vista,
+        estilo: document.querySelector('#nucleo').classList.contains('estilo-compacta'),
+        largura: document.querySelector('#nucleo').getBoundingClientRect().width,
+      });
+    })()"""))
+    assert dados["vista"] == "compacto" and dados["estilo"] is True and dados["largura"] <= 460
     ilha.close()
 
 
@@ -274,11 +255,11 @@ def test_cápsula_vira_cartao_da_musica_e_o_painel_mostra_a_letra(tmp_path):
     ilha.close()
 
 
-def test_hub_troca_o_estilo_da_ilha_mesmo_sem_eco_do_python(tmp_path):
+def test_chat_mora_na_compacta(tmp_path):
+    """mostrarVista('chat') abre a compacta na aba do chat (mais larga), sem vista clássica."""
     from tests.test_web_island import FakeApp, _js, _js_pagina
     _qt()
     app = FakeApp(tmp_path)
-    app.perms["ilha_estilo"] = "classica"
     ilha = web_island.WebIlha(app)
     ilha.ponte._pedir_midia = lambda: None
     ilha.ponte._timer_midia.stop()
@@ -291,34 +272,25 @@ def test_hub_troca_o_estilo_da_ilha_mesmo_sem_eco_do_python(tmp_path):
         QTimer.singleShot(100, espera.quit)
         espera.exec()
     ilha.ponte._emitir_estado()
-    # o Hub é outra janela: a ilha só fica sabendo da troca pelo emit que o
-    # próprio hub_definir faz no fim — espiamos sem bloquear para provar que
-    # um único emit basta (não depende de um segundo snapshot)
-    emissoes = []
-    emitir_original = ilha.ponte._emitir_estado
-    def _espia(*a, **k):
-        emissoes.append(True)
-        return emitir_original(*a, **k)
-    ilha.ponte._emitir_estado = _espia
 
     _js_pagina(ilha, "window.nucleoDebug.abrir(true); window.nucleoDebug.mostrarVista('home')")
-    ilha.abrir_hub()
-    vista_hub = _esperar_hub(ilha)
-
-    def alternar_compacta():
-        _js_hub(vista_hub, """(() => {
-          [...document.querySelectorAll('aside button')].find(b => b.textContent.includes('Ilha')).click();
-          [...document.querySelectorAll('.hub-item')].find(b => b.textContent.includes('Ilha compacta'))
-            .querySelector('.hub-chave').click();
-        })()""")
-        espera = QEventLoop()
-        QTimer.singleShot(700, espera.quit)
-        espera.exec()
-        return _js_pagina(ilha, "document.querySelector('#nucleo').dataset.vista")
-
-    assert alternar_compacta() == "compacto" and app.perms["ilha_estilo"] == "compacta"
-    assert alternar_compacta() == "home" and app.perms["ilha_estilo"] == "classica"
-    assert len(emissoes) >= 2   # um emit por alternância bastou para a ilha reagir
+    dados = json.loads(_js_pagina(ilha, """(() => {
+      window.nucleoDebug.mostrarVista('chat');
+      const painel = document.querySelector('.cp-painel[data-aba="chat"]');
+      return JSON.stringify({
+        vista: document.querySelector('#nucleo').dataset.vista,
+        painelVisivel: !!painel && !painel.hidden,
+        mensagensDentro: !!painel && !!painel.querySelector('#mensagens'),
+        semSecaoChat: !document.querySelector('section.vista[data-vista="chat"]'),
+      });
+    })()"""))
+    assert dados["vista"] == "compacto" and dados["painelVisivel"] and dados["mensagensDentro"]
+    assert dados["semSecaoChat"]
+    espera = QEventLoop()
+    QTimer.singleShot(800, espera.quit)
+    espera.exec()
+    largura = _js_pagina(ilha, "Math.round(document.querySelector('#nucleo').getBoundingClientRect().width)")
+    assert largura == 560   # aba do chat usa o tamanho próprio, mais largo que o mini
     ilha.close()
 
 

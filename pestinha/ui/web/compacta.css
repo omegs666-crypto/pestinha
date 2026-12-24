@@ -186,3 +186,14 @@
 .cp-notif-texto b { font-size: 11px; color: var(--texto); }
 .cp-notif-texto small { font-size: 9px; color: var(--a1); }
 .cp-notif-texto > span { font-size: 10px; line-height: 1.35; white-space: pre-line; color: var(--suave); }
+
+/* ===== chat do Jorge dentro da compacta (estilo Coucou) ===== */
+.cp-painel[data-aba="chat"] { overflow: hidden; }
+.cp-painel .chat { position: static; inset: auto; display: flex; flex-direction: column;
+  flex: 1; min-height: 0; gap: 6px; }
+.cp-painel .chat-conversa { flex: 1; min-height: 0; gap: 6px; }
+.cp-painel .chat-ficha { display: none; }
+.cp-painel .chat .topo { gap: 6px; }
+.cp-painel .mensagens { padding: 2px; }
+.cp-painel .chat-sugestoes { padding: 0 2px 4px; }
+.cp-painel .vibra { display: none; }

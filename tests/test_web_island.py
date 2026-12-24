@@ -1023,7 +1023,7 @@ def test_um_so_jorge_que_viaja_da_ilha_para_o_chat(tmp_path):
         nucleoDebug.abrir(true);
         nucleoDebug.mostrarVista('chat');
         const noChat = document.querySelector('#chat-jorge-slot > #jorge-ilha') !== null;
-        nucleoDebug.mostrarVista('home');
+        window.nucleoCompacta.mostrarAba('musica');
         const naIlha = document.querySelector('#jorge-slot-ilha > #jorge-ilha') !== null;
         return JSON.stringify({ indicadores, noChat, naIlha });
     })()"""
@@ -1068,8 +1068,8 @@ def _js_pagina(ilha, codigo):
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
-def test_inicio_organiza_modulos_em_grade_e_atalhos_abrem_vistas(tmp_path):
-    """A home usa seções modulares, adapta o espaço da mídia e mantém atalhos funcionais."""
+def test_inicio_abre_na_compacta_e_a_grade_antiga_ficou_aposentada(tmp_path):
+    """A ilha grande foi aposentada: abrir mostra a compacta; a grade da home não é mais exibida."""
     _qt()
     ilha = web_island.WebIlha(FakeApp(tmp_path))
     ilha.show()
@@ -1078,39 +1078,24 @@ def test_inicio_organiza_modulos_em_grade_e_atalhos_abrem_vistas(tmp_path):
     QTimer.singleShot(650, espera_abertura.quit)
     espera_abertura.exec()
     codigo = """(() => {
-        const grid = document.querySelector('#trilho');
-        const media = document.querySelector('#midia');
-        const foco = document.querySelector('.c-foco');
-        const larguraSemMidia = foco.getBoundingClientRect().width;
-        media.hidden = false;
-        grid.classList.add('tem-midia');
-        const larguraFoco = foco.getBoundingClientRect().width;
-        const larguraMidia = media.getBoundingClientRect().width;
-        const rectFoco = foco.getBoundingClientRect();
-        const controlesFoco = ['#foco-menos', '#foco-mais', '#foco-play']
-            .map(id => document.querySelector(id).getBoundingClientRect());
-        const dentroDoFoco = controlesFoco.every(r =>
-            r.left >= rectFoco.left && r.right <= rectFoco.right && r.top >= rectFoco.top && r.bottom <= rectFoco.bottom);
-        const semSobreposicao = controlesFoco.every((a, i) => controlesFoco.slice(i + 1).every(b =>
-            a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
-        const atalhos = [...grid.querySelectorAll('.c-atalho[data-vista]')].map(b => b.dataset.vista);
-        const rotasValidas = atalhos.every(v => document.querySelector(`section.vista[data-vista="${v}"]`));
-        document.querySelector('.c-bryan').click();
+        const home = document.querySelector('section.vista[data-vista="home"]');
+        nucleoDebug.mostrarVista('home');   // rota legada: cai na compacta
         return JSON.stringify({
-            display: getComputedStyle(grid).display, dentroDoFoco, semSobreposicao,
-            atalhos, rotasValidas, larguraFoco, larguraMidia, larguraSemMidia
+            vista: document.querySelector('#nucleo').dataset.vista,
+            homeOculta: home ? !home.classList.contains('ativa') : true,
+            abas: document.querySelectorAll('.cp-abas button[data-aba]').length,
+            abaAtiva: window.nucleoCompacta.aba(),
         });
     })()"""
     dados = json.loads(_js_pagina(ilha, codigo))
-    assert dados["display"] == "grid"
-    assert dados["atalhos"] == ["hub", "som", "fluxos", "hub"]
-    assert dados["rotasValidas"]
-    assert dados["dentroDoFoco"] and dados["semSobreposicao"]
-    assert dados["larguraMidia"] > dados["larguraFoco"] * 2
-    assert dados["larguraSemMidia"] > dados["larguraFoco"] * 2
-    # o cartão do Bryan abre o Hub — que agora é uma janela própria
-    from tests.test_hub_musica import _esperar_hub
-    _esperar_hub(ilha)
+    assert dados["vista"] == "compacto" and dados["homeOculta"] and dados["abas"] == 14
+    # os atalhos agora são as abas da compacta: clicar numa troca o painel
+    dados2 = json.loads(_js_pagina(ilha, """JSON.stringify((() => {
+        document.querySelector('.cp-abas button[data-aba="musica"]').click();
+        return { aba: window.nucleoCompacta.aba(),
+                 visivel: !document.querySelector('.cp-painel[data-aba="musica"]').hidden };
+    })())"""))
+    assert dados2 == {"aba": "musica", "visivel": True}
     ilha.shutdown()
     ilha.close()
 
