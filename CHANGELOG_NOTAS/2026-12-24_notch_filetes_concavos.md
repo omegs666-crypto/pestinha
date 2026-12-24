@@ -29,3 +29,13 @@
 Todos os filetes/asas removidos — spans, CSS, vars `--nx`/`--nr`/`--fr`. A pílula
 fica simples: colada no topo (`top: 0`) com os 4 cantos arredondados
 (`border-radius: r`), acompanhando a silhueta arredondada da tela.
+
+## Forma final (diagrama do usuário)
+Ombros côncavos R26 implementados como `.palco::before/::after` (zero elementos
+no HTML — `.nucleo` tem `overflow:hidden` e cortaria pseudo-elementos seus).
+Cada ombro = quadrado 26×26 colado fora do canto de cima com quarto de disco
+transparente no canto externo inferior (`radial-gradient at bottom`, transparente
+DENTRO do círculo) — sobra o fillet côncavo descendo da borda até a lateral.
+Vars `--nx`/`--nr` (laterais da pílula) atualizadas no `aplicarForma`; visíveis
+só em `topo` fora de repouso. Topo da pílula volta a ter cantos retos
+(`0 0 r r`) — a junção é feita pelo ombro.

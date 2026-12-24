@@ -25,7 +25,24 @@ button, select, textarea, input { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 
 /* ----- o corpo flutuante ----- */
-.palco { position: absolute; inset: 0; }
+.palco { position: absolute; inset: 0;
+  --fillet: 26px;      /* raio do fillet côncavo dos ombros do notch */
+  --nx: 0px; --nr: 0px; /* laterais da pílula — atualizadas pelo aplicarForma */
+}
+/* ombros do notch (só no modo topo, fora do repouso): o topo é mais largo que a
+   pílula — cada ombro é um quadrado --fillet × --fillet colado fora do canto de
+   cima, com um quarto de disco transparente no canto de baixo de fora: sobra o
+   fillet côncavo que desce da borda da tela até a lateral da pílula */
+.palco::before, .palco::after {
+  content: ""; position: absolute; top: 0; display: none;
+  width: var(--fillet); height: var(--fillet); pointer-events: none;
+}
+.palco:has(> .nucleo.topo:not(.repouso))::before,
+.palco:has(> .nucleo.topo:not(.repouso))::after { display: block; }
+.palco::before { left: calc(var(--nx) - var(--fillet));
+  background: radial-gradient(circle var(--fillet) at 0 100%, transparent calc(var(--fillet) - .5px), var(--vidro) var(--fillet)); }
+.palco::after { left: var(--nr);
+  background: radial-gradient(circle var(--fillet) at 100% 100%, transparent calc(var(--fillet) - .5px), var(--vidro) var(--fillet)); }
 
 /* ----- notch: encostada no topo a pílula tem os 4 cantos arredondados,
    acompanhando a silhueta arredondada da tela ----- */
