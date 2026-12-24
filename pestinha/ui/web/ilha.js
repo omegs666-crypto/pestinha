@@ -25,7 +25,7 @@
     home: { w: 1000, h: 480, r: 30 },
     grande: { w: 1000, h: 594, r: 30 },
     mini: { w: 460, h: 286, r: 26 },          // ilha compacta: uma função por aba
-    chat: { w: 560, h: 420, r: 26 },          // aba do chat na compacta: conversa cabe inteira
+    chat: { w: 800, h: 500, r: 26 },          // aba do chat na compacta: larga, com conversa + ficha lateral
     mini_musica: { w: 400, h: 40, r: 20 },    // tocando: a cápsula vira o cartão da música (nota, título, letra)
     musica: { w: 400, h: 184, r: 26 },        // painel da música: capa, tempo, controles
     musicaLetra: { w: 640, h: 184, r: 26 },   // o mesmo painel com a letra ao lado (botão ⤢)
@@ -2229,6 +2229,7 @@
   }
 
   entrada.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviarPelaCaixa(); } });
+  $('#enviar').addEventListener('click', enviarPelaCaixa);
   $$('#chat-sugestoes .pilula').forEach(b => b.addEventListener('click', () => { entrada.value = b.textContent; enviarPelaCaixa(); }));
   $('#parar').addEventListener('click', () => { if (ponte) ponte.cancelar_chat(); });
   // itens do menu ⋮ que só repetem um botão da ficha (exportar, limpar)

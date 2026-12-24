@@ -290,7 +290,7 @@ def test_chat_mora_na_compacta(tmp_path):
     QTimer.singleShot(800, espera.quit)
     espera.exec()
     largura = _js_pagina(ilha, "Math.round(document.querySelector('#nucleo').getBoundingClientRect().width)")
-    assert largura == 560   # aba do chat usa o tamanho próprio, mais largo que o mini
+    assert largura == 800   # aba do chat usa o tamanho próprio, mais largo que o mini
     ilha.close()
 
 

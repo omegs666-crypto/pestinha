@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pestinha · Núcleo</title>
 <link rel="stylesheet" href="ilha.css?v=2026-12-24-ombros-seguem">
-<link rel="stylesheet" href="compacta.css?v=2026-12-25-chat">
+<link rel="stylesheet" href="compacta.css?v=2026-12-25-chat3">
 <link rel="stylesheet" href="hub.css?v=2026-12-25-chat">
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 </head>
@@ -337,8 +337,112 @@
                       <ul class="escolha-lista" id="provedor-lista" role="listbox" hidden></ul>
                     </div>
                     <span class="menu-dica" id="provedor-dica"></span>
-        </div>
+        </section>
 
+
+                  <section class="menu-bloco" id="bloco-whatsapp">
+                    <span class="menu-rotulo">Envio pelo WhatsApp</span>
+                    <div class="escolha" id="escolha-whatsapp">
+                      <button type="button" class="pilula escolha-botao" id="whatsapp-transporte-atual" aria-haspopup="listbox" aria-expanded="false">Desktop</button>
+                      <ul class="escolha-lista" id="whatsapp-transporte-lista" role="listbox" hidden></ul>
+                    </div>
+                    <button type="button" class="menu-item" id="whatsapp-web-conectar">Conectar WhatsApp Web…</button>
+                    <label class="menu-item"><input type="checkbox" id="whatsapp-voz-confirma"> Confirmar envio por voz ("sim")</label>
+                    <span class="menu-dica">Web é experimental, exige QR e pode ser bloqueado pelo WhatsApp. Desligado, o envio só sai pelo clique em Confirmar.</span>
+                  </section>
+                  <div class="escolha" id="escolha">
+                    <button type="button" class="pilula escolha-botao" id="modelo-atual" aria-haspopup="listbox" aria-expanded="false">Escolher modelo</button>
+                    <ul class="escolha-lista" id="modelo-lista" role="listbox" hidden></ul>
+                  </div>
+                  <button type="button" class="menu-item" id="atualizar">Atualizar modelos</button>
+                  <section class="menu-bloco" id="bloco-voz">
+                    <span class="menu-rotulo">Voz do Jorge</span>
+                    <div class="seg-voz" role="group" aria-label="Voz do Jorge">
+                      <button type="button" data-genero="masculina" aria-pressed="true">Masculina</button>
+                      <button type="button" data-genero="feminina" aria-pressed="false">Feminina</button>
+                    </div>
+                    <select id="ficha-tts" aria-label="Voz fixa" hidden disabled>
+                      <option value="masculina">Masculina</option>
+                      <option value="feminina">Feminina</option>
+                    </select>
+                    <div class="aviso-linha" id="tts-baixar" hidden>
+                      <span>Voz fixa: baixa uma vez (~330 MB), roda offline.</span>
+                      <span class="aviso-acao"><button type="button" class="pilula" id="tts-baixar-bt">Baixar</button> <span id="tts-progresso"></span></span>
+                    </div>
+                  </section>
+                  <label class="menu-item"><input type="checkbox" id="ler"> Ler respostas</label>
+                  <label class="menu-item"><input type="checkbox" id="sons-chat" checked> Sons do Jorge</label>
+                  <button type="button" class="menu-item" id="analisar">Analisar resultados</button>
+                  <button type="button" class="menu-item" data-clicar="#ficha-exportar">Exportar conversa</button>
+                  <button type="button" class="menu-item perigo" data-clicar="#ficha-limpar">Limpar conversa</button>
+                </div>
+              </details>
+              <span class="modelo-pull" id="modelo-pull" hidden>
+                <button type="button" class="pilula" id="modelo-pull-bt">Baixar lfm3-omni</button><span id="modelo-pull-p"></span>
+              </span>
+            </div>
+            <div class="aviso-chat" id="aviso-nuvem" hidden>Este modelo roda na nuvem do Ollama: suas mensagens saem do PC.</div>
+            <div class="erro" id="erro" role="alert" hidden></div>
+            <div class="aviso-chat" id="voz-baixar" hidden>Para eu ouvir sua voz, baixe o modelo local de reconhecimento (Parakeet, ~<span id="voz-mb">670</span> MB, uma vez só, roda offline).
+              <button type="button" class="pilula" id="voz-baixar-bt">Baixar</button> <span id="voz-progresso"></span></div>
+            <div class="vibra" id="vibra" aria-label="Vibração do áudio da resposta">
+              <canvas id="vibra-cv"></canvas>
+              <div class="vibra-barra">
+                <span class="vibra-estado" id="vibra-estado">Pronta</span>
+                <span class="vibra-leds" id="vibra-leds" aria-hidden="true"></span>
+                <span class="vibra-tempo" id="vibra-tempo">00:00.0</span>
+              </div>
+            </div>
+            <div class="mensagens" id="mensagens"></div>
+            <div class="chat-sugestoes" id="chat-sugestoes" aria-label="Sugestões de pedido">
+              <small>Experimente pedir</small>
+              <button type="button" class="pilula">Veja minha tela</button>
+              <button type="button" class="pilula">Como está o clima?</button>
+              <button type="button" class="pilula">Quais as notícias?</button>
+              <button type="button" class="pilula">Cotação do dólar</button>
+              <button type="button" class="pilula">O que eu copiei?</button>
+              <button type="button" class="pilula">Leia minhas notas</button>
+            </div>
+            <div class="anexos" id="anexos" hidden></div>
+            <div class="composer">
+              <input type="file" id="arquivo-imagem" accept="image/*,.pdf,.docx,.txt,.md,.py,.js,.jsx,.ts,.tsx,.json,.csv,.log,.html,.css,.xml,.yaml,.yml,.ini,.toml,.sql,.bat,.ps1,.sh,.c,.cpp,.h,.java,.go,.rs" multiple hidden>
+              <textarea id="entrada" rows="1" placeholder="Fale com o Jorge…" title="Enter envia · Shift+Enter quebra a linha" aria-label="Mensagem para o Jorge"></textarea>
+              <span class="onda" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              <button type="button" class="icone-entrada parar-voz" id="parar-voz" aria-label="Parar a voz do Jorge (Esc)" title="Parar a voz (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button>
+              <button type="button" class="icone-entrada" id="anexar" aria-label="Anexar arquivo ou imagem para o Jorge" title="Anexar arquivo ou imagem (ou cole / solte aqui)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5 12.5 20a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg></button>
+              <button type="button" class="icone-entrada" id="ouvir" aria-label="Falar com o Jorge" title="Falar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
+              <button type="button" class="icone-entrada parar" id="parar" aria-label="Parar a resposta" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg></button>
+              <button type="button" class="icone-entrada enviar" id="enviar" aria-label="Enviar mensagem" title="Enviar (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button>
+            </div>          </div>
+          <!-- ficha da sessão: o cartão lateral, estilo a referência -->
+          <aside class="chat-ficha" id="chat-ficha" aria-label="Ficha da sessão">
+            <div class="ficha-cab">
+              <canvas id="ficha-avatar" width="46" height="46"></canvas>
+              <div class="ficha-quem">
+                <b id="ficha-nome">Jorge</b>
+                <span class="ficha-status" id="ficha-status"><i></i>pronto</span>
+              </div>
+              <button type="button" class="ficha-tag" id="ficha-tag">Ficha completa</button>
+            </div>
+            <div class="ficha-ctx">
+              <div class="ficha-ctx-t"><span>Contexto da sessão</span><b id="ficha-ctx-v">0%</b></div>
+              <div class="ficha-barra"><i id="ficha-ctx-i"></i></div>
+            </div>
+            <dl class="ficha-campos">
+              <div><dt>Modelo</dt><dd id="ficha-modelo">lfm3-omni</dd></div>
+              <div><dt>Voz</dt><dd id="ficha-voz">—</dd></div>
+                            <div><dt>Mensagens</dt><dd id="ficha-msgs">0</dd></div>
+            </dl>
+            <div class="ficha-sec">Atividade da sessão</div>
+            <ul class="ficha-atividade" id="ficha-atividade" data-vazia="Nada ainda — manda a primeira pergunta."></ul>
+            <div class="ficha-acoes">
+              <button type="button" class="pilula" id="ficha-exportar">Exportar conversa</button>
+              <button type="button" class="pilula" id="ficha-limpar">Limpar</button>
+            </div>
+          </aside>
+        </div>
+        </div>
+      </section>
       <!-- Som do sistema: gravador no estilo da Grabadora (cronômetro, onda, LEDs, marcas em lista) -->
       <section class="vista" data-vista="som">
         <div class="gravador">
@@ -454,107 +558,6 @@
         </div>
       </section>
 
-                  <section class="menu-bloco" id="bloco-whatsapp">
-                    <span class="menu-rotulo">Envio pelo WhatsApp</span>
-                    <div class="escolha" id="escolha-whatsapp">
-                      <button type="button" class="pilula escolha-botao" id="whatsapp-transporte-atual" aria-haspopup="listbox" aria-expanded="false">Desktop</button>
-                      <ul class="escolha-lista" id="whatsapp-transporte-lista" role="listbox" hidden></ul>
-                    </div>
-                    <button type="button" class="menu-item" id="whatsapp-web-conectar">Conectar WhatsApp Web…</button>
-                    <label class="menu-item"><input type="checkbox" id="whatsapp-voz-confirma"> Confirmar envio por voz ("sim")</label>
-                    <span class="menu-dica">Web é experimental, exige QR e pode ser bloqueado pelo WhatsApp. Desligado, o envio só sai pelo clique em Confirmar.</span>
-                  </section>
-                  <div class="escolha" id="escolha">
-                    <button type="button" class="pilula escolha-botao" id="modelo-atual" aria-haspopup="listbox" aria-expanded="false">Escolher modelo</button>
-                    <ul class="escolha-lista" id="modelo-lista" role="listbox" hidden></ul>
-                  </div>
-                  <button type="button" class="menu-item" id="atualizar">Atualizar modelos</button>
-                  <section class="menu-bloco" id="bloco-voz">
-                    <span class="menu-rotulo">Voz do Jorge</span>
-                    <div class="seg-voz" role="group" aria-label="Voz do Jorge">
-                      <button type="button" data-genero="masculina" aria-pressed="true">Masculina</button>
-                      <button type="button" data-genero="feminina" aria-pressed="false">Feminina</button>
-                    </div>
-                    <select id="ficha-tts" aria-label="Voz fixa" hidden disabled>
-                      <option value="masculina">Masculina</option>
-                      <option value="feminina">Feminina</option>
-                    </select>
-                    <div class="aviso-linha" id="tts-baixar" hidden>
-                      <span>Voz fixa: baixa uma vez (~330 MB), roda offline.</span>
-                      <span class="aviso-acao"><button type="button" class="pilula" id="tts-baixar-bt">Baixar</button> <span id="tts-progresso"></span></span>
-                    </div>
-                  </section>
-                  <label class="menu-item"><input type="checkbox" id="ler"> Ler respostas</label>
-                  <label class="menu-item"><input type="checkbox" id="sons-chat" checked> Sons do Jorge</label>
-                  <button type="button" class="menu-item" id="analisar">Analisar resultados</button>
-                  <button type="button" class="menu-item" data-clicar="#ficha-exportar">Exportar conversa</button>
-                  <button type="button" class="menu-item perigo" data-clicar="#ficha-limpar">Limpar conversa</button>
-                </div>
-              </details>
-              <span class="modelo-pull" id="modelo-pull" hidden>
-                <button type="button" class="pilula" id="modelo-pull-bt">Baixar lfm3-omni</button><span id="modelo-pull-p"></span>
-              </span>
-            </div>
-            <div class="aviso-chat" id="aviso-nuvem" hidden>Este modelo roda na nuvem do Ollama: suas mensagens saem do PC.</div>
-            <div class="erro" id="erro" role="alert" hidden></div>
-            <div class="aviso-chat" id="voz-baixar" hidden>Para eu ouvir sua voz, baixe o modelo local de reconhecimento (Parakeet, ~<span id="voz-mb">670</span> MB, uma vez só, roda offline).
-              <button type="button" class="pilula" id="voz-baixar-bt">Baixar</button> <span id="voz-progresso"></span></div>
-            <div class="vibra" id="vibra" aria-label="Vibração do áudio da resposta">
-              <canvas id="vibra-cv"></canvas>
-              <div class="vibra-barra">
-                <span class="vibra-estado" id="vibra-estado">Pronta</span>
-                <span class="vibra-leds" id="vibra-leds" aria-hidden="true"></span>
-                <span class="vibra-tempo" id="vibra-tempo">00:00.0</span>
-              </div>
-            </div>
-            <div class="mensagens" id="mensagens"></div>
-            <div class="chat-sugestoes" id="chat-sugestoes" aria-label="Sugestões de pedido">
-              <small>Experimente pedir</small>
-              <button type="button" class="pilula">Veja minha tela</button>
-              <button type="button" class="pilula">Como está o clima?</button>
-              <button type="button" class="pilula">Quais as notícias?</button>
-              <button type="button" class="pilula">Cotação do dólar</button>
-              <button type="button" class="pilula">O que eu copiei?</button>
-              <button type="button" class="pilula">Leia minhas notas</button>
-            </div>
-            <div class="anexos" id="anexos" hidden></div>
-            <div class="composer">
-              <input type="file" id="arquivo-imagem" accept="image/*,.pdf,.docx,.txt,.md,.py,.js,.jsx,.ts,.tsx,.json,.csv,.log,.html,.css,.xml,.yaml,.yml,.ini,.toml,.sql,.bat,.ps1,.sh,.c,.cpp,.h,.java,.go,.rs" multiple hidden>
-              <textarea id="entrada" rows="1" placeholder="Fale com o Jorge…" title="Enter envia · Shift+Enter quebra a linha" aria-label="Mensagem para o Jorge"></textarea>
-              <span class="onda" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-              <button type="button" class="icone-entrada parar-voz" id="parar-voz" aria-label="Parar a voz do Jorge (Esc)" title="Parar a voz (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button>
-              <button type="button" class="icone-entrada" id="anexar" aria-label="Anexar arquivo ou imagem para o Jorge" title="Anexar arquivo ou imagem (ou cole / solte aqui)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5 12.5 20a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg></button>
-              <button type="button" class="icone-entrada" id="ouvir" aria-label="Falar com o Jorge" title="Falar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
-              <button type="button" class="icone-entrada parar" id="parar" aria-label="Parar a resposta" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg></button>
-            </div>          </div>
-          <!-- ficha da sessão: o cartão lateral, estilo a referência -->
-          <aside class="chat-ficha" id="chat-ficha" aria-label="Ficha da sessão">
-            <div class="ficha-cab">
-              <canvas id="ficha-avatar" width="46" height="46"></canvas>
-              <div class="ficha-quem">
-                <b id="ficha-nome">Jorge</b>
-                <span class="ficha-status" id="ficha-status"><i></i>pronto</span>
-              </div>
-              <button type="button" class="ficha-tag" id="ficha-tag">Ficha completa</button>
-            </div>
-            <div class="ficha-ctx">
-              <div class="ficha-ctx-t"><span>Contexto da sessão</span><b id="ficha-ctx-v">0%</b></div>
-              <div class="ficha-barra"><i id="ficha-ctx-i"></i></div>
-            </div>
-            <dl class="ficha-campos">
-              <div><dt>Modelo</dt><dd id="ficha-modelo">lfm3-omni</dd></div>
-              <div><dt>Voz</dt><dd id="ficha-voz">—</dd></div>
-                            <div><dt>Mensagens</dt><dd id="ficha-msgs">0</dd></div>
-            </dl>
-            <div class="ficha-sec">Atividade da sessão</div>
-            <ul class="ficha-atividade" id="ficha-atividade" data-vazia="Nada ainda — manda a primeira pergunta."></ul>
-            <div class="ficha-acoes">
-              <button type="button" class="pilula" id="ficha-exportar">Exportar conversa</button>
-              <button type="button" class="pilula" id="ficha-limpar">Limpar</button>
-            </div>
-          </aside>
-        </div>
-      </section>
     </div>
 
     <nav class="dock" id="dock" aria-label="Navegação">
@@ -573,6 +576,6 @@
 <script src="compacta.js?v=2026-12-25-chat"></script>
 <script src="hub.js?v=2026-12-25-chat"></script>
 <script src="fantasma.js?v=2026-12-24-ghost2"></script>
-<script src="ilha.js?v=2026-12-25-chat"></script>
+<script src="ilha.js?v=2026-12-25-chat3"></script>
 </body>
 </html>

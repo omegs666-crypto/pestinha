@@ -946,8 +946,8 @@ def test_botao_limpar_tela_fecha_o_painel_e_recolhe_de_verdade(tmp_path):
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
-def test_entrada_do_chat_sem_botao_enviar_e_cabecalho_em_menu(tmp_path):
-    """Sem botão Enviar (Enter envia), o microfone fica dentro do campo, e as opções ficam no menu ⋮."""
+def test_entrada_do_chat_com_botao_enviar_e_cabecalho_em_menu(tmp_path):
+    """Enter ou o botão ↑ enviam; o microfone fica dentro do campo e as opções ficam no menu ⋮."""
     _qt()
     ilha = web_island.WebIlha(FakeApp(tmp_path))
     ilha.show()
@@ -964,7 +964,7 @@ def test_entrada_do_chat_sem_botao_enviar_e_cabecalho_em_menu(tmp_path):
         });
     })()"""
     dados = json.loads(_js(ilha, codigo))
-    assert dados["enviar"] is False and dados["microfone"] is True and dados["onda"] == 11
+    assert dados["enviar"] is True and dados["microfone"] is True and dados["onda"] == 11
     assert dados["menu"] is True and dados["atualizar_no_menu"] is True
     assert dados["sons_marcados"] is True and dados["acoes_da_ficha"] == 2
     ilha.shutdown()

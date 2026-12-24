@@ -187,13 +187,30 @@
 .cp-notif-texto small { font-size: 9px; color: var(--a1); }
 .cp-notif-texto > span { font-size: 10px; line-height: 1.35; white-space: pre-line; color: var(--suave); }
 
-/* ===== chat do Jorge dentro da compacta (estilo Coucou) ===== */
+/* ===== chat do Jorge dentro da compacta (estilo Coucou/Devin) ===== */
 .cp-painel[data-aba="chat"] { overflow: hidden; }
-.cp-painel .chat { position: static; inset: auto; display: flex; flex-direction: column;
-  flex: 1; min-height: 0; gap: 6px; }
-.cp-painel .chat-conversa { flex: 1; min-height: 0; gap: 6px; }
-.cp-painel .chat-ficha { display: none; }
-.cp-painel .chat .topo { gap: 6px; }
-.cp-painel .mensagens { padding: 2px; }
-.cp-painel .chat-sugestoes { padding: 0 2px 4px; }
+.cp-painel .chat { position: static; inset: auto; display: flex; flex-direction: row;
+  flex: 1; min-height: 0; gap: 10px; padding: 2px 2px 4px; }
+.cp-painel .chat-conversa { flex: 1; min-height: 0; gap: 8px; }
+/* a ficha vira a barra lateral do chat (estilo "Painel de Foco" da referência) */
+.cp-painel .chat-ficha { display: flex !important; flex: none; width: 230px; gap: 10px;
+  padding: 10px; border-radius: 16px; background: rgba(255, 255, 255, .035);
+  box-shadow: 0 0 0 1px var(--fio) inset; }
+.cp-painel .chat .topo { gap: 8px; padding: 4px 2px 10px; }
+/* modelo vira um chip de status com ponto, como a referência "● Online · modelo" */
+.cp-painel .chat-modelo { display: inline-flex; align-items: center; gap: 6px; }
+.cp-painel .chat-modelo::before { content: ""; width: 6px; height: 6px; border-radius: 50%;
+  background: #4dffb0; box-shadow: 0 0 6px rgba(77, 255, 176, .7); }
+.cp-painel .mensagens { padding: 8px 6px; gap: 12px; }
+.cp-painel .chat-sugestoes { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 0 2px 6px; }
+.cp-painel .chat-sugestoes::-webkit-scrollbar { display: none; }
+.cp-painel .chat-sugestoes small { width: auto; flex: none; align-self: center; }
+.cp-painel .chat-sugestoes .pilula { flex: none; }
+.cp-painel .composer { margin-top: 2px; }
 .cp-painel .vibra { display: none; }
+/* o menu ⋮ nunca estica o painel: dropdown fechado, com rolagem própria */
+.cp-painel .menu-chat-itens { width: 262px; max-height: 300px; overflow-y: auto; scrollbar-width: thin; }
+/* botão de enviar: acento sólido, como a seta da referência */
+.composer .icone-entrada.enviar { background: var(--a1); color: #060710; }
+.composer .icone-entrada.enviar:hover { background: var(--a1); filter: brightness(1.12); }
+.composer .icone-entrada.enviar svg { stroke-width: 2.2; }
