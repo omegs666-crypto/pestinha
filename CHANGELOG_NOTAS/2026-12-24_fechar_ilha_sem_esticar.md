@@ -15,3 +15,9 @@ Escalar deformava o conteúdo (orbe achatado, ombros do notch gigantes). Agora
 tamanhos e só o recorte vai de um formato ao outro; ao fim aplica o tamanho real.
 Conteúdo nunca é esticado. Ombros somem durante o movimento (classe `animando`).
 Verificado com capturas reais da janela (abrir e fechar).
+
+## Conteúdo "quebrando para a direita" ao fechar (vista compacta)
+`compacta.css` condicionava o layout da vista compacta (corpo sem dock, left:12px)
+a `.nucleo.aberto[data-vista="compacto"]`. Ao fechar, `.aberto` sai na hora e o
+corpo voltava a `left:72px` e o dock reaparecia, deslocando o conteúdo ~46px para
+a direita durante o recorte. Seletores de `.dock`/`.corpo` agora não dependem de `.aberto`.

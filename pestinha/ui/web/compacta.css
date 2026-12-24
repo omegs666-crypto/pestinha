@@ -3,8 +3,8 @@
 :root { --cp-acento: #f6a26b; }
 
 /* sem o dock lateral: o painel compacto ocupa a largura inteira */
-.nucleo.aberto[data-vista="compacto"] .dock { display: none; }
-.nucleo.aberto[data-vista="compacto"] .corpo { left: 12px; right: 12px; top: 46px; bottom: 12px; cursor: default; }
+.nucleo[data-vista="compacto"] .dock { display: none; }
+.nucleo[data-vista="compacto"] .corpo { left: 12px; right: 12px; top: 46px; bottom: 12px; cursor: default; }
 .nucleo.aberto[data-vista="compacto"] .barra { height: 42px; }
 .vista[data-vista="compacto"] { display: none; flex-direction: column; gap: 8px; }
 .vista[data-vista="compacto"].ativa { display: flex; animation: none; }
