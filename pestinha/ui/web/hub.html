@@ -36,7 +36,7 @@
     <div class="hub-lista" id="hub-lista"></div>
   </div>
 </div>
-<script src="fantasma.js?v=2026-12-24-ghost"></script>
+<script src="fantasma.js?v=2026-12-24-ghost2"></script>
 <script src="hub.js?v=2026-12-24-janela"></script>
 <script>
   new QWebChannel(qt.webChannelTransport, function (canal) {
@@ -67,7 +67,9 @@
 </script>
 <script>
   /* Fantasmas do Hub: trio colorido no banner (como a capa do Coucou) + o mini
-     do logo. Respiração, olhar seguindo o mouse, quica ao trocar de grupo. */
+     do logo. Além de respirar e seguir o mouse, eles BRINCAM: de tempos em
+     tempos dois se encaram, correm um pro outro e se empurram com quica de
+     mola; às vezes um "fala" (boca animada) e o outro pensa. */
   (function () {
     const CORES = { personas: '#c9a6ff', musica: '#7ee0a3', ilha: '#8fc2ff', dock: '#ffb08c',
       jorge: '#ffe08c', abas: '#8ce6e0', nucleo: '#ff9ec2', historico: '#cfd6e4',
@@ -75,29 +77,58 @@
     const TRIO = ['#fcf8f2', '#ff9d4d', '#ff7ec2'];
     const cvs = document.querySelectorAll('.hub-ghosts canvas');
     const logo = document.getElementById('hub-logo-ghost');
-    const fants = [...cvs].map(() => window.criarFantasma());
+    // deslocamento horizontal (dx) com mola própria — é o que faz o "empurrão"
+    const bonecos = [...cvs].map((cv, i) => ({
+      f: window.criarFantasma(), dx: 0, vx: 0, alvoDx: 0, est: 'idle', estAte: 0, lookX: 0 }));
     const fantLogo = window.criarFantasma();
-    let cor = CORES.paginas, lx = 0, ly = 0;
+    let cor = CORES.paginas, lx = 0, ly = 0, ultT = 0;
+    let brincadeira = null, proxBrinc = 2600 + Math.random() * 3200;
     window.hubFantasma = { escolher(id) {
       cor = CORES[id] || CORES.paginas;
-      fants[1].impulso(.18, -.35);
+      bonecos[1].f.impulso(.18, -.35);
     } };
     document.addEventListener('mousemove', (e) => {
       const r = cvs[1].getBoundingClientRect();
       lx = (e.clientX - (r.left + r.width / 2)) / r.width; ly = (e.clientY - (r.top + r.height / 2)) / r.height;
     });
-    cvs.forEach((cv, i) => cv.addEventListener('click', () => fants[i].impulso(.35, -.35)));
+    cvs.forEach((cv, i) => cv.addEventListener('click', () => bonecos[i].f.impulso(.35, -.35)));
     window.hubFantasma.escolher('paginas');
     (function loop(t) {
+      const dt = ultT ? Math.min((t - ultT) / 1000, .05) : 0; ultT = t;
+      // agenda a próxima brincadeira: dois fantasmas se encaram e se chocam
+      if (!brincadeira && t > proxBrinc) {
+        const a = Math.floor(Math.random() * 3);
+        let b = Math.floor(Math.random() * 3); if (b === a) b = (a + 1) % 3;
+        brincadeira = { a, b, choque: t + 420 };
+        bonecos[a].estAte = t + 1500; bonecos[a].est = 'talking';   // um provoca falando
+        bonecos[b].estAte = t + 1300; bonecos[b].est = 'thinking'; // o outro desconfia
+      }
+      if (brincadeira) {
+        const { a, b, choque } = brincadeira;
+        const dir = a < b ? 1 : -1;                      // andam um na direção do outro
+        bonecos[a].alvoDx = dir * 15; bonecos[b].alvoDx = -dir * 15;
+        bonecos[a].lookX = dir; bonecos[b].lookX = -dir; // se encaram
+        if (t > choque) {                                // bateram: amassam e voltam
+          bonecos[a].f.impulso(.4, -.5); bonecos[b].f.impulso(.4, -.5);
+          bonecos[a].alvoDx = 0; bonecos[b].alvoDx = 0;
+          bonecos[a].lookX = 0; bonecos[b].lookX = 0;
+          brincadeira = null; proxBrinc = t + 3400 + Math.random() * 4200;
+        }
+      }
       cvs.forEach((cv, i) => {
+        const bn = bonecos[i];
+        bn.vx += ((bn.alvoDx - bn.dx) * 90 - bn.vx * 12) * dt; bn.dx += bn.vx * dt;
+        if (t > bn.estAte) bn.est = 'idle';
         const ctx = cv.getContext('2d');
-        ctx.clearRect(0, 0, cv.width, cv.height);
-        // o trio fica no banner; o do meio assume a cor do grupo ativo
-        fants[i].desenhar(ctx, t + i * 733, { w: 48, h: 48, estado: 'idle', sono: 0, lookX: lx, lookY: ly, cor: i === 1 ? cor : TRIO[i] });
+        ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+        ctx.translate(bn.dx, 0);                          // o empurrão desloca o corpo
+        // w/h = tamanho real do canvas: o fantasma preenche tudo e os olhos aparecem
+        bn.f.desenhar(ctx, t + i * 733, { w: cv.width, h: cv.height,
+          estado: bn.est, sono: 0, lookX: bn.lookX || lx, lookY: ly, cor: i === 1 ? cor : TRIO[i] });
       });
       const lc = logo.getContext('2d');
       lc.clearRect(0, 0, logo.width, logo.height);
-      fantLogo.desenhar(lc, t, { w: 44, h: 44, estado: 'idle', sono: 0, lookX: lx, lookY: ly, cor: '#fcf8f2' });
+      fantLogo.desenhar(lc, t, { w: logo.width, h: logo.height, estado: 'idle', sono: 0, lookX: lx, lookY: ly, cor: '#fcf8f2' });
       requestAnimationFrame(loop);
     })(performance.now());
   })();

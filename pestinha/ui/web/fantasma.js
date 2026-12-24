@@ -33,8 +33,11 @@
       mola.vt += ((alvo.tilt - mola.tilt) * K - mola.vt * C) * dt;
       mola.sx += mola.vx * dt; mola.sy += mola.vy * dt; mola.tilt += mola.vt * dt;
       if (t > proxPisc) { piscAte = t + 120; proxPisc = t + 2200 + Math.random() * 2800; }
-      const alvoOlhoX = estado === 'thinking' ? Math.sin(tempo * 2.2) * w * .07 : lookX * w * .1;
-      const alvoOlhoY = estado === 'thinking' ? -h * .11 : lookY * h * .1;
+      // lookX/lookY inválidos (NaN/Infinity vindos de rect zerado) não podem apagar os olhos pra sempre
+      const lx = Number.isFinite(lookX) ? lookX : 0, ly = Number.isFinite(lookY) ? lookY : 0;
+      if (!Number.isFinite(olho.x)) { olho.x = 0; olho.y = 0; }
+      const alvoOlhoX = estado === 'thinking' ? Math.sin(tempo * 2.2) * w * .07 : lx * w * .1;
+      const alvoOlhoY = estado === 'thinking' ? -h * .11 : ly * h * .1;
       olho.x += (alvoOlhoX - olho.x) * Math.min(1, dt * 10);
       olho.y += (alvoOlhoY - olho.y) * Math.min(1, dt * 10);
 
@@ -88,6 +91,12 @@
         ctx.fillStyle = '#18181b';
         ctx.beginPath(); ctx.ellipse(olho.x * .8, bh * .1 + olho.y * .6, bw * .075,
           Math.abs(Math.sin(tempo * 14)) * bh * .11 + bh * .04, 0, 0, 7); ctx.fill();
+      } else if (estado !== 'erro' && sono < .4) {
+        // sorrisinho de descanso — some quando dorme (olhos fechados) ou erra
+        ctx.strokeStyle = '#18181b'; ctx.lineWidth = bw * .038; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(olho.x * .6, bh * .02 + olho.y * .7, bw * .11, .18 * Math.PI, .82 * Math.PI);
+        ctx.stroke();
       }
       if (estado === 'listening' && Math.sin(t / 300) > 0) {
         ctx.fillStyle = '#ff5a6e';                                       // luz de gravação
