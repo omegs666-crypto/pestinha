@@ -21,3 +21,9 @@ Verificado com capturas reais da janela (abrir e fechar).
 a `.nucleo.aberto[data-vista="compacto"]`. Ao fechar, `.aberto` sai na hora e o
 corpo voltava a `left:72px` e o dock reaparecia, deslocando o conteúdo ~46px para
 a direita durante o recorte. Seletores de `.dock`/`.corpo` agora não dependem de `.aberto`.
+
+## Ombros do notch não somem mais ao minimizar
+Antes eles eram escondidos (`animando`) durante o movimento. Agora, em topo/rodapé,
+o `clip-path` é um `path()` com a silhueta inteira (pílula + ombros côncavos) e os
+`::before/::after` animam `translateX` (via `pseudoElement`) acompanhando as laterais.
+Verificado com capturas reais do fechamento.

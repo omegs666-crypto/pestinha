@@ -132,30 +132,55 @@
     mola.alvo = { ...alvo };
     const encolhendo = mudou && alvo.h < de.h && alvo.w < de.w;
     if (animaForma) { animaForma.cancel(); animaForma = null; }
-    if (!mudou) { Object.assign(mola, alvo); aplicarForma(); nucleo.classList.remove('animando'); informarRegiao(alvo.w, alvo.h); return; }
+    if (!mudou) { Object.assign(mola, alvo); aplicarForma(); informarRegiao(alvo.w, alvo.h); return; }
     // Abrir/fechar RECORTAM (clip-path) em vez de escalar: o conteúdo nunca é esticado/achatado.
     // O corpo fica no maior dos dois tamanhos durante o movimento; só o recorte vai de um formato ao outro.
     const S = { w: Math.max(de.w, alvo.w), h: Math.max(de.h, alvo.h) };
     Object.assign(mola, { w: S.w, h: S.h, r: alvo.r });
     aplicarForma();
     informarRegiao(S.w, S.h);                                  // cobre a forma durante o movimento
+    const fil = parseFloat(getComputedStyle(nucleo).getPropertyValue('--fillet')) || 0;
     const recorte = (v, r) => {
-      const lado = ((S.w - v.w) / 2).toFixed(1), resto = (S.h - v.h).toFixed(1), rr = (r || 0).toFixed(1);
-      const cantos = modoTopo ? `0 0 ${rr}px ${rr}px` : modoRodape ? `${rr}px ${rr}px 0 0` : `${rr}px`;
-      return `inset(${modoRodape ? resto : 0}px ${lado}px ${modoRodape ? 0 : resto}px ${lado}px round ${cantos})`;
+      if (!(modoTopo || modoRodape)) {
+        const lado = ((S.w - v.w) / 2).toFixed(1), resto = (S.h - v.h).toFixed(1), rr = (r || 0).toFixed(1);
+        return `inset(0px ${lado}px ${resto}px ${lado}px round ${rr}px)`;
+      }
+      // topo/rodapé: o recorte é a silhueta inteira (pílula + ombros côncavos). Os ombros caem dentro
+      // da caixa do corpo (que é maior durante o movimento) e acompanham a pílula ao encolher/crescer.
+      const cx = S.w / 2, x0 = cx - v.w / 2, x1 = cx + v.w / 2, f = fil;
+      const rb = Math.max(0, Math.min(r || 0, v.h - f)), n = (a) => a.toFixed(1);
+      if (modoTopo) {
+        return `path('M ${n(x0 - f)} 0 L ${n(x1 + f)} 0 A ${f} ${f} 0 0 0 ${n(x1)} ${f} L ${n(x1)} ${n(v.h - rb)} ` +
+          `A ${n(rb)} ${n(rb)} 0 0 1 ${n(x1 - rb)} ${n(v.h)} L ${n(x0 + rb)} ${n(v.h)} ` +
+          `A ${n(rb)} ${n(rb)} 0 0 1 ${n(x0)} ${n(v.h - rb)} L ${n(x0)} ${f} A ${f} ${f} 0 0 0 ${n(x0 - f)} 0 Z')`;
+      }
+      const yt = S.h - v.h, yb = S.h;
+      return `path('M ${n(x0 - f)} ${n(yb)} L ${n(x1 + f)} ${n(yb)} A ${f} ${f} 0 0 1 ${n(x1)} ${n(yb - f)} L ${n(x1)} ${n(yt + rb)} ` +
+        `A ${n(rb)} ${n(rb)} 0 0 0 ${n(x1 - rb)} ${n(yt)} L ${n(x0 + rb)} ${n(yt)} ` +
+        `A ${n(rb)} ${n(rb)} 0 0 0 ${n(x0)} ${n(yt + rb)} L ${n(x0)} ${n(yb - f)} A ${f} ${f} 0 0 1 ${n(x0 - f)} ${n(yb)} Z')`;
     };
     const raioDe = Math.min(de.r || alvo.r, alvo.r * 1.5);
-    nucleo.classList.add('animando');          // ombros ficam fora do recorte: somem durante o movimento
-    const anim = animaForma = nucleo.animate([
+    const opc = { duration: encolhendo ? 320 : 380, fill: 'forwards', easing: encolhendo ? 'cubic-bezier(.45, 0, .2, 1)' : 'cubic-bezier(.25, 1.15, .35, 1)' };
+    const anim = nucleo.animate([
       { clipPath: recorte(de, raioDe), offset: 0 },
       { clipPath: recorte(alvo, alvo.r), offset: 1 },
-    ], { duration: encolhendo ? 320 : 380, fill: 'forwards', easing: encolhendo ? 'cubic-bezier(.45, 0, .2, 1)' : 'cubic-bezier(.25, 1.15, .35, 1)' });
+    ], opc);
+    const extras = [];
+    if (modoTopo || modoRodape) {          // os ombros (::before/::after) acompanham as laterais da pílula
+      const d0 = (S.w - de.w) / 2, d1 = (S.w - alvo.w) / 2;
+      [['::before', 1], ['::after', -1]].forEach(([pe, sinal]) => extras.push(nucleo.animate([
+        { transform: `translateX(${(sinal * d0).toFixed(1)}px)`, offset: 0 },
+        { transform: `translateX(${(sinal * d1).toFixed(1)}px)`, offset: 1 },
+      ], { ...opc, pseudoElement: pe })));
+    }
+    const todas = [anim, ...extras];
+    animaForma = { cancel: () => todas.forEach((a) => a.cancel()) };
+    const handle = animaForma;
     anim.onfinish = () => {
-      if (animaForma !== anim) return;
+      if (animaForma !== handle) return;
       animaForma = null;
-      Object.assign(mola, alvo); aplicarForma();               // tamanho real e solta o recorte no mesmo instante
-      anim.cancel();
-      nucleo.classList.remove('animando');
+      Object.assign(mola, alvo); aplicarForma();               // tamanho real e solta recorte + ombros no mesmo instante
+      handle.cancel();
       informarRegiao(alvo.w, alvo.h);
     };
   }

@@ -50,8 +50,6 @@ button, select, textarea, input { font: inherit; color: inherit; }
 }
 .nucleo.topo::before, .nucleo.topo::after,
 .nucleo.rodape::before, .nucleo.rodape::after { display: block; }
-.nucleo::before, .nucleo::after { transition: opacity .12s ease; }
-.nucleo.animando::before, .nucleo.animando::after { opacity: 0; transition-duration: .05s; }
 /* rodapé: espelho do topo — ombros colados na borda de baixo, curva côncava subindo */
 .nucleo.rodape::before, .nucleo.rodape::after { top: auto; bottom: 0; }
 .nucleo.rodape::before { background: radial-gradient(circle var(--fillet) at 0 0, transparent calc(var(--fillet) - .5px), var(--vidro) var(--fillet)); }
