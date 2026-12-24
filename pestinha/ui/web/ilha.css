@@ -30,18 +30,15 @@ button, select, textarea, input { font: inherit; color: inherit; }
   --fr: 18px;   /* raio do fillet côncavo que desce até a lateral da pílula */
 }
 
-/* ----- ombros do notch (só no modo topo, fora do repouso): faixa da borda + fillet côncavo ----- */
-.notch-asa, .notch-filete { position: absolute; display: none; pointer-events: none; }
-.palco:has(> .nucleo.topo:not(.repouso)) .notch-asa,
+/* ----- filetes do notch (só no modo topo, fora do repouso): quartos de disco côncavos
+   colados fora dos cantos de cima — a junção suave entre a borda e a pílula (Coucou) ----- */
+.notch-filete { position: absolute; top: 0; width: var(--fr); height: var(--fr);
+  display: none; pointer-events: none; }
 .palco:has(> .nucleo.topo:not(.repouso)) .notch-filete { display: block; }
-.notch-asa { top: 0; height: var(--ff); background: var(--vidro); }
-.notch-asa.esq { left: 0; width: var(--nx, 0); }
-.notch-asa.dir { left: var(--nr, 100%); right: 0; }
-.notch-filete { top: var(--ff); width: var(--fr); height: var(--fr); }
 .notch-filete.esq { left: calc(var(--nx, 0px) - var(--fr));
-  background: radial-gradient(circle var(--fr) at 0 100%, transparent calc(var(--fr) - .5px), var(--vidro) var(--fr)); }
+  background: radial-gradient(circle var(--fr) at 100% 100%, var(--vidro) calc(var(--fr) - .5px), transparent var(--fr)); }
 .notch-filete.dir { left: var(--nr, 100%);
-  background: radial-gradient(circle var(--fr) at 100% 100%, transparent calc(var(--fr) - .5px), var(--vidro) var(--fr)); }
+  background: radial-gradient(circle var(--fr) at 0 100%, var(--vidro) calc(var(--fr) - .5px), transparent var(--fr)); }
 .nucleo {
   position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
   width: 380px; height: 46px; border-radius: 23px;
