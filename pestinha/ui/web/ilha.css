@@ -25,35 +25,34 @@ button, select, textarea, input { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 
 /* ----- o corpo flutuante ----- */
-.palco { position: absolute; inset: 0;
-  --fillet: 26px;      /* raio do fillet côncavo dos ombros do notch */
-  --nx: 0px; --nr: 0px; /* laterais da pílula — atualizadas pelo aplicarForma */
-}
-/* ombros do notch (só no modo topo, fora do repouso): o topo é mais largo que a
-   pílula — cada ombro é um quadrado --fillet × --fillet colado fora do canto de
-   cima, com um quarto de disco transparente no canto de baixo de fora: sobra o
-   fillet côncavo que desce da borda da tela até a lateral da pílula */
-.palco::before, .palco::after {
-  content: ""; position: absolute; top: 0; display: none;
-  width: var(--fillet); height: var(--fillet); pointer-events: none;
-}
-.palco:has(> .nucleo.topo:not(.repouso))::before,
-.palco:has(> .nucleo.topo:not(.repouso))::after { display: block; }
-.palco::before { left: calc(var(--nx) - var(--fillet));
-  background: radial-gradient(circle var(--fillet) at 0 100%, transparent calc(var(--fillet) - .5px), var(--vidro) var(--fillet)); }
-.palco::after { left: var(--nr);
-  background: radial-gradient(circle var(--fillet) at 100% 100%, transparent calc(var(--fillet) - .5px), var(--vidro) var(--fillet)); }
+.palco { position: absolute; inset: 0; }
 
 /* ----- notch: encostada no topo a pílula tem os 4 cantos arredondados,
    acompanhando a silhueta arredondada da tela ----- */
 .nucleo {
   position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
   width: 380px; height: 46px; border-radius: 23px;
+  --fillet: 26px;                  /* raio do fillet côncavo dos ombros do notch */
   background: var(--vidro);
   box-shadow: inset 0 0 0 1px var(--fio), inset 0 1px 0 rgba(255, 255, 255, .05);
-  overflow: hidden; isolation: isolate;
+  isolation: isolate;
   transition: border-radius .25s ease;
 }
+/* o recorte interno faz o papel do antigo overflow:hidden do .nucleo — assim os
+   ::before/::after (ombros) podem pintar fora da caixa e continuam parte da ilha */
+.recorte { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+/* ombros do notch — parte da própria ilha: cada um é um quadrado --fillet² colado
+   fora do canto de cima com um quarto de disco transparente no canto externo de
+   baixo; sobra o fillet côncavo que desce da borda da tela até a lateral */
+.nucleo::before, .nucleo::after {
+  content: ""; position: absolute; top: 0; display: none;
+  width: var(--fillet); height: var(--fillet); pointer-events: none;
+}
+.nucleo.topo::before, .nucleo.topo::after { display: block; }
+.nucleo::before { left: calc(-1 * var(--fillet));
+  background: radial-gradient(circle var(--fillet) at 0 100%, transparent calc(var(--fillet) - .5px), var(--vidro) var(--fillet)); }
+.nucleo::after { right: calc(-1 * var(--fillet));
+  background: radial-gradient(circle var(--fillet) at 100% 100%, transparent calc(var(--fillet) - .5px), var(--vidro) var(--fillet)); }
 /* encostada no topo: colada na borda — os cantos de cima são convexos (raio normal,
    arredondado para fora); o raio vem do aplicarForma (mesmos cantos das 4 quinas) */
 .nucleo.topo { top: 0; }

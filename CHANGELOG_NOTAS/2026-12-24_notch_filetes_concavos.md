@@ -39,3 +39,11 @@ DENTRO do círculo) — sobra o fillet côncavo descendo da borda até a lateral
 Vars `--nx`/`--nr` (laterais da pílula) atualizadas no `aplicarForma`; visíveis
 só em `topo` fora de repouso. Topo da pílula volta a ter cantos retos
 (`0 0 r r`) — a junção é feita pelo ombro.
+
+## Integração final (pedido: "integrada à ilha, não externo")
+Ombros viraram `.nucleo::before/::after` ancorados em `left/right: -fillet` do
+próprio núcleo — seguem largura/modo/arrasto sem nenhuma var de JS. Para eles
+pintarem fora da caixa, o `overflow:hidden` saiu do `.nucleo` e foi para um
+wrapper `.recorte` (absolute inset 0, border-radius inherit) que envolve todos
+os filhos — o corte interno fica idêntico. Visíveis sempre que `.nucleo.topo`
+(inclusive repouso — a silhueta de notch é persistente).
