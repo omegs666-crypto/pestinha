@@ -1788,7 +1788,7 @@
   let ultimoAutor = null;
   const horaAgora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-  // avatar 30×30 desenhado na hora: o Jorge dourado de um lado, você do outro
+  // avatar 30×30 desenhado na hora: o fantasma do Jorge de um lado, você do outro
   function avatarPapel(cv, papel) {
     const c = cv.getContext('2d'), s = cv.width;
     c.clearRect(0, 0, s, s);
@@ -1801,15 +1801,21 @@
       c.beginPath(); c.arc(s / 2, s * .40, s * .16, 0, Math.PI * 2); c.fill();                    // cabeça
       c.beginPath(); c.arc(s / 2, s * .92, s * .30, Math.PI, 0); c.fill();                        // ombros
     } else {
-      c.fillStyle = '#e2b13c';
-      c.beginPath(); c.arc(s / 2, s / 2, s / 2, 0, Math.PI * 2); c.fill();                        // casca dourada
-      c.fillStyle = '#241a04';
-      c.beginPath(); c.arc(s * .38, s * .42, s * .055, 0, Math.PI * 2); c.fill();                 // olhos
-      c.beginPath(); c.arc(s * .62, s * .42, s * .055, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = '#241a04'; c.lineWidth = s * .05; c.lineCap = 'round';
-      c.beginPath(); c.arc(s / 2, s * .52, s * .16, Math.PI * .15, Math.PI * .85); c.stroke();    // sorriso
-      c.fillStyle = '#b0323c';
-      c.beginPath(); c.moveTo(s / 2, s * .68); c.lineTo(s * .60, s * .78); c.lineTo(s / 2, s * .94); c.lineTo(s * .40, s * .78); c.closePath(); c.fill();  // gravata
+      const g = c.createLinearGradient(0, s * .06, 0, s * .9);
+      g.addColorStop(0, '#fcf8f2'); g.addColorStop(1, '#eae0d2');
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(s * .18, s * .52);
+      c.bezierCurveTo(s * .18, s * .04, s * .82, s * .04, s * .82, s * .52);                      // cúpula
+      c.lineTo(s * .82, s * .8);
+      for (let i = 6; i >= 0; i--) {
+        const u = i / 6;
+        c.lineTo(s * (.18 + u * .64), s * .8 + Math.sin(u * Math.PI * 3) * s * .055 * Math.sin(u * Math.PI));
+      }
+      c.closePath(); c.fill();
+      c.fillStyle = '#18181b';
+      c.beginPath(); c.ellipse(s * .38, s * .42, s * .055, s * .07, 0, 0, 7); c.fill();           // olhos
+      c.beginPath(); c.ellipse(s * .62, s * .42, s * .055, s * .07, 0, 0, 7); c.fill();
     }
   }
 
@@ -2541,13 +2547,102 @@
     const dx = (cursorChat.x - (r.left + r.width / 2)) / (r.width * 2), dy = (cursorChat.y - (r.top + r.height / 2)) / (r.height * 2);
     return [lim(dx, -1, 1) * 1.2, lim(dy, -1, 1) * 1.2];
   }
-  let piscadaAte = 0, proximaPiscada = 0;
+  /* ======================= fantasma do Jorge (canvas, estilo Coucou) =======================
+     Corpo de gota com base ondulada, mola física e olhos esféricos que seguem o cursor.
+     estados: 'idle' | 'listening' | 'talking' | 'thinking' | 'erro' (olhos em X);
+     `sono` 0..1 fecha os olhos (arcos) e `lookX/lookY` vêm do cursor (-1..1). */
+  function criarFantasma() {
+    const mola = { sx: 1, vx: 0, sy: 1, vy: 0, tilt: 0, vt: 0 };
+    const olho = { x: 0, y: 0 };
+    let tempo = 0, ultimoT = 0, piscAte = 0, proxPisc = 1600 + Math.random() * 2400;
+    function desenhar(ctx, t, { w, h, estado, sono, lookX, lookY }) {
+      const dt = ultimoT ? Math.min((t - ultimoT) / 1000, .05) : 0; ultimoT = t;
+      tempo += dt;
+      const quica = Math.abs(Math.sin(tempo * 11));
+      const alvo = estado === 'listening'
+        ? { sx: .96, sy: 1.05, tilt: -.12, off: -2 }                       // inclina a "orelha"
+        : estado === 'talking'
+          ? { sx: 1 - quica * .08, sy: 1 + quica * .1, tilt: Math.sin(tempo * 5.5) * .06, off: -quica * 4 }
+          : estado === 'thinking'
+            ? { sx: 1.03, sy: .97, tilt: Math.sin(tempo * 2) * .08, off: Math.sin(tempo * 3) * 3.5 }
+            : { sx: 1 + Math.sin(tempo * 2.5) * .025, sy: 1 - Math.sin(tempo * 2.5) * .025,
+                tilt: 0, off: Math.sin(tempo * 2.5) * 2 };               // idle: respiração
+      const K = 180, C = 14;
+      mola.vx += ((alvo.sx - mola.sx) * K - mola.vx * C) * dt;
+      mola.vy += ((alvo.sy - mola.sy) * K - mola.vy * C) * dt;
+      mola.vt += ((alvo.tilt - mola.tilt) * K - mola.vt * C) * dt;
+      mola.sx += mola.vx * dt; mola.sy += mola.vy * dt; mola.tilt += mola.vt * dt;
+      if (t > proxPisc) { piscAte = t + 120; proxPisc = t + 2200 + Math.random() * 2800; }
+      const alvoOlhoX = estado === 'thinking' ? Math.sin(tempo * 2.2) * w * .07 : lookX * w * .1;
+      const alvoOlhoY = estado === 'thinking' ? -h * .11 : lookY * h * .1;
+      olho.x += (alvoOlhoX - olho.x) * Math.min(1, dt * 10);
+      olho.y += (alvoOlhoY - olho.y) * Math.min(1, dt * 10);
+
+      const bw = w * .74, bh = h * .76;
+      ctx.save();
+      ctx.translate(w / 2, h * .5 + alvo.off * (h / 120));
+      if (estado === 'erro') ctx.translate(Math.sin(tempo * 60) * w * .012, 0);
+      ctx.rotate(mola.tilt);
+      ctx.scale(mola.sx, mola.sy);
+      const topY = -bh * .52, botY = bh * .48;
+      const velOnda = estado === 'talking' ? 12 : 4.5, ampOnda = (estado === 'talking' ? 3.5 : 2.2) * bh / 62;
+      ctx.beginPath();
+      ctx.moveTo(-bw / 2, 0);
+      ctx.bezierCurveTo(-bw / 2, topY - bh * .13, bw / 2, topY - bh * .13, bw / 2, 0);
+      ctx.lineTo(bw / 2, botY);
+      for (let i = 24; i >= 0; i--) {
+        const u = i / 24;
+        ctx.lineTo(-bw / 2 + u * bw, botY + Math.sin(u * Math.PI * 3 + tempo * velOnda) * ampOnda * Math.sin(u * Math.PI));
+      }
+      ctx.closePath();
+      const grad = ctx.createLinearGradient(0, topY, 0, botY);
+      grad.addColorStop(0, '#fcf8f2'); grad.addColorStop(1, '#eae0d2');
+      ctx.fillStyle = grad; ctx.fill();
+
+      const espaco = bw * .22, olhoY = -bh * .1, pisca = t < piscAte;
+      for (const lado of [-1, 1]) {
+        const ex = lado * espaco + olho.x, ey = olhoY + olho.y;
+        if (estado === 'erro') {
+          const r = bw * .075;
+          ctx.strokeStyle = '#18181b'; ctx.lineWidth = bw * .045; ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(ex - r, ey - r); ctx.lineTo(ex + r, ey + r);
+          ctx.moveTo(ex + r, ey - r); ctx.lineTo(ex - r, ey + r);
+          ctx.stroke();
+        } else if (sono > .55 || pisca) {
+          ctx.strokeStyle = '#18181b'; ctx.lineWidth = bw * .045; ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(ex - bw * .08, ey + bw * .02);
+          ctx.quadraticCurveTo(ex, ey + bw * .09, ex + bw * .08, ey + bw * .02);
+          ctx.stroke();
+        } else {
+          const ry = bw * .1 * (estado === 'listening' ? 1.1 : 1) * (1 - sono * .4);
+          ctx.fillStyle = '#18181b';
+          ctx.beginPath(); ctx.ellipse(ex, ey, bw * .088, ry, 0, 0, 7); ctx.fill();
+          ctx.fillStyle = '#fff';
+          ctx.beginPath(); ctx.arc(ex - bw * .03, ey - ry * .33, bw * .028, 0, 7); ctx.fill();
+        }
+      }
+      if (estado === 'talking') {
+        ctx.fillStyle = '#18181b';
+        ctx.beginPath(); ctx.ellipse(olho.x * .8, bh * .1 + olho.y * .6, bw * .075,
+          Math.abs(Math.sin(tempo * 14)) * bh * .11 + bh * .04, 0, 0, 7); ctx.fill();
+      }
+      if (estado === 'listening' && Math.sin(t / 300) > 0) {
+        ctx.fillStyle = '#ff5a6e';                                       // luz de gravação
+        ctx.beginPath(); ctx.arc(bw * .34, -bh * .3, bw * .045, 0, 7); ctx.fill();
+      }
+      ctx.restore();
+    }
+    return { desenhar };
+  }
 
   // o nome do Jorge aparece no cabeçalho do chat; o indicador do Jorge é o da barra (um só)
   const jorgito = (() => {
     const cv = $('#jorgito'), wrap = $('#jorgito-wrap');
     if (!cv) return { desenhar() {}, configurar(dados) { const n = $('#chat-nome'); if (n && dados) n.textContent = dados.nome || 'Jorge'; }, pensando() {}, visivel() {} };
     const ctx = cv.getContext('2d');
+    const fant = criarFantasma();
     cv.addEventListener('click', () => { bipe(780, 70, .03); entrada.focus(); });
     let nome = 'Jorge';
     function configurar(dados) {
@@ -2558,25 +2653,9 @@
       ajustarCanvas(cv, 34, 34);
       ctx.setTransform(DPR(), 0, 0, DPR(), 0, 0);
       ctx.clearRect(0, 0, 34, 34);
-      // casca dourada (a moldura dele)
-      ctx.fillStyle = '#e2b13c';
-      ctx.beginPath(); ctx.roundRect(2, 3, 30, 28, 9); ctx.fill();
-      // tela escura
-      ctx.fillStyle = '#1c1a12';
-      ctx.beginPath(); ctx.roundRect(4.5, 5.5, 25, 20, 6); ctx.fill();
-      // olhos dourados: seguem o cursor e piscam (regular e ao acaso)
-      if (t > proximaPiscada) { piscadaAte = t + 130; proximaPiscada = t + 2200 + Math.random() * 3200; }
-      const pisca = (t % 3400) < 160 || t < piscadaAte ? .15 : 1;
       const [ox, oy] = olharPara(cv);
-      ctx.fillStyle = '#ffd166';
-      for (const ex of [11.5, 22.5]) {
-        ctx.beginPath(); ctx.ellipse(ex + ox, 14 + oy, 3, 3.4 * pisca, 0, 0, 7); ctx.fill();
-        ctx.fillStyle = '#fff3c4'; ctx.fillRect(ex + ox - .8, 12.6 + oy, 1.4, 1.4 * pisca);
-        ctx.fillStyle = '#ffd166';
-      }
-      // gravata
-      ctx.fillStyle = '#b3261e';
-      ctx.beginPath(); ctx.moveTo(15, 26.5); ctx.lineTo(19, 26.5); ctx.lineTo(17, 31.5); ctx.closePath(); ctx.fill();
+      fant.desenhar(ctx, t, { w: 34, h: 34,
+        estado: wrap.classList.contains('pensando') ? 'thinking' : 'idle', sono: 0, lookX: ox, lookY: oy });
     }
     function pensando(v) { wrap.classList.toggle('pensando', v); }
     function visivel(v) { wrap.hidden = !v; }
@@ -2598,12 +2677,11 @@
     if (!cv) return { desenhar() {}, acordar() {}, visivel() {} };
     const ctx = cv.getContext('2d');
     const W = 40, H = 44;
+    const fant = criarFantasma();
     let abertura = 0, acordadoAte = 0, ultimoT = 0;
-    // humor vindo do Python (escutando, pensando, falando, erro): muda olhos e movimento, como os estados do Coucou
+    // humor vindo do Python (escutando, pensando, falando, erro): vira o estado do fantasma
     let humorAtual = 'ocioso';
-    const olhoEscala = () => ({ pensando: .45, escutando: 1.15, conversa: 1.05, erro: .7 }[humorAtual] || 1);
     function humor(h) { humorAtual = String(h || 'ocioso'); }
-    const maoEsq = { x: 5, y: 41 }, maoDir = { x: 35, y: 41 };   // braços: posição atual (interpola p/ o alvo)
 
     cv.addEventListener('pointerdown', e => e.stopPropagation());
     cv.addEventListener('click', () => {
@@ -2617,88 +2695,26 @@
 
     function desenhar(t) {
       const dt = ultimoT ? (t - ultimoT) / 1000 : 0; ultimoT = t;
-      const alvo = (falandoAgora() || noChat()) ? 1 : 0;
+      const alvo = (falandoAgora() || noChat() || performance.now() < acordadoAte) ? 1 : 0;
       abertura += (alvo - abertura) * Math.min(1, dt * 5);   // pálpebra: abre rápido, fecha devagar
       cv.classList.toggle('acordado', abertura > .6);
 
       ajustarCanvas(cv, W, H);
       ctx.setTransform(DPR(), 0, 0, DPR(), 0, 0);
       ctx.clearRect(0, 0, W, H);
-      const bob = Math.sin(t / 1400) * 1.1 * (1 - abertura * .6);  // respiração do sono
-      ctx.save(); ctx.translate(humorAtual === 'erro' ? Math.sin(t / 40) * 1.2 : 0, bob);
-
-      /* braços mecânicos (mesma leitura do mascote: membro atrás da casca, mão por cima).
-         Dormindo caem largados; acordado balançam de leve; respondendo gesticula explicando. */
-      const tm = t / 1000, falando = respondendo || estado.processando;
-      const escutando = humorAtual === 'escutando';
-      const alvoEsq = {}, alvoDir = {};
-      if (escutando && abertura > .5) {
-        // ouvindo: as mãos sobem até as orelhas, com um tremor leve de atenção
-        alvoEsq.x = 4 + Math.sin(tm * 6) * .4;        alvoEsq.y = 27 + Math.sin(tm * 3) * 1.2;
-        alvoDir.x = 36 + Math.sin(tm * 6 + 1) * .4;   alvoDir.y = 27 + Math.cos(tm * 3) * 1.2;
-      } else if (falando && abertura > .5) {
-        alvoEsq.x = 6 - Math.abs(Math.sin(tm * 2.3)) * 2.5; alvoEsq.y = 21 + Math.sin(tm * 5.1) * 4.5;
-        alvoDir.x = 34 + Math.abs(Math.cos(tm * 1.9)) * 2.5; alvoDir.y = 19 + Math.cos(tm * 4.3) * 4.5;
-      } else {
-        const caido = 1 - abertura;                                  // 1 = sono profundo, 0 = em pé
-        alvoEsq.x = 5 + Math.sin(tm * 1.1) * (0.5 + abertura);       alvoEsq.y = 41 - abertura * 8 + Math.sin(tm * 1.7) * 1.2;
-        alvoDir.x = 35 + Math.sin(tm * 1.1 + 1) * (0.5 + abertura);  alvoDir.y = 41 - abertura * 8 + Math.sin(tm * 1.7 + 2) * 1.2;
-        alvoEsq.y += caido * bob * .6; alvoDir.y += caido * bob * .6;
-      }
-      const k = Math.min(1, dt * 7);
-      maoEsq.x += (alvoEsq.x - maoEsq.x) * k; maoEsq.y += (alvoEsq.y - maoEsq.y) * k;
-      maoDir.x += (alvoDir.x - maoDir.x) * k; maoDir.y += (alvoDir.y - maoDir.y) * k;
-      ctx.lineCap = 'round';
-      for (const [ombroX, mao] of [[7, maoEsq], [33, maoDir]]) {
-        const ex = (ombroX + mao.x) / 2 + (ombroX < 20 ? -2.5 : 2.5), ey = (23 + mao.y) / 2 - 2;
-        ctx.strokeStyle = '#e2b13c'; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.moveTo(ombroX, 23); ctx.quadraticCurveTo(ex, ey, mao.x, mao.y); ctx.stroke();
-        ctx.strokeStyle = '#1e222b'; ctx.lineWidth = 2.3;
-        ctx.beginPath(); ctx.moveTo(ombroX, 23); ctx.quadraticCurveTo(ex, ey, mao.x, mao.y); ctx.stroke();
-      }
-      // casca dourada + tela escura (a cara do pets/jorge.json)
-      ctx.fillStyle = '#e2b13c';
-      ctx.beginPath(); ctx.roundRect(4, 6, 32, 33, 10); ctx.fill();
-      if (escutando) {
-        // anel de atenção que pulsa em volta da casca
-        ctx.strokeStyle = `rgba(255,209,102,${.25 + .25 * Math.sin(t / 220)})`; ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.roundRect(1.6, 3.6, 36.8, 38.8, 12); ctx.stroke();
-      }
-      ctx.fillStyle = '#1c1a12';
-      ctx.beginPath(); ctx.roundRect(7, 9, 26, 24, 7); ctx.fill();
-      if (escutando && abertura > .5 && Math.sin(t / 300) > 0) {
-        // luz de gravação piscando no canto da tela: o Núcleo está ouvindo
-        ctx.fillStyle = '#ff5a6e'; ctx.beginPath(); ctx.arc(29, 12, 1.4, 0, 7); ctx.fill();
-      }
-      // olhos: arcos fechados dormindo → elipses douradas acordado
       const ab = Math.max(0, Math.min(1, abertura));
-      const pisca = ab > .9 && (t % 3400) < 160 ? .15 : 1;
-      if (ab < .25) {
-        ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
-        for (const ex of [14.5, 25.5]) {
-          ctx.beginPath(); ctx.arc(ex, 20, 3.1, .15 * Math.PI, .85 * Math.PI); ctx.stroke();
-        }
-      } else {
-        ctx.fillStyle = '#ffd166';
-        for (const ex of [14.5, 25.5]) {
-          ctx.fillStyle = humorAtual === 'erro' ? '#ff6b6b' : humorAtual === 'pensando' ? '#b07bff' : '#ffd166';
-          ctx.beginPath(); ctx.ellipse(ex, 19, 2.9, 3.2 * ab * pisca * olhoEscala() * (escutando ? 1 + .12 * Math.sin(t / 260) : 1), 0, 0, 7); ctx.fill();
-          if (ab * pisca > .5) { ctx.fillStyle = '#fff3c4'; ctx.fillRect(ex - .7, 17.6, 1.3, 1.3); ctx.fillStyle = '#ffd166'; }
-        }
-      }
-      // gravata
-      ctx.fillStyle = '#b3261e';
-      ctx.beginPath(); ctx.moveTo(18, 34.5); ctx.lineTo(22, 34.5); ctx.lineTo(20, 39.5); ctx.closePath(); ctx.fill();
-      // mãos por cima do rosto — luvas escuras com contorno dourado
-      for (const mao of [maoEsq, maoDir]) {
-        ctx.fillStyle = '#1e222b'; ctx.strokeStyle = '#e2b13c'; ctx.lineWidth = 1.3;
-        ctx.beginPath(); ctx.arc(mao.x, mao.y, 3.1, 0, 7); ctx.fill(); ctx.stroke();
-      }
-      ctx.restore();
+      const falando = respondendo || estado.processando;
+      const est = humorAtual === 'erro' ? 'erro'
+        : humorAtual === 'escutando' ? 'listening'
+        : humorAtual === 'pensando' ? 'thinking'
+        : (humorAtual === 'falando' || falando) ? 'talking'
+        : 'idle';
+      const [ox, oy] = olharPara(cv);
+      fant.desenhar(ctx, t, { w: W, h: H, estado: est, sono: 1 - ab, lookX: ox, lookY: oy });
       // "Zzz" subindo enquanto ele dorme
       if (abertura < .35) {
         const alfa = 1 - abertura / .35;
-        ctx.fillStyle = 'rgba(255, 209, 102, ' + (.8 * alfa) + ')';
+        ctx.fillStyle = 'rgba(245, 239, 230, ' + (.8 * alfa) + ')';
         ctx.font = '700 8px system-ui'; ctx.textAlign = 'center';
         for (let i = 0; i < 3; i++) {
           const p = ((t / 1800) + i / 3) % 1;

@@ -6,17 +6,18 @@ ILHA = (ROOT / "pestinha" / "ui" / "web" / "ilha.js").read_text(encoding="utf-8"
 
 
 def test_escuta_tem_marcadores_de_animacao_proprios():
-    assert ILHA.count("escutando") >= 6  # estado, mãos, anel, luz, olhos e o humor
+    assert ILHA.count("escutando") >= 4  # humor, estado do fantasma e a ligação com o "Ok Núcleo"
 
 
-def test_escuta_mao_sobe_para_a_orelha_e_luz_de_gravacao():
-    assert "alvoEsq.y = 27" in ILHA and "alvoDir.y = 27" in ILHA
+def test_escuta_inclina_a_orelha_do_fantasma_e_luz_de_gravacao():
+    # o fantasma escutando: tilt de -0.12 (orelha inclinada) e a luz #ff5a6e piscando
+    assert "tilt: -.12" in ILHA and "'listening'" in ILHA
     assert "#ff5a6e" in ILHA
 
 
 def test_cache_do_ilha_js_foi_atualizado():
     html = (ROOT / "pestinha" / "ui" / "web" / "index.html").read_text(encoding="utf-8")
-    assert "ilha.js?v=2026-12-24-notch" in html
+    assert "ilha.js?v=2026-12-24-fantasma" in html
 
 
 def test_faixa_de_escuta_fica_dentro_da_ilha_e_liga_com_o_microfone():
