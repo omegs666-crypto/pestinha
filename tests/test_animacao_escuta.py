@@ -11,8 +11,11 @@ def test_escuta_tem_marcadores_de_animacao_proprios():
 
 def test_escuta_inclina_a_orelha_do_fantasma_e_luz_de_gravacao():
     # o fantasma escutando: tilt de -0.12 (orelha inclinada) e a luz #ff5a6e piscando
-    assert "tilt: -.12" in ILHA and "'listening'" in ILHA
-    assert "#ff5a6e" in ILHA
+    # (o renderer mora no fantasma.js compartilhado desde que o Hub ganhou o dele)
+    fantasma = (ROOT / "pestinha" / "ui" / "web" / "fantasma.js").read_text(encoding="utf-8")
+    assert "tilt: -.12" in fantasma and "'listening'" in fantasma
+    assert "#ff5a6e" in fantasma
+    assert "'listening'" in ILHA   # a ilha ainda mapeia humor escutando -> listening
 
 
 def test_cache_do_ilha_js_foi_atualizado():
