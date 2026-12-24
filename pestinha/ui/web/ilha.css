@@ -26,8 +26,7 @@ button, select, textarea, input { font: inherit; color: inherit; }
 
 /* ----- o corpo flutuante ----- */
 .palco { position: absolute; inset: 0;
-  --ff: 12px;   /* altura da faixa lisa dos ombros do notch */
-  --fr: 18px;   /* raio do fillet côncavo que desce até a lateral da pílula */
+  --fr: 18px;   /* raio do fillet côncavo dos cantos (Coucou: ~20px numa ilha de 40px) */
 }
 
 /* ----- filetes do notch (só no modo topo, fora do repouso): quartos de disco côncavos
