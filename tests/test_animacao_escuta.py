@@ -17,7 +17,7 @@ def test_escuta_inclina_a_orelha_do_fantasma_e_luz_de_gravacao():
 
 def test_cache_do_ilha_js_foi_atualizado():
     html = (ROOT / "pestinha" / "ui" / "web" / "index.html").read_text(encoding="utf-8")
-    assert "ilha.js?v=2026-12-24-fechar-encolhe" in html
+    assert "ilha.js?v=2026-12-24-sem-deformar" in html
 
 
 def test_faixa_de_escuta_fica_dentro_da_ilha_e_liga_com_o_microfone():

@@ -136,11 +136,12 @@
     // (antes ia direto ao pequeno e era ampliado de ~8x a 1x — o orbe esticado); só no fim aplica o tamanho real
     if (!encolhendo) { Object.assign(mola, alvo); aplicarForma(); }
     informarRegiao(Math.max(de.w, alvo.w), Math.max(de.h, alvo.h));   // cobre a forma durante o movimento
-    if (!mudou) { informarRegiao(alvo.w, alvo.h); return; }
+    if (!mudou) { nucleo.classList.remove('animando'); informarRegiao(alvo.w, alvo.h); return; }
     // a cápsula cresce/encolhe a partir da borda em que está ancorada; transform compõe o translateX(-50%) do CSS
     const origem = modoRodape ? '50% 100%' : '50% 0%';
     const fim = encolhendo ? `translateX(-50%) scale(${(alvo.w / de.w).toFixed(4)}, ${(alvo.h / de.h).toFixed(4)})` : 'translateX(-50%) scale(1, 1)';
     const ini = encolhendo ? 'translateX(-50%) scale(1, 1)' : `translateX(-50%) scale(${(de.w / alvo.w).toFixed(4)}, ${(de.h / alvo.h).toFixed(4)})`;
+    nucleo.classList.add('animando');          // ombros escalariam junto e ficariam deformados: somem durante o movimento
     const anim = animaForma = nucleo.animate([
       { transform: ini, transformOrigin: origem, offset: 0 },
       { transform: fim, transformOrigin: origem, offset: 1 },
@@ -150,6 +151,7 @@
       animaForma = null;
       if (encolhendo) { Object.assign(mola, alvo); aplicarForma(); }   // troca o tamanho e solta a animação no mesmo instante
       anim.cancel();
+      nucleo.classList.remove('animando');
       informarRegiao(alvo.w, alvo.h);
     };
   }
