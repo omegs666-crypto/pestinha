@@ -64,10 +64,8 @@
   function aplicarForma() {
     nucleo.style.width = mola.w.toFixed(1) + 'px';
     nucleo.style.height = mola.h.toFixed(1) + 'px';
-    // encostada no topo vira "notch" (como o do MacBook): colada na borda, arredondada só embaixo;
-    // solta ou no rodapé, todos os cantos arredondados (como os painéis do macOS)
-    const r = mola.r.toFixed(1) + 'px';
-    nucleo.style.borderRadius = modoTopo ? `0 0 ${r} ${r}` : r;
+    // cantos convexos nos 4 cantos (raio normal, arredondado para fora) — encostada ou solta
+    nucleo.style.borderRadius = mola.r.toFixed(1) + 'px';
     posicionarBalao();              // o card acompanha a cápsula durante a mola e o arrasto
   }
 
