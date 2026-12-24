@@ -33,6 +33,8 @@
   let buscaPendente = false;
   let ondaLoop = false;  // quadro da onda da música ativo
   let notificacoesAtivas = false;
+  let promptMascotes = null;
+  let promptFrame = 0;
   const ativos = () => G && G.vista() === 'compacto';
 
   /* ======================= abas ======================= */
@@ -44,14 +46,121 @@
       notas: carregarNotas, prateleira: pedirPrateleira, wallpapers: () => pedirWallpapers(secaoWall, 1),
       clipboard: pedirClipboard, controles: pedirControles, tempo: pedirTempo, tarefas: pedirTarefas,
       ia: pintarIAs, musica: () => { pintarMusica(); ligarOnda(); }, ferramentas: () => {},
-      chat: () => { const p = G && G.ponte(); if (p && p.listar_modelos) p.listar_modelos(); const e = $('#entrada'); if (e) e.focus(); } };
+      chat: () => {
+        const p = G && G.ponte();
+        if (p && p.listar_modelos) p.listar_modelos();
+        carregarResumoChat();
+        const e = $('#entrada'); if (e) e.focus();
+      } };
     entrar.notificacoes = pedirNotificacoes;
     if (entrar[nome]) entrar[nome]();
     if (G && G.abaMudou) G.abaMudou(nome);
+    controlarMascotesPrompt();
   }
   $$('.cp-abas button[data-aba]').forEach(b => b.addEventListener('click', () => mostrarAba(b.dataset.aba)));
   $$('.cp-abas button[data-vista-classica]').forEach(b => b.addEventListener('click', () => G && G.mostrarVista(b.dataset.vistaClassica)));
+  $$('[data-chat-aba]').forEach(b => b.addEventListener('click', () => mostrarAba(b.dataset.chatAba)));
   $('.cp-abas').addEventListener('wheel', e => { e.currentTarget.scrollLeft += e.deltaY; }, { passive: true });
+
+  /* ======================= atalhos com mascotes ======================= */
+  const CORES_PROMPT = ['#fcf8f2', '#8ee6d0', '#ffb777', '#9ed9ff'];
+  function montarMascotesPrompt() {
+    if (promptMascotes || !window.criarFantasma) return;
+    promptMascotes = $$('#chat-sugestoes canvas').map((canvas, i) => {
+      canvas.width = 64; canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      let lookX = 0, lookY = 0;
+      canvas.parentElement.addEventListener('pointermove', ev => {
+        const r = canvas.getBoundingClientRect();
+        lookX = Math.max(-1, Math.min(1, (ev.clientX - r.left - r.width / 2) / (r.width / 2)));
+        lookY = Math.max(-1, Math.min(1, (ev.clientY - r.top - r.height / 2) / (r.height / 2)));
+      });
+      canvas.parentElement.addEventListener('pointerleave', () => { lookX = 0; lookY = 0; });
+      return { canvas, ctx, fantasma: window.criarFantasma(), cor: CORES_PROMPT[i % CORES_PROMPT.length],
+        olhar: () => ({ lookX, lookY }) };
+    });
+  }
+  function desenharMascotesPrompt(now) {
+    promptFrame = 0;
+    if (aba !== 'chat' || !G || !ativos() || document.visibilityState !== 'visible') return;
+    montarMascotesPrompt();
+    if (!promptMascotes) return;
+    promptMascotes.forEach(({ canvas, ctx, fantasma, cor, olhar }, i) => {
+      if (!ctx) return;
+      const look = olhar();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      fantasma.desenhar(ctx, now, { w: canvas.width, h: canvas.height, estado: 'idle', sono: 0,
+        lookX: look.lookX || Math.sin(now / 1300 + i) * .35,
+        lookY: look.lookY || Math.sin(now / 1800 + i) * .18, cor });
+    });
+    promptFrame = requestAnimationFrame(desenharMascotesPrompt);
+  }
+  function controlarMascotesPrompt() {
+    const ativo = aba === 'chat' && ativos() && document.visibilityState === 'visible';
+    if (ativo) {
+      montarMascotesPrompt();
+      if (!promptFrame) promptFrame = requestAnimationFrame(desenharMascotesPrompt);
+    } else if (promptFrame) {
+      cancelAnimationFrame(promptFrame);
+      promptFrame = 0;
+    }
+  }
+  document.addEventListener('visibilitychange', controlarMascotesPrompt);
+
+  /* ======================= cartões rápidos do chat ======================= */
+  function mostrarClipboardChat() {
+    const lista = $('#chat-clipboard-lista');
+    if (!lista) return;
+    lista.replaceChildren();
+    if (!clipDados.ligado) {
+      lista.append(el('span', 'chat-card-vazio', 'Histórico desligado. Ative para guardar textos copiados.'));
+      return;
+    }
+    const vistos = new Set();
+    const itens = (clipDados.itens || []).filter(item => {
+      const texto = String(item.texto || '').replace(/\s+/g, ' ').trim();
+      if (!texto || vistos.has(texto)) return false;
+      vistos.add(texto);
+      return true;
+    }).slice(0, 2);
+    if (!itens.length) {
+      lista.append(el('span', 'chat-card-vazio', 'Copie algo para ver aqui.'));
+      return;
+    }
+    itens.forEach(item => {
+      const texto = String(item.texto || '').replace(/\s+/g, ' ').trim();
+      const resumo = texto.length > 32 ? `${texto.slice(0, 22)}…${texto.slice(-8)}` : texto;
+      const b = el('button', 'chat-clip-item', resumo);
+      b.type = 'button';
+      b.title = 'Copiar novamente';
+      b.addEventListener('click', () => C && C.copiar_do_clipboard(item.id));
+      lista.append(b);
+    });
+  }
+  function mostrarNotasChat(texto) {
+    const resumo = $('#chat-notas-resumo');
+    if (!resumo) return;
+    resumo.replaceChildren();
+    const linhas = String(texto || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 3);
+    if (!linhas.length) {
+      resumo.append(el('span', 'chat-card-vazio', 'Suas notas salvas aparecem aqui.'));
+      return;
+    }
+    linhas.forEach(linha => resumo.append(el('p', '', linha.slice(0, 76))));
+  }
+  function carregarResumoChat() {
+    if (C) {
+      C.listar_clipboard(t => {
+        clipDados = JSON.parse(t || '{"ligado":false,"itens":[]}');
+        pintarClipboard();
+        mostrarClipboardChat();
+      });
+      C.ler_notas(mostrarNotasChat);
+    } else {
+      mostrarClipboardChat();
+      mostrarNotasChat('');
+    }
+  }
 
   /* ======================= música (somente Spotify) ======================= */
   const onda = $('#cp-onda');
@@ -535,7 +644,11 @@
       G.mostrarVista('compacto');
       mostrarAba('prateleira');
     });
-    C.clipboard_mudou.connect(t => { clipDados = JSON.parse(t || '{}'); if (aba === 'clipboard') pintarClipboard(); });
+    C.clipboard_mudou.connect(t => {
+      clipDados = JSON.parse(t || '{}');
+      if (aba === 'clipboard') pintarClipboard();
+      if (aba === 'chat') mostrarClipboardChat();
+    });
     C.wallpapers_prontos.connect(pintarWallpapers);
     C.wallpaper_estado.connect(t => { $('#cp-wall-estado').textContent = t; });
     C.controles_prontos.connect(pintarControles);
@@ -543,6 +656,7 @@
     C.ferramentas_prontas.connect(ferramentasResposta);
     C.notificacoes_prontas.connect(pintarNotificacoes);
     if (aba === 'notificacoes') pedirNotificacoes();
+    if (aba === 'chat') carregarResumoChat();
     carregarLembretes();
   }
   // o hub decide quais abas aparecem; a aba aberta nunca fica escondida

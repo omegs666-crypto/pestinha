@@ -363,9 +363,19 @@
   /* ======================= relógio ======================= */
   function relogio() {
     const d = new Date();
-    $('#hora').textContent = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    $('#data').textContent = d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' })
+    const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const data = d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' })
       .replace(/\./g, '').toUpperCase();
+    $('#hora').textContent = hora;
+    $('#data').textContent = data;
+    if ($('#chat-hora')) $('#chat-hora').textContent = hora;
+    if ($('#chat-data')) $('#chat-data').textContent = data;
+    const hourHand = $('#chat-clock-hour'), minuteHand = $('#chat-clock-minute');
+    if (hourHand && minuteHand) {
+      const minute = d.getMinutes();
+      hourHand.style.transform = `rotate(${(d.getHours() % 12) * 30 + minute * .5}deg)`;
+      minuteHand.style.transform = `rotate(${minute * 6}deg)`;
+    }
   }
   setInterval(relogio, 1000);
   relogio();
@@ -2045,14 +2055,9 @@
     }
   }
 
-  // ----- ficha da sessão (o cartão lateral, como a referência) -----
+  // ----- status resumido do chat -----
   function atividade(txt) {
-    const ul = $('#ficha-atividade');
-    const li = document.createElement('li');
-    const check = document.createElement('i'); const s = document.createElement('span'); s.textContent = txt;
-    const t = document.createElement('time'); t.textContent = horaAgora();
-    li.append(check, s, t); ul.appendChild(li);
-    while (ul.children.length > 7) ul.firstChild.remove();
+    $('#chat-activity').textContent = txt;
   }
   function fichaStatus(s) {
     const el = $('#ficha-status');
@@ -2060,29 +2065,28 @@
     el.lastChild.textContent = s;
   }
   function atualizarFicha() {
-    const pct = Math.min(100, Math.round(historico.length / MAX_HISTORICO * 100));
-    $('#ficha-ctx-v').textContent = pct + '%';
-    $('#ficha-ctx-i').style.transform = `scaleX(${(pct / 100).toFixed(3)})`;
-    $('#ficha-msgs').textContent = historico.filter(m => m.role !== 'system').length;
+    const total = historico.filter(m => m.role !== 'system').length;
     const remoto = estado.provedor_llm !== 'ollama';
     const nomeModelo = remoto ? (estado.provedor_llm === 'openrouter' ? (estado.openrouter_modelo || 'openrouter/free')
       : (estado.glm_modelo || 'glm-4.7-flash')) : ($('#modelo').value || 'sem modelo');
-    $('#ficha-modelo').textContent = nomeModelo;
     $('#chat-modelo').textContent = nomeModelo;
-    $('#ficha-voz').textContent = estado.voz ? 'ligada' : 'desligada';
+    $('#chat-msg-count').textContent = `${total} ${total === 1 ? 'mensagem' : 'mensagens'}`;
   }
   atualizarFicha();
 
-  $('#ficha-limpar').addEventListener('click', () => {
+  $('#chat-limpar').addEventListener('click', () => {
     mensagens.replaceChildren(); historico = []; ultimoAutor = null; atualizarFicha();
+    atividade('Conversa limpa');
+    $('#menu-chat').open = false;
   });
-  $('#ficha-exportar').addEventListener('click', () => {
+  $('#chat-exportar').addEventListener('click', () => {
     if (!historico.length || !ponte) return;
     const md = '# Conversa com ' + (estado.mente || 'Jorge') + ' — ' + new Date().toLocaleString('pt-BR') + '\n\n' +
       historico.filter(m => m.role !== 'system')
         .map(m => (m.role === 'user' ? '**Você**' : '**' + (estado.mente || 'Jorge') + '**') + ': ' + m.content)
         .join('\n\n') + '\n';
     ponte.salvar_arquivo('conversa-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.md', md);
+    $('#menu-chat').open = false;
   });
   let falaTimer = null;
   function fichaFalando() {   // envelope de voz chegando: "falando" por ~1,2 s sem envelope
@@ -2228,10 +2232,11 @@
 
   entrada.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviarPelaCaixa(); } });
   $('#enviar').addEventListener('click', enviarPelaCaixa);
-  $$('#chat-sugestoes .pilula').forEach(b => b.addEventListener('click', () => { entrada.value = b.textContent; enviarPelaCaixa(); }));
+  $$('#chat-sugestoes .pilula').forEach(b => b.addEventListener('click', () => {
+    entrada.value = b.dataset.prompt || b.textContent;
+    enviarPelaCaixa();
+  }));
   $('#parar').addEventListener('click', () => { if (ponte) ponte.cancelar_chat(); });
-  // itens do menu ⋮ que só repetem um botão da ficha (exportar, limpar)
-  $$('[data-clicar]').forEach(b => b.addEventListener('click', () => { $(b.dataset.clicar).click(); $('#menu-chat').open = false; }));
   // voz do Jorge: controle segmentado que comanda o select oculto (continua sendo a fonte dos dados)
   function pintarVoz() {
     const sel = $('#ficha-tts');

@@ -960,13 +960,14 @@ def test_entrada_do_chat_com_botao_enviar_e_cabecalho_em_menu(tmp_path):
             menu: document.querySelector('details.menu-chat') !== null,
             atualizar_no_menu: document.querySelector('details.menu-chat #atualizar') !== null,
             sons_marcados: document.querySelector('#sons-chat').checked,
-            acoes_da_ficha: document.querySelectorAll('[data-clicar]').length,
+            exportar: document.querySelector('#chat-exportar') !== null,
+            limpar: document.querySelector('#chat-limpar') !== null,
         });
     })()"""
     dados = json.loads(_js(ilha, codigo))
     assert dados["enviar"] is True and dados["microfone"] is True and dados["onda"] == 11
     assert dados["menu"] is True and dados["atualizar_no_menu"] is True
-    assert dados["sons_marcados"] is True and dados["acoes_da_ficha"] == 2
+    assert dados["sons_marcados"] is True and dados["exportar"] and dados["limpar"]
     ilha.shutdown()
     ilha.close()
 
@@ -985,7 +986,7 @@ def test_chat_limpo_mantem_um_so_fantasma_e_estado_vazio_util(tmp_path):
             fantasmaCabecalho: document.querySelectorAll('#chat-jorge-slot #jorge-ilha').length,
             fantasmaDuplicadoFicha: document.querySelector('#ficha-avatar') !== null,
             vazio: getComputedStyle(mensagens, '::before').content,
-            ficha: document.querySelector('.cp-painel[data-aba="chat"] #chat-ficha') !== null,
+            fichaAntiga: document.querySelector('.cp-painel[data-aba="chat"] #chat-ficha') !== null,
             largura: Math.round(document.querySelector('#nucleo').getBoundingClientRect().width),
             altura: Math.round(document.querySelector('#nucleo').getBoundingClientRect().height),
             mensagensAltura: Math.round(mensagens.getBoundingClientRect().height),
@@ -994,9 +995,44 @@ def test_chat_limpo_mantem_um_so_fantasma_e_estado_vazio_util(tmp_path):
     assert dados["fantasmaCabecalho"] == 1
     assert dados["fantasmaDuplicadoFicha"] is False
     assert dados["vazio"] not in ("none", "normal", '""')
-    assert dados["ficha"] is True
+    assert dados["fichaAntiga"] is False
     assert dados["largura"] == 800 and dados["altura"] == 460
     assert dados["mensagensAltura"] > 120
+    ilha.shutdown()
+    ilha.close()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_chat_tem_cards_uteis_e_sugestoes_com_mascotes(tmp_path):
+    """O chat usa uma coluna de contexto útil e atalhos visuais com fantasmas."""
+    _qt()
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    ilha.show()
+    dados = json.loads(_js(ilha, """(() => {
+        nucleoDebug.abrir(true);
+        nucleoDebug.mostrarVista('chat');
+        const painel = document.querySelector('.cp-painel[data-aba="chat"]');
+        return JSON.stringify({
+            cards: [...painel.querySelectorAll('[data-chat-card]')].map(e => e.dataset.chatCard),
+            fichaAntiga: !!painel.querySelector('#chat-ficha'),
+            prompts: [...painel.querySelectorAll('.chat-prompt')].map(b => ({
+                texto: b.querySelector('.chat-prompt-label')?.textContent.trim(),
+                pedido: b.dataset.prompt,
+                canvas: !!b.querySelector('canvas'),
+            })),
+            horario: !!painel.querySelector('#chat-hora'),
+            clipboard: !!painel.querySelector('#chat-clipboard-lista'),
+            notas: !!painel.querySelector('#chat-notas-resumo'),
+            linkNotas: !!painel.querySelector('[data-chat-aba="notas"]'),
+        });
+    })()"""))
+    assert dados["cards"] == ["relogio", "clipboard", "notas"]
+    assert dados["fichaAntiga"] is False
+    assert len(dados["prompts"]) == 4
+    assert all(p["texto"] and p["pedido"] and p["canvas"] for p in dados["prompts"])
+    assert dados["horario"] and dados["clipboard"] and dados["notas"] and dados["linkNotas"]
+    _js(ilha, "document.querySelector('[data-chat-aba=\"notas\"]').click(); 1")
+    assert _js(ilha, "window.nucleoCompacta.aba()") == "notas"
     ilha.shutdown()
     ilha.close()
 

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pestinha · Núcleo</title>
 <link rel="stylesheet" href="ilha.css?v=2026-12-24-ombros-seguem">
-<link rel="stylesheet" href="compacta.css?v=2026-12-25-chat4">
+<link rel="stylesheet" href="compacta.css?v=2026-12-25-chat8">
 <link rel="stylesheet" href="hub.css?v=2026-12-25-chat">
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 </head>
@@ -325,7 +325,9 @@
               <select id="modelo" aria-label="Modelo local" hidden></select>
               <span class="slot-jorge slot-chat" id="chat-jorge-slot" aria-hidden="true"></span>
               <span class="chat-nome" id="chat-nome">Jorge</span>
-              <span class="chat-modelo" id="chat-modelo">—</span>              <details class="menu-chat" id="menu-chat">
+              <span class="chat-modelo" id="chat-modelo">—</span>
+              <span class="chat-status" id="ficha-status"><i></i>pronto</span>
+              <details class="menu-chat" id="menu-chat">
                 <summary class="menu-chat-botao" aria-label="Opções da conversa" title="Opções"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="3.5" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="8" cy="12.5" r="1.4"/></svg></summary>
                 <div class="menu-chat-itens">
                   <section class="menu-bloco" id="bloco-provedor">
@@ -371,8 +373,8 @@
                   <label class="menu-item"><input type="checkbox" id="ler"> Ler respostas</label>
                   <label class="menu-item"><input type="checkbox" id="sons-chat" checked> Sons do Jorge</label>
                   <button type="button" class="menu-item" id="analisar">Analisar resultados</button>
-                  <button type="button" class="menu-item" data-clicar="#ficha-exportar">Exportar conversa</button>
-                  <button type="button" class="menu-item perigo" data-clicar="#ficha-limpar">Limpar conversa</button>
+                  <button type="button" class="menu-item" id="chat-exportar">Exportar conversa</button>
+                  <button type="button" class="menu-item perigo" id="chat-limpar">Limpar conversa</button>
                 </div>
               </details>
               <span class="modelo-pull" id="modelo-pull" hidden>
@@ -393,13 +395,19 @@
             </div>
             <div class="mensagens" id="mensagens"></div>
             <div class="chat-sugestoes" id="chat-sugestoes" aria-label="Sugestões de pedido">
-              <small>Experimente pedir</small>
-              <button type="button" class="pilula">Veja minha tela</button>
-              <button type="button" class="pilula">Como está o clima?</button>
-              <button type="button" class="pilula">Quais as notícias?</button>
-              <button type="button" class="pilula">Cotação do dólar</button>
-              <button type="button" class="pilula">O que eu copiei?</button>
-              <button type="button" class="pilula">Leia minhas notas</button>
+              <small>ATALHOS</small>
+              <button type="button" class="pilula chat-prompt" data-prompt="Veja minha tela" aria-label="Pedir para ver minha tela">
+                <canvas width="48" height="48" aria-hidden="true"></canvas><span class="chat-prompt-label">Minha tela</span>
+              </button>
+              <button type="button" class="pilula chat-prompt" data-prompt="Resuma meu dia" aria-label="Pedir um resumo do dia">
+                <canvas width="48" height="48" aria-hidden="true"></canvas><span class="chat-prompt-label">Resumo do dia</span>
+              </button>
+              <button type="button" class="pilula chat-prompt" data-prompt="Leia minhas notas" aria-label="Pedir para ler minhas notas">
+                <canvas width="48" height="48" aria-hidden="true"></canvas><span class="chat-prompt-label">Minhas notas</span>
+              </button>
+              <button type="button" class="pilula chat-prompt" data-prompt="O que eu copiei?" aria-label="Perguntar o que copiei">
+                <canvas width="48" height="48" aria-hidden="true"></canvas><span class="chat-prompt-label">Copiei?</span>
+              </button>
             </div>
             <div class="anexos" id="anexos" hidden></div>
             <div class="composer">
@@ -412,30 +420,40 @@
               <button type="button" class="icone-entrada parar" id="parar" aria-label="Parar a resposta" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg></button>
               <button type="button" class="icone-entrada enviar" id="enviar" aria-label="Enviar mensagem" title="Enviar (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button>
             </div>          </div>
-          <!-- ficha da sessão: o cartão lateral, estilo a referência -->
-          <aside class="chat-ficha" id="chat-ficha" aria-label="Painel da conversa">
-            <div class="ficha-cab">
-              <div class="ficha-quem">
-                <b>Sessão</b>
-                <span class="ficha-status" id="ficha-status"><i></i>pronto</span>
+          <aside class="chat-rail" aria-label="Informações rápidas">
+            <section class="chat-card chat-clock" data-chat-card="relogio">
+              <svg class="chat-clock-face" viewBox="0 0 48 48" aria-hidden="true">
+                <circle cx="24" cy="24" r="21"/>
+                <path class="chat-clock-hour" id="chat-clock-hour" d="M24 24V13"/>
+                <path class="chat-clock-minute" id="chat-clock-minute" d="M24 24V8"/>
+                <circle class="chat-clock-dot" cx="24" cy="24" r="1.5"/>
+              </svg>
+              <div class="chat-clock-copy">
+                <b id="chat-hora">--:--</b>
+                <span id="chat-data">Hoje</span>
+                <small>HORÁRIO LOCAL</small>
               </div>
-              <span class="ficha-tag">ATIVA</span>
-            </div>
-            <div class="ficha-ctx">
-              <div class="ficha-ctx-t"><span>Contexto da sessão</span><b id="ficha-ctx-v">0%</b></div>
-              <div class="ficha-barra"><i id="ficha-ctx-i"></i></div>
-            </div>
-            <dl class="ficha-campos">
-              <div><dt>Modelo</dt><dd id="ficha-modelo">lfm3-omni</dd></div>
-              <div><dt>Voz</dt><dd id="ficha-voz">—</dd></div>
-                            <div><dt>Mensagens</dt><dd id="ficha-msgs">0</dd></div>
-            </dl>
-            <div class="ficha-sec">Atividade da sessão</div>
-            <ul class="ficha-atividade" id="ficha-atividade" data-vazia="Nada ainda — manda a primeira pergunta."></ul>
-            <div class="ficha-acoes">
-              <button type="button" class="pilula" id="ficha-exportar">Exportar conversa</button>
-              <button type="button" class="pilula" id="ficha-limpar">Limpar</button>
-            </div>
+            </section>
+            <section class="chat-card chat-card-clipboard" data-chat-card="clipboard">
+              <header class="chat-card-head">
+                <span>Área de transferência</span>
+                <button type="button" data-chat-aba="clipboard" aria-label="Abrir área de transferência">›</button>
+              </header>
+              <div class="chat-card-lista" id="chat-clipboard-lista" aria-live="polite">
+                <span class="chat-card-vazio">Carregando itens…</span>
+              </div>
+            </section>
+            <section class="chat-card chat-card-notas" data-chat-card="notas">
+              <header class="chat-card-head">
+                <span>Notas rápidas</span>
+                <button type="button" data-chat-aba="notas" aria-label="Abrir notas">›</button>
+              </header>
+              <div class="chat-notas-resumo" id="chat-notas-resumo" aria-live="polite">Carregando notas…</div>
+            </section>
+            <footer class="chat-rail-foot">
+              <span id="chat-msg-count">0 mensagens</span>
+              <span id="chat-activity">Pronto para conversar</span>
+            </footer>
           </aside>
         </div>
         </div>
@@ -572,9 +590,9 @@
   </div>
   <p class="balao" id="balao" aria-live="polite" title="Clique para abrir"><span class="origem" id="balao-origem"></span><span id="balao-txt"></span><span class="balao-letra" id="balao-letra" hidden></span><span class="balao-confirma" id="balao-confirma" hidden><button type="button" id="confirma-sim">Confirmar</button><button type="button" id="confirma-nao">Cancelar</button></span><span class="balao-vibra" id="balao-vibra" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></p>
 </div>
-<script src="compacta.js?v=2026-12-25-chat"></script>
+<script src="compacta.js?v=2026-12-25-chat8"></script>
 <script src="hub.js?v=2026-12-25-chat"></script>
 <script src="fantasma.js?v=2026-12-24-ghost2"></script>
-<script src="ilha.js?v=2026-12-25-chat4"></script>
+<script src="ilha.js?v=2026-12-25-chat8"></script>
 </body>
 </html>
