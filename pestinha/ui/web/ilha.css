@@ -55,7 +55,10 @@ button, select, textarea, input { font: inherit; color: inherit; }
   background: radial-gradient(circle var(--fillet) at 100% 100%, transparent calc(var(--fillet) - .5px), var(--vidro) var(--fillet)); }
 /* encostada no topo: colada na borda — os cantos de cima são convexos (raio normal,
    arredondado para fora); o raio vem do aplicarForma (mesmos cantos das 4 quinas) */
-.nucleo.topo { top: 0; }
+.nucleo.topo { top: 0; box-shadow: none; }
+/* silhueta única: sem contorno no topo/laterais até a altura dos ombros (senão a pílula
+   parece uma ilha separada encostada neles); o contorno só volta abaixo do fillet */
+.nucleo.topo .aura { clip-path: inset(var(--fillet) 0 0 0); }
 /* livre: flutua com cantos completos, afastada da borda */
 .nucleo.livre { top: 6px; }
 /* rodapé: ancorada na base da janela — o "modo escondido" do Coucou */
