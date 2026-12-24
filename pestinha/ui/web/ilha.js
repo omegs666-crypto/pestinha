@@ -130,20 +130,28 @@
     const de = { w: mola.w, h: mola.h };
     const mudou = Math.abs(de.w - alvo.w) > .5 || Math.abs(de.h - alvo.h) > .5;
     mola.alvo = { ...alvo };
-    Object.assign(mola, alvo);
-    aplicarForma();                                    // um único layout, já no tamanho final
-    informarRegiao(Math.max(de.w, alvo.w), Math.max(de.h, alvo.h));   // cobre a forma durante o movimento
+    const encolhendo = mudou && alvo.h < de.h && alvo.w < de.w;
     if (animaForma) { animaForma.cancel(); animaForma = null; }
+    // fechar espelha abrir: o corpo fica no tamanho grande e ENCOLHE por scale até o tamanho final
+    // (antes ia direto ao pequeno e era ampliado de ~8x a 1x — o orbe esticado); só no fim aplica o tamanho real
+    if (!encolhendo) { Object.assign(mola, alvo); aplicarForma(); }
+    informarRegiao(Math.max(de.w, alvo.w), Math.max(de.h, alvo.h));   // cobre a forma durante o movimento
     if (!mudou) { informarRegiao(alvo.w, alvo.h); return; }
-    const sx = de.w / alvo.w, sy = de.h / alvo.h;
-    const encolhendo = alvo.h < de.h && alvo.w < de.w;
-    // a cápsula cresce a partir da borda em que está ancorada; transform compõe o translateX(-50%) do CSS
+    // a cápsula cresce/encolhe a partir da borda em que está ancorada; transform compõe o translateX(-50%) do CSS
     const origem = modoRodape ? '50% 100%' : '50% 0%';
-    animaForma = nucleo.animate([
-      { transform: `translateX(-50%) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`, transformOrigin: origem, offset: 0 },
-      { transform: 'translateX(-50%) scale(1, 1)', transformOrigin: origem, offset: 1 },
-    ], { duration: encolhendo ? 320 : 380, easing: encolhendo ? 'cubic-bezier(.45, 0, .2, 1)' : 'cubic-bezier(.25, 1.15, .35, 1)' });
-    animaForma.onfinish = () => { animaForma = null; informarRegiao(alvo.w, alvo.h); };
+    const fim = encolhendo ? `translateX(-50%) scale(${(alvo.w / de.w).toFixed(4)}, ${(alvo.h / de.h).toFixed(4)})` : 'translateX(-50%) scale(1, 1)';
+    const ini = encolhendo ? 'translateX(-50%) scale(1, 1)' : `translateX(-50%) scale(${(de.w / alvo.w).toFixed(4)}, ${(de.h / alvo.h).toFixed(4)})`;
+    const anim = animaForma = nucleo.animate([
+      { transform: ini, transformOrigin: origem, offset: 0 },
+      { transform: fim, transformOrigin: origem, offset: 1 },
+    ], { duration: encolhendo ? 320 : 380, fill: 'forwards', easing: encolhendo ? 'cubic-bezier(.45, 0, .2, 1)' : 'cubic-bezier(.25, 1.15, .35, 1)' });
+    anim.onfinish = () => {
+      if (animaForma !== anim) return;
+      animaForma = null;
+      if (encolhendo) { Object.assign(mola, alvo); aplicarForma(); }   // troca o tamanho e solta a animação no mesmo instante
+      anim.cancel();
+      informarRegiao(alvo.w, alvo.h);
+    };
   }
 
   function tamanhoAtual() {
