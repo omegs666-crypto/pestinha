@@ -2502,10 +2502,10 @@
     const dt = lim((t - ultimo) / 1000, 0, .05);
     ultimo = t;
     const humor = atualizarCores();
-    // recolhida e sem balão, o orbe anima a 30 fps; em repouso, 8 fps bastam
-    // (o orbe de 64 px mal se mexe — a CPU do renderer agradece)
+    // recolhida e sem balão, o orbe anima a 30 fps (o cap de 8 da era software-raster
+    // deixava o orbe do repouso visivelmente picotado — era o "poucos frames")
     const ocioso = !aberta && !balaoOcupado && !respondendo && !pensandoNarrador;
-    const fpsOcioso = emRepouso ? 8 : 30;
+    const fpsOcioso = 30;
     if (!ocioso || t - ultimoOrbe >= 1000 / fpsOcioso) {
       orbe.desenhar(humor, lim((t - (ultimoOrbe || t)) / 1000, 0, .1));
       jorgeIlha.desenhar(t);

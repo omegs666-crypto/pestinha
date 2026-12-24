@@ -34,8 +34,19 @@ button, select, textarea, input { font: inherit; color: inherit; }
   overflow: hidden; isolation: isolate;
   transition: border-radius .25s ease;
 }
-/* encostada no topo: notch do MacBook — colada na borda, arredondada só embaixo */
-.nucleo.topo { top: 0; }
+/* encostada no topo: notch do MacBook — colada na borda, arredondada só embaixo,
+   com fillet (cantos superiores côncavos) onde encontra a borda da tela */
+.nucleo.topo {
+  top: 0;
+  --fillet: 13px;
+  -webkit-mask:
+    radial-gradient(circle var(--fillet) at 0 0, transparent calc(var(--fillet) - .5px), #000 var(--fillet))
+      0 0 / var(--fillet) var(--fillet) no-repeat,
+    radial-gradient(circle var(--fillet) at 100% 0, transparent calc(var(--fillet) - .5px), #000 var(--fillet))
+      100% 0 / var(--fillet) var(--fillet) no-repeat,
+    linear-gradient(#000 0 0) var(--fillet) 0 / calc(100% - var(--fillet) * 2) var(--fillet) no-repeat,
+    linear-gradient(#000 0 0) 0 var(--fillet) / 100% calc(100% - var(--fillet)) no-repeat;
+}
 /* livre: flutua com cantos completos, afastada da borda */
 .nucleo.livre { top: 6px; }
 /* rodapé: ancorada na base da janela — o "modo escondido" do Coucou */
