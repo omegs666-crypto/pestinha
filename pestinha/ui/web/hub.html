@@ -13,6 +13,9 @@
   html, body { height: 100%; }
   body { margin: 0; background: var(--vidro, #000); color: var(--texto, #f2f3f5); }
   .pagina-hub { position: absolute; inset: 0; display: flex; padding: 14px; box-sizing: border-box; }
+  .hub-cab { display: flex; align-items: center; gap: 10px; }
+  .hub-cab > div { display: grid; gap: 3px; flex: 1; min-width: 0; }
+  #hub-fantasma { width: 56px; height: 56px; flex: none; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -20,12 +23,39 @@
   <div class="hub">
     <nav class="hub-lateral" id="hub-lateral" aria-label="Grupos do hub"></nav>
     <div class="hub-pagina">
-      <header class="hub-cab"><b id="hub-titulo">Hub</b><small id="hub-sub"></small></header>
+      <header class="hub-cab"><div><b id="hub-titulo">Hub</b><small id="hub-sub"></small></div><canvas id="hub-fantasma" width="112" height="112" title="O fantasma do Hub"></canvas></header>
       <div class="hub-lista" id="hub-lista"></div>
     </div>
   </div>
 </div>
+<script src="fantasma.js?v=2026-12-24-ghost"></script>
 <script src="hub.js?v=2026-12-24-janela"></script>
+<script>
+  /* Fantasma do Hub: uma cor por grupo e as animações do Coucou — respiração,
+     olhar que segue o mouse, quica e amasso (squish) no clique/troca de seção. */
+  (function () {
+    const CORES = { personas: '#c9a6ff', musica: '#7ee0a3', ilha: '#8fc2ff', dock: '#ffb08c',
+      jorge: '#ffe08c', abas: '#8ce6e0', nucleo: '#ff9ec2', historico: '#cfd6e4',
+      outras: '#b8f0c4', paginas: '#fcf8f2' };
+    const cv = document.getElementById('hub-fantasma'), ctx = cv.getContext('2d');
+    const fant = window.criarFantasma();
+    let est = 'idle', cor = CORES.paginas, lx = 0, ly = 0, timer = null;
+    function pulsar() { fant.impulso(.18, -.35); est = 'talking';
+      clearTimeout(timer); timer = setTimeout(() => { est = 'idle'; }, 900); }
+    window.hubFantasma = { escolher(id) { cor = CORES[id] || CORES.paginas; pulsar(); } };
+    document.addEventListener('mousemove', (e) => {
+      const r = cv.getBoundingClientRect();
+      lx = (e.clientX - (r.left + r.width / 2)) / r.width; ly = (e.clientY - (r.top + r.height / 2)) / r.height;
+    });
+    cv.addEventListener('click', () => { fant.impulso(.35, -.35); pulsar(); });
+    window.hubFantasma.escolher('paginas');
+    (function loop(t) {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      fant.desenhar(ctx, t, { w: 56, h: 56, estado: est, sono: 0, lookX: lx, lookY: ly, cor });
+      requestAnimationFrame(loop);
+    })(performance.now());
+  })();
+</script>
 <script>
   new QWebChannel(qt.webChannelTransport, function (canal) {
     const ponte = canal.objects.ponte;

@@ -270,7 +270,7 @@
       const b = el('button', grupo === g.id ? 'ativo' : '');
       b.type = 'button';
       b.append(el('b', '', g.nome), el('small', '', (g.id === 'nucleo' || g.id === 'historico') ? 'agente' : `${ativas}/${interruptores.length} ativas`));
-      b.addEventListener('click', () => { grupo = g.id; pintar(); });
+      b.addEventListener('click', () => { grupo = g.id; if (window.hubFantasma) window.hubFantasma.escolher(g.id); pintar(); });
       return b;
     }));
   }
