@@ -181,19 +181,24 @@ body > .pagina-hub .hub-pagina { flex: 1; min-width: 0; overflow-y: auto; paddin
 /* banner de boas-vindas com o trio de fantasmas */
 .hub-hero {
   position: relative; display: flex; align-items: flex-end; justify-content: space-between;
-  min-height: 148px; margin-bottom: 18px; padding: 24px 26px 0; overflow: hidden;
+  min-height: 168px; margin-bottom: 18px; padding: 24px 26px 0; overflow: hidden;
   border-radius: 18px; border: 1px solid rgba(255,255,255,.06);
-  background: linear-gradient(115deg, #141416 0%, #201811 52%, #3a2512 100%);
+  background: #020203;
 }
+/* dois canvas sobrepostos (estilo hero.ts do Coucou): fundo + elenco andando */
+.hub-hero canvas.hero-back, .hub-hero canvas.hero-troupe {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+}
+.hub-hero canvas.hero-troupe { cursor: pointer; }
+.hub-hero-txt { position: relative; z-index: 1; pointer-events: none; }
 .hub-hero-txt b { display: block; font-size: 25px; font-weight: 700; }
 .hub-hero-txt small { display: block; margin: 7px 0 14px; color: #9a9aa4; font-size: 12.5px; }
 #hub-cta {
   margin-bottom: 18px; padding: 9px 16px; border: 0; border-radius: 10px;
   background: #ff9d4d; color: #1c130a; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  pointer-events: auto;
 }
 #hub-cta:hover { background: #ffab66; }
-.hub-ghosts { display: flex; align-items: flex-end; gap: 16px; }
-.hub-ghosts canvas { width: 48px; height: 48px; cursor: pointer; }
 /* conteúdo bem espaçado */
 body > .pagina-hub .hub-cab { margin: 4px 2px 14px; }
 body > .pagina-hub .hub-lista { display: flex; flex-direction: column; gap: 12px; }
