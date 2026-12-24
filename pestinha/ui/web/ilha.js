@@ -64,9 +64,9 @@
   function aplicarForma() {
     nucleo.style.width = mola.w.toFixed(1) + 'px';
     nucleo.style.height = mola.h.toFixed(1) + 'px';
-    nucleo.style.borderRadius = modoTopo
-      ? `0 0 ${mola.r.toFixed(1)}px ${mola.r.toFixed(1)}px`   // topo: cantos de cima retos — o ombro côncavo faz a junção
-      : mola.r.toFixed(1) + 'px';
+    const rr = mola.r.toFixed(1) + 'px';
+    // topo/rodapé: o canto que encosta na borda da tela fica reto — o ombro côncavo faz a junção
+    nucleo.style.borderRadius = modoTopo ? `0 0 ${rr} ${rr}` : modoRodape ? `${rr} ${rr} 0 0` : rr;
     posicionarBalao();              // o card acompanha a cápsula durante a mola e o arrasto
   }
 
@@ -104,11 +104,13 @@
     if (!ponte) return;
     // região clicável só um pouco maior que a cápsula (sem a "caixa invisível" que capturava o mouse ao redor)
     const folga = 2, recuo = 6, largura = document.documentElement.clientWidth;
-    let x = (largura - w) / 2 - folga;
-    // notch: encostada no topo, a cápsula encosta na borda mesma; livre fica recuada 6 px
-    let y = modoRodape ? document.documentElement.clientHeight - h - recuo - folga
+    // notch: encostada no topo/rodapé, a cápsula encosta na borda mesma; livre fica recuada 6 px.
+    // Os ombros côncavos (--fillet) ficam fora da pílula: entram na região, senão a janela os corta.
+    const ombro = (modoTopo || modoRodape) ? parseFloat(getComputedStyle(nucleo).getPropertyValue('--fillet')) || 0 : 0;
+    let x = (largura - w) / 2 - folga - ombro;
+    let y = modoRodape ? document.documentElement.clientHeight - h - folga
          : modoTopo ? -folga : recuo - folga;
-    let direita = x + w + folga * 2, base = y + h + folga * 2;
+    let direita = x + w + folga * 2 + ombro * 2, base = y + h + folga * 2;
     const balao = $('#balao');
     if (balao && balao.classList.contains('ativo')) {
       posicionarBalao();                                  // mede o card já no lugar certo

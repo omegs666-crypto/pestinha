@@ -47,3 +47,10 @@ pintarem fora da caixa, o `overflow:hidden` saiu do `.nucleo` e foi para um
 wrapper `.recorte` (absolute inset 0, border-radius inherit) que envolve todos
 os filhos — o corte interno fica idêntico. Visíveis sempre que `.nucleo.topo`
 (inclusive repouso — a silhueta de notch é persistente).
+
+## Ombros persistentes + rodapé
+- Causa de "aparece por frames": `definir_regiao` recorta a janela em pílula±2px;
+  os ombros (fora da pílula) eram cortados. `informarRegiao` agora soma `--fillet`
+  de cada lado em topo/rodapé.
+- Rodapé espelhado: `.nucleo.rodape` colada em `bottom:0`, cantos de baixo retos,
+  ombros ancorados embaixo (gradiente espelhado), contorno da aura recortado.
