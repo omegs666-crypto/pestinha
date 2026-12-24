@@ -8,3 +8,10 @@ Ao fechar, o corpo ia direto ao tamanho pequeno e a animação ampliava de ~8x a
 Fechar espelha abrir: o corpo permanece no tamanho grande e ENCOLHE por
 `transform: scale(1) -> scale(alvo/de)` (compositor, sem layout por quadro); ao
 terminar aplica o tamanho real e solta a animação no mesmo instante. Abrir segue igual.
+
+## Revisão: recorte em vez de escala
+Escalar deformava o conteúdo (orbe achatado, ombros do notch gigantes). Agora
+`moverPara` anima `clip-path: inset(... round r)`: o corpo fica no maior dos dois
+tamanhos e só o recorte vai de um formato ao outro; ao fim aplica o tamanho real.
+Conteúdo nunca é esticado. Ombros somem durante o movimento (classe `animando`).
+Verificado com capturas reais da janela (abrir e fechar).
