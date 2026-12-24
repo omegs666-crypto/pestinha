@@ -65,10 +65,10 @@
     nucleo.style.width = mola.w.toFixed(1) + 'px';
     nucleo.style.height = mola.h.toFixed(1) + 'px';
     // encostada no topo: cantos de cima retos — quem liga a pílula na borda é o fillet
-    // dos ombros (.notch-asa/.notch-filete); solta ou no rodapé, 4 cantos arredondados
+    // côncavo (.notch-filete) colado fora de cada canto; solta ou no rodapé, 4 cantos arredondados
     const r = mola.r.toFixed(1) + 'px';
     nucleo.style.borderRadius = modoTopo ? `0 0 ${r} ${r}` : r;
-    // os ombros do notch acompanham as laterais da pílula (a faixa segue até a borda da janela)
+    // os filetes do notch acompanham as laterais da pílula
     const nx = (document.documentElement.clientWidth - mola.w) / 2;
     nucleo.parentElement.style.setProperty('--nx', nx.toFixed(1) + 'px');
     nucleo.parentElement.style.setProperty('--nr', (nx + mola.w).toFixed(1) + 'px');

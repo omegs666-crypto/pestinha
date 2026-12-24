@@ -35,9 +35,9 @@ button, select, textarea, input { font: inherit; color: inherit; }
   display: none; pointer-events: none; }
 .palco:has(> .nucleo.topo:not(.repouso)) .notch-filete { display: block; }
 .notch-filete.esq { left: calc(var(--nx, 0px) - var(--fr));
-  background: radial-gradient(circle var(--fr) at 100% 100%, var(--vidro) calc(var(--fr) - .5px), transparent var(--fr)); }
+  background: radial-gradient(circle var(--fr) at 100% 0, var(--vidro) calc(var(--fr) - .5px), transparent var(--fr)); }
 .notch-filete.dir { left: var(--nr, 100%);
-  background: radial-gradient(circle var(--fr) at 0 100%, var(--vidro) calc(var(--fr) - .5px), transparent var(--fr)); }
+  background: radial-gradient(circle var(--fr) at 0 0, var(--vidro) calc(var(--fr) - .5px), transparent var(--fr)); }
 .nucleo {
   position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
   width: 380px; height: 46px; border-radius: 23px;
