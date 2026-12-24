@@ -181,3 +181,15 @@ A ilha deve crescer para cima/em card, não em largura.
 | J2 | **Largura máxima**: limite fixo para a pílula; texto longo cresce em altura ou recebe rolagem | Alto | Baixo | `max-width` no modo balão da WebView |
 | J3 | **Orbe mínimo em repouso**: fechada, a ilha vira só o orbe redondo (como na foto do usuário), expandindo sob demanda | Médio | Médio | O estado compacta já existe; falta a transição para "só orbe" |
 | J4 | **Ilha vertical**: opção de dock lateral estreito em vez de pílula horizontal | Médio | Alto | Relacionado a H3 |
+
+## K. Pestinha ↔ Devin (pedido do usuário, 2026-12-24 — CONFIRMADO, ele quer)
+
+Pedido: mandar prompt pelo chat do Pestinha e receber a resposta do Devin lá,
+em streaming, como uma conversa. Obs.: não dá para injetar mensagem numa sessão
+do Devin já aberta — será uma sessão nova (mesma conta/modelos/workspace).
+
+| # | Ideia | Impacto | Esforço | Notas |
+|---|-------|---------|---------|-------|
+| K1 | **Cliente ACP**: subprocesso `devin acp` (JSON-RPC stdio) — `initialize` → `session/new` → `session/prompt`; respostas chegam em `session/update` (streaming) | Alto | Médio | Protocolo aberto (agentclientprotocol.com), mesmo usado por Zed/JetBrains. Flags: `--permission-mode`, `--model` |
+| K2 | **Atalho simples**: `devin -p "prompt"` por mensagem, com `-r <sessão>` para continuidade entre chamadas | Médio | Baixo | Prova de conceito rápida; sem streaming, cold start por mensagem, `--respect-workspace-trust false` se reclamar |
+| K3 | **"Perguntar ao Devin" no chat do Jorge**: botão/comando que roteia a mensagem para a sessão Devin e renderiza a resposta no balão | Alto | Médio | UI depende do HUD redesenhado pelo usuário |

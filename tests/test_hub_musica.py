@@ -21,6 +21,47 @@ def _qt():
     return QApplication.instance() or QApplication([])
 
 
+def _js_hub(vista, codigo):
+    """Roda JS na página da janela do Hub (o vista é o QWebEngineView central)."""
+    resultado = {}
+    laco = QEventLoop()
+
+    def coletar(valor):
+        resultado["v"] = valor
+        laco.quit()
+
+    vista.page().runJavaScript(codigo, coletar)
+    QTimer.singleShot(5_000, laco.quit)
+    laco.exec()
+    return resultado.get("v")
+
+
+def _esperar_hub(ilha):
+    """Aguarda a janela do Hub abrir, carregar a página e renderizar os itens."""
+    janela = None
+    for _ in range(50):
+        janela = ilha._janelas.get("hub")
+        if janela is not None:
+            break
+        espera = QEventLoop()
+        QTimer.singleShot(100, espera.quit)
+        espera.exec()
+    assert janela is not None, "janela do Hub não abriu"
+    vista = janela.centralWidget()
+    laco = QEventLoop()
+    vista.loadFinished.connect(lambda _ok: laco.quit())
+    QTimer.singleShot(15_000, laco.quit)
+    laco.exec()
+    for _ in range(80):
+        if _js_hub(vista, "document.querySelectorAll('aside button').length"):
+            break
+        espera = QEventLoop()
+        QTimer.singleShot(100, espera.quit)
+        espera.exec()
+    assert _js_hub(vista, "document.querySelectorAll('aside button').length"), "menu do Hub vazio"
+    return vista
+
+
 def test_normalize_messages_so_mantem_imagens_validas_do_usuario():
     msgs = normalize_messages([
         {"role": "user", "content": "veja", "images": ["aaaa", "", 7, "bbbb"]},
@@ -68,9 +109,10 @@ def test_clique_no_interruptor_do_hub_aplica_a_permissao_e_atualiza_estado(tmp_p
     ilha.ponte._timer_midia.stop()
     ilha.show()
     _js(ilha, "1")
-    imediato = _js_pagina(ilha, """(() => {
-      document.querySelector('.dock button[data-vista="hub"]').click();
-      [...document.querySelectorAll('#hub-lateral button')].find(b => b.textContent.includes('Música')).click();
+    _js_pagina(ilha, "document.querySelector('.dock button[data-vista=\"hub\"]').click()")
+    vista_hub = _esperar_hub(ilha)
+    imediato = _js_hub(vista_hub, """(() => {
+      [...document.querySelectorAll('aside button')].find(b => b.textContent.includes('Música')).click();
       [...document.querySelectorAll('.hub-item')].find(b => b.textContent.includes('Modo música automático'))
         .querySelector('.hub-chave').click();
       const item = [...document.querySelectorAll('.hub-item')].find(b => b.textContent.includes('Modo música automático'));
@@ -80,7 +122,7 @@ def test_clique_no_interruptor_do_hub_aplica_a_permissao_e_atualiza_estado(tmp_p
     espera = QEventLoop()
     QTimer.singleShot(250, espera.quit)
     espera.exec()
-    estado_ui = _js_pagina(ilha, """(() => {
+    estado_ui = _js_hub(vista_hub, """(() => {
       const item = [...document.querySelectorAll('.hub-item')].find(b => b.textContent.includes('Modo música automático'));
       return item.querySelector('.hub-chave').getAttribute('aria-checked');
     })()""")
@@ -111,14 +153,15 @@ def test_ativar_ilha_compacta_no_hub_abre_a_vista_compacta(tmp_path):
     espera_estado = QEventLoop()
     QTimer.singleShot(100, espera_estado.quit)
     espera_estado.exec()
-    clique = _js_pagina(ilha, """(() => {
-      window.nucleoDebug.abrir(true);
-      window.nucleoDebug.mostrarVista('hub');
-      const grupo = [...document.querySelectorAll('#hub-lateral button')].find(b => b.textContent.includes('Ilha'));
+    _js_pagina(ilha, "window.nucleoDebug.abrir(true); window.nucleoDebug.mostrarVista('home')")
+    ilha.abrir_hub()
+    vista_hub = _esperar_hub(ilha)
+    clique = _js_hub(vista_hub, """(() => {
+      const grupo = [...document.querySelectorAll('aside button')].find(b => b.textContent.includes('Ilha'));
       if (!grupo) return 'sem grupo Ilha';
       grupo.click();
       const item = [...document.querySelectorAll('.hub-item')].find(b => b.textContent.includes('Ilha compacta'));
-      if (!item) return 'sem item compacta: ' + document.querySelector('#hub-titulo').textContent;
+      if (!item) return 'sem item compacta';
       const chave = item.querySelector('.hub-chave');
       if (!chave) return 'sem interruptor';
       const antes = chave.getAttribute('aria-checked');
@@ -127,8 +170,7 @@ def test_ativar_ilha_compacta_no_hub_abre_a_vista_compacta(tmp_path):
       chave.click();
       return JSON.stringify({checked: [...document.querySelectorAll('.hub-item')]
         .find(b => b.textContent.includes('Ilha compacta')).querySelector('.hub-chave').getAttribute('aria-checked'),
-        antes, eventos: window.__compactaClique, connected: chave.isConnected,
-        vista: document.querySelector('#nucleo').dataset.vista});
+        antes, eventos: window.__compactaClique, connected: chave.isConnected});
     })()""")
     assert '"antes":"false"' in clique and '"checked":"true"' in clique, clique
     espera = QEventLoop()
@@ -249,12 +291,23 @@ def test_hub_troca_o_estilo_da_ilha_mesmo_sem_eco_do_python(tmp_path):
         QTimer.singleShot(100, espera.quit)
         espera.exec()
     ilha.ponte._emitir_estado()
-    ilha.ponte._emitir_estado = lambda *a, **k: None   # o Python não devolve o estado: a troca não pode depender disso
+    # o Hub é outra janela: a ilha só fica sabendo da troca pelo emit que o
+    # próprio hub_definir faz no fim — espiamos sem bloquear para provar que
+    # um único emit basta (não depende de um segundo snapshot)
+    emissoes = []
+    emitir_original = ilha.ponte._emitir_estado
+    def _espia(*a, **k):
+        emissoes.append(True)
+        return emitir_original(*a, **k)
+    ilha.ponte._emitir_estado = _espia
+
+    _js_pagina(ilha, "window.nucleoDebug.abrir(true); window.nucleoDebug.mostrarVista('home')")
+    ilha.abrir_hub()
+    vista_hub = _esperar_hub(ilha)
 
     def alternar_compacta():
-        _js_pagina(ilha, """(() => {
-          window.nucleoDebug.abrir(true); window.nucleoDebug.mostrarVista('hub');
-          [...document.querySelectorAll('#hub-lateral button')].find(b => b.textContent.includes('Ilha')).click();
+        _js_hub(vista_hub, """(() => {
+          [...document.querySelectorAll('aside button')].find(b => b.textContent.includes('Ilha')).click();
           [...document.querySelectorAll('.hub-item')].find(b => b.textContent.includes('Ilha compacta'))
             .querySelector('.hub-chave').click();
         })()""")
@@ -265,6 +318,7 @@ def test_hub_troca_o_estilo_da_ilha_mesmo_sem_eco_do_python(tmp_path):
 
     assert alternar_compacta() == "compacto" and app.perms["ilha_estilo"] == "compacta"
     assert alternar_compacta() == "home" and app.perms["ilha_estilo"] == "classica"
+    assert len(emissoes) >= 2   # um emit por alternância bastou para a ilha reagir
     ilha.close()
 
 

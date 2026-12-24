@@ -282,6 +282,70 @@
     paginas:   ['#fcf8f2', '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'],
   };
 
+  // Chip colorido por item de configuração — cada função ganha cara própria
+  const ICONE_CHAVE = {
+    ativo: ['#5ee9b5', '<path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/>'],
+    inicio_windows: ['#86a5ff', '<rect x="4" y="4" width="16" height="12" rx="2"/><path d="M9 20h6"/>'],
+    travessuras: ['#f7b32b', '<path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>'],
+    memes: ['#ffb08c', '<circle cx="12" cy="12" r="8"/><path d="M8.5 14.2c1 1.5 2.2 2.2 3.5 2.2s2.5-.7 3.5-2.2"/><path d="M9 10h.01M15 10h.01"/>'],
+    fotos: ['#7ee0a3', '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M4.5 17l4.5-4 3 3 3.5-3.5 4 4"/>'],
+    bilhetes: ['#ffe08c', '<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8.5 9h7M8.5 13h5"/>'],
+    cutucar: ['#8fc2ff', '<path d="M6.5 3.5 18 12.5l-5.3.7 3.5 5.8-2.8 1.7-3.4-5.8-3.5 4z"/>'],
+    carinho: ['#ff9ec2', '<path d="M12 20.5C7 16 3.4 12.8 3.4 8.9 3.4 6.3 5.4 4.5 7.7 4.5c1.6 0 3.2.9 4.3 2.5 1.1-1.6 2.7-2.5 4.3-2.5 2.3 0 4.3 1.8 4.3 4.4 0 3.9-3.6 7.1-8.6 11.6z"/>'],
+    arrastar: ['#cfd6e4', '<path d="M12 3v18M3 12h18"/><path d="M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>'],
+    pousar_janelas: ['#8ce6e0', '<rect x="4" y="5" width="16" height="13" rx="2"/><path d="M4 9.5h16"/><path d="M6.7 7.3h.01M9.5 7.3h.01"/>'],
+    ilha_midia: ['#7ee0a3', '<rect x="3" y="6" width="18" height="12" rx="3"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor" stroke="none"/>'],
+    ilha_musica_auto: ['#f7b32b', '<path d="M13 3 5.5 13.5h4.7L9 21l8.5-10.5h-4.7z"/>'],
+    letras_online: ['#c9a6ff', '<path d="M5 6.5h14M5 10.5h10M5 14.5h14M5 18.5h7"/>'],
+    ilha_estilo: ['#8fc2ff', '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18"/>'],
+    ilha_mascote: ['#ffe08c', '<path d="M6 20v-9.5a6 6 0 0 1 12 0V20l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5z"/><circle cx="10" cy="10.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="14" cy="10.5" r="1.1" fill="currentColor" stroke="none"/>'],
+    ilha_relogio: ['#cfd6e4', '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3.5 2"/>'],
+    ilha_ocultar_sozinha: ['#cfd6e4', '<path d="M4 4l16 16M6.4 6.9C4.2 8.3 2.7 10.3 2 12c1.2 3.1 5.2 7 10 7 1.6 0 3.1-.4 4.4-1M9.7 5.3A9.4 9.4 0 0 1 12 5c4.8 0 8.8 3.9 10 7-.5 1.4-1.6 3-3.1 4.2"/><path d="M9.5 12a2.5 2.5 0 0 0 4 2"/>'],
+    escuta_jorge: ['#ffe08c', '<rect x="9" y="3" width="6" height="10" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>'],
+    jorge_visao: ['#8fc2ff', '<path d="M2.5 12C3.8 8.7 7.6 5.5 12 5.5s8.2 3.2 9.5 6.5c-1.3 3.3-5.1 6.5-9.5 6.5S3.8 15.3 2.5 12z"/><circle cx="12" cy="12" r="3"/>'],
+    clipboard_historico: ['#b8f0c4', '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4a3 3 0 0 1 6 0M9 11h6M9 15h4"/>'],
+  };
+  const ICONE_ABA = {
+    musica: ['#7ee0a3', '<path d="M9 18V6l10-2v11"/><circle cx="7" cy="18" r="2.2"/><circle cx="17" cy="15" r="2.2"/>'],
+    busca: ['#8fc2ff', '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>'],
+    ia: ['#c9a6ff', '<path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"/>'],
+    calendario: ['#ffb08c', '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>'],
+    notas: ['#ffe08c', '<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8.5 9h7M8.5 13h5"/>'],
+    prateleira: ['#e07950', '<path d="M4 13l2.5-8h11L20 13"/><path d="M4 13h16v6H4z"/><path d="M9 16h6"/>'],
+    wallpapers: ['#b8f0c4', '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M4.5 17l4.5-4 3 3 3.5-3.5 4 4"/>'],
+    clipboard: ['#b8f0c4', '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4a3 3 0 0 1 6 0M9 11h6M9 15h4"/>'],
+    controles: ['#8ce6e0', '<path d="M4 8h10M18 8h2M4 16h4M12 16h8"/><circle cx="16" cy="8" r="2"/><circle cx="10" cy="16" r="2"/>'],
+    tempo: ['#cfd6e4', '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3.5 2"/>'],
+    tarefas: ['#ff9ec2', '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>'],
+    ferramentas: ['#f7b32b', '<path d="M14.5 4a4.5 4.5 0 0 0-5.9 5.9L4 14.5V20h5.5l4.6-4.6A4.5 4.5 0 0 0 20 9.5l-3 3-3-3z"/>'],
+    notificacoes: ['#ff5a6e', '<path d="M12 4a6 6 0 0 1 6 6c0 4 1.5 5.5 1.5 5.5h-15S6 14 6 10a6 6 0 0 1 6-6z"/><path d="M10 19a2 2 0 0 0 4 0"/>'],
+  };
+  // seções internas de cada aba — os itens deixam de ser uma lista só
+  const SECAO_CHAVE = {
+    ativo: 'Sessão', inicio_windows: 'Sessão',
+    travessuras: 'Travessuras', memes: 'Travessuras', fotos: 'Travessuras', bilhetes: 'Travessuras',
+    cutucar: 'Interação', carinho: 'Interação', arrastar: 'Interação', pousar_janelas: 'Interação',
+  };
+  const SECAO_PADRAO = {
+    musica: 'No Spotify', ilha: 'Aparência e comportamento', jorge: 'Chat e escuta',
+    abas: 'Funções na faixa de ícones', outras: 'No seu PC',
+  };
+  const GLIFO_PATA = '<circle cx="7" cy="9" r="1.8"/><circle cx="12" cy="7.5" r="1.8"/><circle cx="17" cy="9" r="1.8"/><path d="M12 11.5c-2.8 0-5 2.2-5 4.3 0 1.6 1.3 2.7 3 2.7.9 0 1.6-.4 2-.4s1.1.4 2 .4c1.7 0 3-1.1 3-2.7 0-2.1-2.2-4.3-5-4.3z"/>';
+  const GLIFO_CHAVEIRO = '<path d="M14.5 4a4.5 4.5 0 0 0-5.9 5.9L4 14.5V20h5.5l4.6-4.6A4.5 4.5 0 0 0 20 9.5l-3 3-3-3z"/>';
+  function iconeChip(cor, glifo) {
+    const ico = el('span', 'hub-ico');
+    ico.style.background = cor + '26'; ico.style.color = cor;
+    ico.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${glifo}</svg>`;
+    return ico;
+  }
+  function iconePara(item, g) {
+    const base = item.chave && item.chave.startsWith('aba:')
+      ? ICONE_ABA[item.chave.slice(4)]
+      : ICONE_CHAVE[item.chave];
+    const [cor, glifo] = base || ICONES[g.id] || ICONES.paginas;
+    return iconeChip(cor, glifo);
+  }
+
   function pintarLateral() {
     const lateral = $('#hub-lateral');
     lateral.replaceChildren(...GRUPOS.map(g => {
@@ -335,26 +399,38 @@
       pintarInicio();
       return;
     }
-    lista.replaceChildren(...g.itens.map(item => {
-      if (item.tipo === 'pet') return linhaPersonagem(item);
-      if (item.tipo === 'pessoa') return linhaPessoa(item);
-      const ligado = item.ligado(estado);
-      const bloqueada = !!item.depende && !estado[item.depende];
-      const linha = el('div', 'hub-item' + (ligado ? ' ligado' : '') + (bloqueada ? ' bloqueado' : ''));
-      const texto = el('div', 'hub-item-texto');
-      const titulo = el('div', 'hub-item-titulo');
-      titulo.append(el('b', '', item.titulo), el('span', 'hub-estado' + (ligado ? ' on' : ''), ligado ? 'Ativa' : 'Desligada'));
-      texto.append(titulo, el('small', '', item.desc));
-      const chave = el('button', 'hub-chave');
-      chave.type = 'button';
-      chave.setAttribute('role', 'switch');
-      chave.setAttribute('aria-checked', String(ligado));
-      chave.setAttribute('aria-label', item.titulo);
-      chave.disabled = bloqueada;
-      chave.addEventListener('click', () => alternar(item));
-      linha.append(texto, chave);
-      return linha;
-    }));
+    // itens agrupados por seção + chip de ícone: cada função mostra o que é
+    const secoes = new Map();
+    for (const item of g.itens) {
+      const s = item.tipo ? 'Os dois' : (SECAO_CHAVE[item.chave] || SECAO_PADRAO[g.id] || '');
+      if (!secoes.has(s)) secoes.set(s, []);
+      secoes.get(s).push(item);
+    }
+    const linhas = [];
+    for (const [secao, itensSecao] of secoes) {
+      if (secao) linhas.push(el('b', 'hub-secao', secao));
+      for (const item of itensSecao) {
+        if (item.tipo === 'pet') { linhas.push(linhaPersonagem(item)); continue; }
+        if (item.tipo === 'pessoa') { linhas.push(linhaPessoa(item)); continue; }
+        const ligado = item.ligado(estado);
+        const bloqueada = !!item.depende && !estado[item.depende];
+        const linha = el('div', 'hub-item' + (ligado ? ' ligado' : '') + (bloqueada ? ' bloqueado' : ''));
+        const texto = el('div', 'hub-item-texto');
+        const titulo = el('div', 'hub-item-titulo');
+        titulo.append(el('b', '', item.titulo), el('span', 'hub-estado' + (ligado ? ' on' : ''), ligado ? 'Ativa' : 'Desligada'));
+        texto.append(titulo, el('small', '', item.desc));
+        const chave = el('button', 'hub-chave');
+        chave.type = 'button';
+        chave.setAttribute('role', 'switch');
+        chave.setAttribute('aria-checked', String(ligado));
+        chave.setAttribute('aria-label', item.titulo);
+        chave.disabled = bloqueada;
+        chave.addEventListener('click', () => alternar(item));
+        linha.append(iconePara(item, g), texto, chave);
+        linhas.push(linha);
+      }
+    }
+    lista.replaceChildren(...linhas);
     pintarInicio();
   }
 
@@ -712,7 +788,7 @@
         pintar();
       },
     });
-    linha.append(texto, menu);
+    linha.append(iconeChip('#8e939c', GLIFO_CHAVEIRO), texto, menu);
     return linha;
   }
 
@@ -760,7 +836,8 @@
       bt.addEventListener('click', () => b.acao());
       botoes.append(bt);
     });
-    linha.append(texto, botoes);
+    const glifo = item.chave === 'jorge' ? ICONES.jorge[1] : GLIFO_PATA;
+    linha.append(iconeChip(item.chave === 'jorge' ? '#ffe08c' : '#fcf8f2', glifo), texto, botoes);
     return linha;
   }
 
@@ -778,7 +855,7 @@
         pintar();
       },
     });
-    linha.append(texto, menu);
+    linha.append(iconeChip('#c9a6ff', GLIFO_PATA), texto, menu);
     return linha;
   }
 

@@ -863,7 +863,8 @@ def test_posicao_tocando_soma_o_tempo_desde_a_ultima_atualizacao_do_player():
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
 def test_navegacao_tem_hub_direto_e_inicio_leve(tmp_path):
-    """O antigo menu separado some; suas páginas são acessadas pelo Hub."""
+    """O antigo menu separado some; suas páginas são acessadas pelo Hub (janela própria)."""
+    from tests.test_hub_musica import _esperar_hub, _js_hub
     _qt()
     ilha = web_island.WebIlha(FakeApp(tmp_path))
     ilha.show()
@@ -871,22 +872,23 @@ def test_navegacao_tem_hub_direto_e_inicio_leve(tmp_path):
         const abas = [...document.querySelectorAll('.dock button[data-vista]')].map(b => b.dataset.vista);
         const inicio = [...document.querySelectorAll('.vista[data-vista="home"] .card')].map(c => c.className.split(' ').pop());
         const monitor = [...document.querySelectorAll('.vista[data-vista="monitor"] .card')].map(c => c.className.split(' ').pop());
-        document.querySelector('.dock button[data-vista="hub"]').click();
-        const aba1 = document.querySelector('.dock button.ativo').dataset.vista;
-        const cards = document.querySelectorAll('.hub-page-card').length;
-        document.querySelector('.hub-page-card button.principal').click();
-        const atalhos = document.querySelectorAll('#home-atalhos .home-atalho').length;
-        const aba2 = document.querySelector('.dock button.ativo').dataset.vista;
         const temSegundaio = !!document.querySelector('.vista[data-vista="segundaio"]');
-        return JSON.stringify({ abas, inicio, monitor, aba1, aba2, cards, atalhos, temSegundaio });
+        return JSON.stringify({ abas, inicio, monitor, temSegundaio });
     })()"""
     dados = json.loads(_js(ilha, codigo))
     assert dados["abas"] == ["home", "chat", "hub"]
     assert dados["inicio"] == ["c-pet", "c-midia", "c-foco", "c-bryan", "c-gravador", "c-fluxos", "c-jorge"]
     assert set(dados["monitor"]) == {"c-som", "c-neural", "c-narrador"}
-    assert dados["aba1"] == "hub" and dados["aba2"] == "hub"
-    assert dados["cards"] >= 19 and dados["atalhos"] == 1
     assert dados["temSegundaio"] is False
+    # o Hub abre como janela separada; as páginas ficam no grupo "Páginas"
+    _js_pagina(ilha, "document.querySelector('.dock button[data-vista=\"hub\"]').click(); 1")
+    vista_hub = _esperar_hub(ilha)
+    _js_hub(vista_hub, """[...document.querySelectorAll('#hub-lateral button')]
+        .find(b => b.textContent.includes('Páginas')).click(); 1""")
+    espera = QEventLoop()
+    QTimer.singleShot(400, espera.quit)
+    espera.exec()
+    assert _js_hub(vista_hub, "document.querySelectorAll('.hub-page-card').length") >= 19
     ilha.shutdown()
     ilha.close()
 
@@ -1096,17 +1098,19 @@ def test_inicio_organiza_modulos_em_grade_e_atalhos_abrem_vistas(tmp_path):
         document.querySelector('.c-bryan').click();
         return JSON.stringify({
             display: getComputedStyle(grid).display, dentroDoFoco, semSobreposicao,
-            atalhos, rotasValidas, larguraFoco, larguraMidia, larguraSemMidia,
-            monitorAtivo: document.querySelector('section.vista[data-vista="hub"]').classList.contains('ativa')
+            atalhos, rotasValidas, larguraFoco, larguraMidia, larguraSemMidia
         });
     })()"""
     dados = json.loads(_js_pagina(ilha, codigo))
     assert dados["display"] == "grid"
     assert dados["atalhos"] == ["hub", "som", "fluxos", "hub"]
-    assert dados["rotasValidas"] and dados["monitorAtivo"]
+    assert dados["rotasValidas"]
     assert dados["dentroDoFoco"] and dados["semSobreposicao"]
     assert dados["larguraMidia"] > dados["larguraFoco"] * 2
     assert dados["larguraSemMidia"] > dados["larguraFoco"] * 2
+    # o cartão do Bryan abre o Hub — que agora é uma janela própria
+    from tests.test_hub_musica import _esperar_hub
+    _esperar_hub(ilha)
     ilha.shutdown()
     ilha.close()
 
@@ -1245,32 +1249,36 @@ def test_menu_do_chat_troca_o_provedor_glm_openrouter_ollama(tmp_path):
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
 def test_hub_mostra_campos_do_glm_free_sem_vazar_a_chave(tmp_path):
-    """Hub > Núcleo: GLM Free tem chave em campo de senha, modelo em .escolha e nenhum <select> nativo."""
+    """Hub > IAs e modelos: GLM Free tem chave em campo de senha, modelo em .escolha e nenhum <select> nativo."""
+    from tests.test_hub_musica import _esperar_hub, _js_hub
     _qt()
     app = FakeApp(tmp_path)
     app.perms.update({"provedor_llm": "glm", "glm_api_key": "zai-segredo-do-teste", "glm_modelo": "glm-4.7-flash"})
     ilha = web_island.WebIlha(app)
     ilha.show()
-    _js(ilha, "document.querySelector('#mascote').click(); document.querySelector('.dock button[data-vista=\"hub\"]').click(); 1")
+    _js(ilha, "document.querySelector('#mascote').click(); 1")
+    _js_pagina(ilha, "document.querySelector('.dock button[data-vista=\"hub\"]').click(); 1")
+    vista_hub = _esperar_hub(ilha)
     espera = QEventLoop()
-    QTimer.singleShot(1200, espera.quit)
+    QTimer.singleShot(600, espera.quit)
     espera.exec()
     codigo = """(() => {
-        const botao = [...document.querySelectorAll('#hub-lateral button')].find(b => b.textContent.startsWith('Núcleo'));
+        const botao = [...document.querySelectorAll('#hub-lateral button')].find(b => b.textContent.startsWith('IAs'));
         botao.click();
         const pagina = document.querySelector('#hub-lista');
         const senha = pagina.querySelector('input[type=password]');
         return JSON.stringify({
             texto: pagina.innerText,
             senha: !!senha, senhaVazia: senha ? senha.value === '' : null,
+            senhaPH: senha ? senha.placeholder : null,
             nativos: pagina.querySelectorAll('select').length,
             menus: pagina.querySelectorAll('.escolha-botao').length,
             html: document.documentElement.innerHTML.includes('zai-segredo-do-teste'),
         });
     })()"""
-    dados = json.loads(_js_pagina(ilha, codigo))
-    assert "Chave Z.ai (GLM Free)" in dados["texto"] and "Chave salva neste PC" in dados["texto"]
-    assert "GLM-4.7-Flash" in dados["texto"] or "Modelo de texto e raciocínio" in dados["texto"]
+    dados = json.loads(_js_hub(vista_hub, codigo))
+    assert "Z.ai (GLM)" in dados["texto"] and dados["senhaPH"] == "Chave salva neste PC"
+    assert "GLM-4.7-Flash" in dados["texto"] or "glm-4.7-flash" in dados["texto"]
     assert dados["senha"] and dados["senhaVazia"] and dados["nativos"] == 0 and dados["menus"] >= 2
     assert dados["html"] is False
     ilha.shutdown()

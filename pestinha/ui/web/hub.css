@@ -242,3 +242,7 @@ body > .pagina-hub .hub-lista { display: flex; flex-direction: column; gap: 12px
 .prov-sub { display: block; color: #71717c; font-size: 11px; margin: -2px 0 8px 18px; }
 .prov-modelos { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px 18px; }
 .prov-modelos i { font-style: normal; padding: 3px 9px; border-radius: 999px; background: #1b1b20; color: #b9b9c2; font-size: 11px; }
+
+/* ícone + texto na linha de configuração */
+.hub-item > .hub-ico { flex: none; }
+.hub-item > .hub-ico ~ .hub-item-texto { flex: 1; }
