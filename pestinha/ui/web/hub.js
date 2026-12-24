@@ -262,6 +262,21 @@
     }));
   }
 
+  // Um quadrado colorido por grupo (padrão Coucou: chip arredondado + glifo),
+  // cor combinando com a do fantasma do grupo no banner.
+  const ICONES = {
+    personas:  ['#c9a6ff', '<circle cx="9" cy="8" r="3"/><path d="M3.5 19c0-3.5 2.5-5.5 5.5-5.5s5.5 2 5.5 5.5"/><circle cx="16.5" cy="9" r="2"/><path d="M15.8 13.8c2.7.5 4.7 2.4 4.7 5"/>'],
+    musica:    ['#7ee0a3', '<path d="M9 18V6l10-2v11"/><circle cx="7" cy="18" r="2.2"/><circle cx="17" cy="15" r="2.2"/>'],
+    ilha:      ['#8fc2ff', '<rect x="3" y="9" width="18" height="6.5" rx="3.2"/>'],
+    dock:      ['#ffb08c', '<rect x="4" y="5" width="4" height="4" rx="1"/><rect x="10" y="5" width="4" height="4" rx="1"/><rect x="16" y="5" width="4" height="4" rx="1"/><path d="M3.5 14.5h17"/>'],
+    jorge:     ['#ffe08c', '<path d="M6 20v-9.5a6 6 0 0 1 12 0V20l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5z"/><circle cx="10" cy="10.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="14" cy="10.5" r="1.1" fill="currentColor" stroke="none"/>'],
+    abas:      ['#8ce6e0', '<rect x="3" y="5" width="9" height="7.5" rx="2"/><rect x="12" y="11" width="9" height="7.5" rx="2"/>'],
+    nucleo:    ['#ff9ec2', '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'],
+    historico: ['#cfd6e4', '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3.5 2"/>'],
+    outras:    ['#b8f0c4', '<path d="M12 5v14M5 12h14"/>'],
+    paginas:   ['#fcf8f2', '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'],
+  };
+
   function pintarLateral() {
     const lateral = $('#hub-lateral');
     lateral.replaceChildren(...GRUPOS.map(g => {
@@ -269,7 +284,12 @@
       const ativas = interruptores.filter(i => i.ligado(estado)).length;
       const b = el('button', grupo === g.id ? 'ativo' : '');
       b.type = 'button';
-      b.append(el('b', '', g.nome), el('small', '', (g.id === 'nucleo' || g.id === 'historico') ? 'agente' : `${ativas}/${interruptores.length} ativas`));
+      const [cor, glifo] = ICONES[g.id] || ICONES.paginas;
+      const ico = el('span', 'hub-ico');
+      ico.style.background = cor + '26';
+      ico.style.color = cor;
+      ico.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${glifo}</svg>`;
+      b.append(ico, el('b', '', g.nome), el('small', '', (g.id === 'nucleo' || g.id === 'historico') ? 'agente' : `${ativas}/${interruptores.length} ativas`));
       b.addEventListener('click', () => { grupo = g.id; if (window.hubFantasma) window.hubFantasma.escolher(g.id); pintar(); });
       return b;
     }));
@@ -279,6 +299,9 @@
     const g = GRUPOS.find(x => x.id === grupo) || GRUPOS[0];
     $('#hub-titulo').textContent = g.nome;
     $('#hub-sub').textContent = g.sub;
+    const ht = $('#hub-hero-titulo'), hs = $('#hub-hero-sub');   // o banner conta o que é a aba
+    if (ht) ht.textContent = g.nome;
+    if (hs) hs.textContent = g.sub;
     const lista = $('#hub-lista');
     lista.classList.remove('paginas');
     if (g.id === 'nucleo') {
