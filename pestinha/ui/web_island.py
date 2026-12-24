@@ -186,6 +186,7 @@ class WebIlha(QWidget):
     def desgrudar(self):
         """Puxada para fora da borda: a cápsula solta e passa a acompanhar o mouse."""
         if self.modo == "livre":
+            self.ponte.definir_modo("livre")   # idempotente: reemite caso a página tenha divergido
             return
         self.clearMask()            # a máscara antiga (do modo encostado) não pode cortar a cápsula durante a troca
         if self.modo == "rodape":
@@ -219,15 +220,20 @@ class WebIlha(QWidget):
                 disponivel = (QGuiApplication.screenAt(centro) or self.screen()).availableGeometry()
                 if self.y() + self._regiao.bottom() >= disponivel.bottom() - ENCAIXE_PX + 1:
                     self._encaixar_rodape(disponivel)
+        self.ponte.definir_modo(self.modo)   # fim de arraste: o Python manda — ressincroniza a página
         self.salvar_posicao()
 
     # ----- arrastar: a cápsula vai para onde você quiser, e a posição fica salva -----
     def mover_por(self, dx, dy):
         if self.modo in ("topo", "rodape"):
-            # encostada: desliza na horizontal pela borda; subir/descer só depois de desgrudar
-            dy = 0
-            if not dx:
+            if dy:
+                # A página só manda dy real quando já se acha livre — os dois lados
+                # dessincronizaram. O Python acompanha: desgrudar reemite o modo e ressincroniza.
+                self.desgrudar()
+            elif not dx:
                 return
+            else:
+                dy = 0      # encostada: desliza na horizontal pela borda
         destino = QPoint(self.x() + dx, self.y() + dy)
         tela = (QGuiApplication.screenAt(destino) or self.screen()).geometry()
         self.move(*limitar_posicao(destino.x(), destino.y(), tela, self.width(), self.height(), self._regiao))

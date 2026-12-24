@@ -64,8 +64,10 @@
   function aplicarForma() {
     nucleo.style.width = mola.w.toFixed(1) + 'px';
     nucleo.style.height = mola.h.toFixed(1) + 'px';
-    // todos os cantos arredondados, encostada ou solta (como os painéis do macOS): a cápsula fica afastada da borda
-    nucleo.style.borderRadius = mola.r.toFixed(1) + 'px';
+    // encostada no topo vira "notch" (como o do MacBook): colada na borda, arredondada só embaixo;
+    // solta ou no rodapé, todos os cantos arredondados (como os painéis do macOS)
+    const r = mola.r.toFixed(1) + 'px';
+    nucleo.style.borderRadius = modoTopo ? `0 0 ${r} ${r}` : r;
     posicionarBalao();              // o card acompanha a cápsula durante a mola e o arrasto
   }
 
@@ -104,8 +106,9 @@
     // região clicável só um pouco maior que a cápsula (sem a "caixa invisível" que capturava o mouse ao redor)
     const folga = 2, recuo = 6, largura = document.documentElement.clientWidth;
     let x = (largura - w) / 2 - folga;
-    // encostada no topo ou no rodapé, a cápsula fica recuada 6 px da borda; a região acompanha esse recuo
-    let y = modoRodape ? document.documentElement.clientHeight - h - recuo - folga : recuo - folga;
+    // notch: encostada no topo, a cápsula encosta na borda mesma; livre fica recuada 6 px
+    let y = modoRodape ? document.documentElement.clientHeight - h - recuo - folga
+         : modoTopo ? -folga : recuo - folga;
     let direita = x + w + folga * 2, base = y + h + folga * 2;
     const balao = $('#balao');
     if (balao && balao.classList.contains('ativo')) {

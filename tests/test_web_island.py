@@ -374,11 +374,11 @@ def test_pilula_comeca_no_topo_e_desgruda_e_encaixa(tmp_path):
     QApplication.instance() or QApplication([])
     ilha = web_island.WebIlha(FakeApp(tmp_path))
     assert ilha.modo == "topo" and ilha.y() == 0
-    ilha.mover_por(0, 300)                         # encostada: mover não faz nada
+    ilha.mover_por(30, 0)                          # encostada: desliza na horizontal, sem sair da borda
     assert ilha.modo == "topo" and ilha.y() == 0
-    ilha.desgrudar()
-    assert ilha.modo == "livre"
-    ilha.mover_por(0, 200)
+    ilha.mover_por(0, 300)                         # dy real = página já se acha livre: o Python desgruda junto
+    assert ilha.modo == "livre" and ilha.y() == 300
+    ilha.mover_por(0, -100)
     assert ilha.y() == 200
     ilha.move(ilha.x(), 10)                        # soltou colada na borda de cima
     ilha.ao_soltar()
@@ -392,6 +392,23 @@ def test_pilula_comeca_no_topo_e_desgruda_e_encaixa(tmp_path):
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="sem QtWebEngine")
+@pytest.mark.skipif(not web_island.WEB_OK, reason="sem QtWebEngine")
+def test_ao_soltar_reemite_modo_e_desgrudar_livre_idempotente(tmp_path):
+    """Dessincronia página↔Python: soltar reemite o modo do Python; desgrudar já-livre também."""
+    QApplication.instance() or QApplication([])
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    ilha.desgrudar()                                  # livre, no ar
+    ilha.move(ilha.x(), 400)
+    ilha.ao_soltar()
+    assert ilha.modo == "livre"
+    vistos = []
+    ilha.ponte.modo_mudou.connect(vistos.append)
+    ilha.ao_soltar()                                  # ainda livre: reemite "livre" para a página
+    ilha.desgrudar()                                  # já livre: também reemite
+    assert vistos == ["livre", "livre"]
+    ilha.close()
+
+
 def test_desgrudar_do_rodape_preserva_posicao_visivel_apos_regiao_mudar(tmp_path):
     """A região livre pode chegar antes do callback de desgrudar; a cápsula não deve saltar ao meio."""
     QApplication.instance() or QApplication([])
