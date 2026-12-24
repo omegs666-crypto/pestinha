@@ -972,6 +972,36 @@ def test_entrada_do_chat_com_botao_enviar_e_cabecalho_em_menu(tmp_path):
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
+def test_chat_limpo_mantem_um_so_fantasma_e_estado_vazio_util(tmp_path):
+    """O chat usa o fantasma do cabeçalho uma vez só e orienta no primeiro uso."""
+    _qt()
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    ilha.show()
+    dados = json.loads(_js(ilha, """(() => {
+        nucleoDebug.abrir(true);
+        nucleoDebug.mostrarVista('chat');
+        const mensagens = document.querySelector('#mensagens');
+        return JSON.stringify({
+            fantasmaCabecalho: document.querySelectorAll('#chat-jorge-slot #jorge-ilha').length,
+            fantasmaDuplicadoFicha: document.querySelector('#ficha-avatar') !== null,
+            vazio: getComputedStyle(mensagens, '::before').content,
+            ficha: document.querySelector('.cp-painel[data-aba="chat"] #chat-ficha') !== null,
+            largura: Math.round(document.querySelector('#nucleo').getBoundingClientRect().width),
+            altura: Math.round(document.querySelector('#nucleo').getBoundingClientRect().height),
+            mensagensAltura: Math.round(mensagens.getBoundingClientRect().height),
+        });
+    })()"""))
+    assert dados["fantasmaCabecalho"] == 1
+    assert dados["fantasmaDuplicadoFicha"] is False
+    assert dados["vazio"] not in ("none", "normal", '""')
+    assert dados["ficha"] is True
+    assert dados["largura"] == 800 and dados["altura"] == 460
+    assert dados["mensagensAltura"] > 120
+    ilha.shutdown()
+    ilha.close()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
 def test_voz_segmentada_e_escolha_de_modelo_no_menu(tmp_path):
     """A voz do Jorge é um controle segmentado (Masculina/Feminina) e o modelo pode ser trocado no menu."""
     _qt()

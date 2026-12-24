@@ -190,26 +190,48 @@
 /* ===== chat do Jorge dentro da compacta (estilo Coucou/Devin) ===== */
 .cp-painel[data-aba="chat"] { overflow: hidden; }
 .cp-painel .chat { position: static; inset: auto; display: flex; flex-direction: row;
-  flex: 1; min-height: 0; gap: 10px; padding: 2px 2px 4px; }
-.cp-painel .chat-conversa { flex: 1; min-height: 0; gap: 8px; }
+  flex: 1; min-height: 0; gap: 12px; padding: 2px 2px 4px; }
+.cp-painel .chat-conversa { flex: 1; min-width: 0; min-height: 0; gap: 9px; }
 /* a ficha vira a barra lateral do chat (estilo "Painel de Foco" da referência) */
-.cp-painel .chat-ficha { display: flex !important; flex: none; width: 230px; gap: 10px;
-  padding: 10px; border-radius: 16px; background: rgba(255, 255, 255, .035);
-  box-shadow: 0 0 0 1px var(--fio) inset; }
-.cp-painel .chat .topo { gap: 8px; padding: 4px 2px 10px; }
+.cp-painel .chat-ficha { display: flex !important; flex: none; width: 212px; gap: 12px;
+  padding: 12px; border-radius: 18px; background: linear-gradient(160deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .018));
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .075) inset; }
+.cp-painel .chat .topo { gap: 9px; padding: 4px 2px 11px; }
 /* modelo vira um chip de status com ponto, como a referência "● Online · modelo" */
 .cp-painel .chat-modelo { display: inline-flex; align-items: center; gap: 6px; }
 .cp-painel .chat-modelo::before { content: ""; width: 6px; height: 6px; border-radius: 50%;
   background: #4dffb0; box-shadow: 0 0 6px rgba(77, 255, 176, .7); }
-.cp-painel .mensagens { padding: 8px 6px; gap: 12px; }
+.cp-painel .mensagens { position: relative; padding: 10px 8px; gap: 12px; border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 45%, rgba(255, 255, 255, .025), transparent 72%); }
+.cp-painel .mensagens:empty::before { content: "Sua conversa começa aqui\A Escreva uma pergunta ou escolha uma sugestão abaixo.";
+  display: block; width: min(300px, 80%); margin: auto; color: var(--apagado); text-align: center;
+  font-size: 12px; line-height: 1.7; white-space: pre-line; }
 .cp-painel .chat-sugestoes { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 0 2px 6px; }
 .cp-painel .chat-sugestoes::-webkit-scrollbar { display: none; }
-.cp-painel .chat-sugestoes small { width: auto; flex: none; align-self: center; }
-.cp-painel .chat-sugestoes .pilula { flex: none; }
-.cp-painel .composer { margin-top: 2px; }
+.cp-painel .chat-sugestoes small { width: auto; flex: none; align-self: center; font-size: 9px;
+  letter-spacing: .08em; text-transform: uppercase; }
+.cp-painel .chat-sugestoes .pilula { flex: none; border-color: rgba(255, 255, 255, .09); }
+.cp-painel .composer { margin-top: 1px; padding-left: 16px; }
 .cp-painel .vibra { display: none; }
 /* o menu ⋮ nunca estica o painel: dropdown fechado, com rolagem própria */
 .cp-painel .menu-chat-itens { width: 262px; max-height: 300px; overflow-y: auto; scrollbar-width: thin; }
+.cp-painel .ficha-cab { min-height: 36px; padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, .07); }
+.cp-painel .ficha-quem b { font-size: 12px; letter-spacing: .04em; }
+.cp-painel .ficha-tag { align-self: center; color: var(--apagado); background: rgba(255, 255, 255, .065); }
+.cp-painel .ficha-ctx { gap: 8px; }
+.cp-painel .ficha-campos { gap: 9px; }
+.cp-painel .ficha-campos > div { padding-bottom: 8px; border-bottom-style: solid; border-bottom-color: rgba(255, 255, 255, .055); }
+.cp-painel .ficha-campos dt { font-size: 9px; letter-spacing: .1em; }
+.cp-painel .ficha-campos dd { font-size: 10.5px; }
+.cp-painel .ficha-sec { margin-top: 2px; font-size: 9px; letter-spacing: .12em; }
+.cp-painel .ficha-atividade { gap: 8px; }
+.cp-painel .ficha-atividade:empty::after { max-width: 170px; line-height: 1.5; }
+.cp-painel .ficha-acoes { gap: 6px; }
+@media (max-height: 470px) {
+  .cp-painel .chat-ficha { gap: 8px; padding: 9px; }
+  .cp-painel .ficha-campos { gap: 6px; }
+  .cp-painel .ficha-campos > div { padding-bottom: 5px; }
+}
 /* botão de enviar: acento sólido, como a seta da referência */
 .composer .icone-entrada.enviar { background: var(--a1); color: #060710; }
 .composer .icone-entrada.enviar:hover { background: var(--a1); filter: brightness(1.12); }

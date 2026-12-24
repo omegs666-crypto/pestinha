@@ -25,7 +25,7 @@
     home: { w: 1000, h: 480, r: 30 },
     grande: { w: 1000, h: 594, r: 30 },
     mini: { w: 460, h: 286, r: 26 },          // ilha compacta: uma função por aba
-    chat: { w: 800, h: 500, r: 26 },          // aba do chat na compacta: larga, com conversa + ficha lateral
+    chat: { w: 800, h: 460, r: 26 },          // aba do chat: larga, mas baixa e compacta
     mini_musica: { w: 400, h: 40, r: 20 },    // tocando: a cápsula vira o cartão da música (nota, título, letra)
     musica: { w: 400, h: 184, r: 26 },        // painel da música: capa, tempo, controles
     musicaLetra: { w: 640, h: 184, r: 26 },   // o mesmo painel com a letra ao lado (botão ⤢)
@@ -2070,9 +2070,7 @@
     $('#ficha-modelo').textContent = nomeModelo;
     $('#chat-modelo').textContent = nomeModelo;
     $('#ficha-voz').textContent = estado.voz ? 'ligada' : 'desligada';
-    $('#ficha-nome').textContent = estado.mente || 'Jorge';
   }
-  avatarPapel($('#ficha-avatar'), 'assistente');
   atualizarFicha();
 
   $('#ficha-limpar').addEventListener('click', () => {
