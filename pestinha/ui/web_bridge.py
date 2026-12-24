@@ -159,6 +159,7 @@ class Ponte(QObject):
     envelope = Signal(str)          # volume da fala do LLM ao longo do tempo (para a vibração do chat)
     desgrudou = Signal()            # a pílula saiu do topo (o usuário a puxou para baixo)
     janela_pedida = Signal(str)     # abrir o editor de um diagrama em tela cheia ("persona" ou "automacao")
+    hub_pedido = Signal()           # a página pediu o Hub — ele é uma janela própria, não uma vista
     grafo_mudou = Signal(str, str, str)   # (nome, quem salvou, dados já validados): avisa todas as telas abertas
     modo_mudou = Signal(str)        # "topo" (encostada) ou "livre"
     gesto = Signal(str)             # interação no pet Qt ("cutucada"|"carinho"|"arremesso") p/ o mascote reagir
@@ -1335,6 +1336,24 @@ class Ponte(QObject):
     def abrir_editor(self, tipo):
         if tipo in self.app.grafos:
             self.janela_pedida.emit(tipo)
+
+    @Slot()
+    def abrir_hub(self):
+        """A ilha pede o Hub: a janela própria (web_island.abrir_hub) é quem abre."""
+        self.hub_pedido.emit()
+
+    @Slot(str)
+    def abrir_vista(self, vista):
+        """A janela do Hub pede para a ilha abrir uma vista (ex.: 'chat', 'compacto')."""
+        janela = self.parent()
+        if janela is not None and hasattr(janela, "view"):
+            janela.view.page().runJavaScript(
+                f"window.nucleoIlha && window.nucleoIlha.abrirVista({json.dumps(str(vista)[:20])})")
+
+    @Slot(str)
+    def pedir_aba(self, aba):
+        """A janela do Hub pede uma aba da ilha compacta; a ilha escuta `abrir_aba`."""
+        self.abrir_aba.emit(str(aba)[:30])
 
     def _voz_para_automacao(self, texto):
         self.app.disparar_automacao("voz", texto)

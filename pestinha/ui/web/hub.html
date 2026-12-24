@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<!-- Hub: janela própria, separada da ilha (como no Coucou: ilha + Hub lado a lado).
+     Usa o mesmo `ponte` da ilha via QWebChannel: mesmos dados, mesmos comandos. -->
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pestinha · Hub</title>
+<link rel="stylesheet" href="ilha.css?v=2026-12-24-ombros-seguem">
+<link rel="stylesheet" href="hub.css?v=2026-12-24-janela">
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<style>
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--vidro, #000); color: var(--texto, #f2f3f5); }
+  .pagina-hub { position: absolute; inset: 0; display: flex; padding: 14px; box-sizing: border-box; }
+</style>
+</head>
+<body>
+<div class="pagina-hub">
+  <div class="hub">
+    <nav class="hub-lateral" id="hub-lateral" aria-label="Grupos do hub"></nav>
+    <div class="hub-pagina">
+      <header class="hub-cab"><b id="hub-titulo">Hub</b><small id="hub-sub"></small></header>
+      <div class="hub-lista" id="hub-lista"></div>
+    </div>
+  </div>
+</div>
+<script src="hub.js?v=2026-12-24-janela"></script>
+<script>
+  new QWebChannel(qt.webChannelTransport, function (canal) {
+    const ponte = canal.objects.ponte;
+    // Na ilha, os mesmos ganchos vêm do ilha.js; aqui eles viram pedidos à ponte,
+    // que roda o comando na página da ilha (abrirVista / mostrarAba).
+    window.nucleoCompacta = { mostrarAba: function (a) { ponte.pedir_aba(a); } };
+    window.nucleoHub.iniciar({
+      vista: function () { return 'hub'; },
+      ponte: function () { return ponte; },
+      abrir: function () {},
+      mostrarVista: function (v) { ponte.abrir_vista(v); },
+      compacta: function () { return false; },
+      definirEstilo: function (v) { ponte.hub_definir('ilha_estilo', v); },
+    });
+    ponte.estado.connect(function (s) { window.nucleoHub.atualizar(JSON.parse(s)); });
+    window.nucleoHub.conectou();
+    window.nucleoHub.mostrar();
+  });
+</script>
+</body>
+</html>

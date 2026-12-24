@@ -1058,6 +1058,8 @@
   }
   function mostrarVista(nome) {
     if (nome === 'segundaio') nome = 'hub';
+    // o Hub é uma janela própria (separada da ilha); sem a ponte ainda, cai na vista interna
+    if (nome === 'hub' && ponte) { ponte.abrir_hub(); return; }
     if (nome === 'home' && estiloCompacta()) nome = 'compacto';
     vista = nome;
     nucleo.dataset.vista = nome;
@@ -3235,6 +3237,8 @@
   });
 
   mostrarFluxo('persona');
+  // porta de entrada para a janela do Hub (e outros): abrir uma vista por fora da página
+  window.nucleoIlha = { abrirVista(nome) { abrir(true); if (nome && nome !== 'hub') mostrarVista(nome); } };
   if (window.nucleoHub) window.nucleoHub.iniciar({
     vista: () => vista, ponte: () => ponte, abrir,
     mostrarVista, compacta: estiloCompacta,

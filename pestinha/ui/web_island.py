@@ -34,6 +34,7 @@ except ImportError:
     WEB_OK = False
 
 PAGINA = Path(__file__).resolve().parent / "web" / "index.html"
+HUB_PAGINA = Path(__file__).resolve().parent / "web" / "hub.html"
 EDITOR = Path(__file__).resolve().parent / "web" / "moxen" / "grafo" / "index.html"
 TITULOS_EDITOR = {"persona": "Persona do pet", "automacao": "Automações"}
 JANELA = (1040, 620)            # área máxima usada pela interface expandida
@@ -88,6 +89,7 @@ class WebIlha(QWidget):
         self.ponte.desgrudou.connect(self.desgrudar)
         self.ponte.ocultar.connect(self.recolher_para_rodape)
         self.ponte.janela_pedida.connect(self.abrir_janela)
+        self.ponte.hub_pedido.connect(self.abrir_hub)
         self._janelas = {}
         self.view = QWebEngineView(self)
         self.view.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -129,6 +131,26 @@ class WebIlha(QWidget):
             janela.setCentralWidget(vista)
             self._janelas[tipo] = janela
         janela.showMaximized()
+        janela.raise_()
+        janela.activateWindow()
+
+    def abrir_hub(self):
+        """O Hub é uma janela própria (como no Coucou), ligada à mesma ponte da ilha."""
+        janela = self._janelas.get("hub")
+        if janela is None:
+            janela = QMainWindow()
+            janela.setWindowTitle("Pestinha · Hub")
+            vista = QWebEngineView(janela)
+            vista.page().setBackgroundColor(QColor(0, 0, 0))
+            vista.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
+            canal = QWebChannel(vista.page())
+            canal.registerObject("ponte", self.ponte)
+            vista.page().setWebChannel(canal)
+            vista.setUrl(QUrl.fromLocalFile(str(HUB_PAGINA)))
+            janela.setCentralWidget(vista)
+            janela.resize(820, 540)
+            self._janelas["hub"] = janela
+        janela.show()
         janela.raise_()
         janela.activateWindow()
 
