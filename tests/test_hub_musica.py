@@ -134,6 +134,44 @@ def test_clique_no_interruptor_do_hub_aplica_a_permissao_e_atualiza_estado(tmp_p
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="sem QtWebEngine")
+def test_abe_bryan_i_jorge_u_hubu_prikazuju_opcije_persona(tmp_path):
+    """Dve nove abe u Hubu: Bryan (pet) i Jorge (mente), sa svim njihovim opcijama."""
+    from tests.test_web_island import FakeApp, _js, _js_pagina
+    _qt()
+    app = FakeApp(tmp_path)
+    ilha = web_island.WebIlha(app)
+    ilha.ponte._pedir_midia = lambda: None
+    ilha.ponte._timer_midia.stop()
+    ilha.show()
+    _js(ilha, "1")
+    _js_pagina(ilha, "document.querySelector('.dock button[data-vista=\"hub\"]').click()")
+    vista_hub = _esperar_hub(ilha)
+    bryan = _js_hub(vista_hub, """(() => {
+      [...document.querySelectorAll('aside button')].find(b => b.textContent.includes('Bryan')).click();
+      return [...document.querySelectorAll('.hub-item')].map(i => i.textContent).join(' ');
+    })()""")
+    for tekst in ("Bolinha", "Fogos", "Falar em voz alta", "Pausar", "Modo teste", "Segundo c"):
+        assert tekst in bryan, tekst
+    jorge = _js_hub(vista_hub, """(() => {
+      [...document.querySelectorAll('aside button')].find(b => b.textContent.includes('Jorge')).click();
+      return [...document.querySelectorAll('.hub-item')].map(i => i.textContent).join(' ');
+    })()""")
+    for tekst in ("Ok Nucleo", "Analisar", "Narrador", "avião", "arquivos", "Responde pela IA"):
+        assert tekst in jorge, tekst
+    # toggle iz Bryan abe stvarno menja permisiju
+    _js_hub(vista_hub, """(() => {
+      [...document.querySelectorAll('aside button')].find(b => b.textContent.includes('Bryan')).click();
+      const item = [...document.querySelectorAll('.hub-item')].find(b => b.textContent.includes('Bolinha'));
+      item.querySelector('.hub-chave').click(); 1;
+    })()""")
+    espera = QEventLoop()
+    QTimer.singleShot(250, espera.quit)
+    espera.exec()
+    assert app.perms["bolinha"] is False
+    ilha.close()
+
+
+@pytest.mark.skipif(not web_island.WEB_OK, reason="sem QtWebEngine")
 def test_ilha_e_sempre_compacta_mesmo_com_perm_classica(tmp_path):
     """A ilha grande foi aposentada: qualquer rota cai na compacta, mesmo com 'classica' salva."""
     from tests.test_web_island import FakeApp, _js, _js_pagina
@@ -355,12 +393,59 @@ def test_aba_personas_grava_pet_travessuras_e_inicio_do_windows(tmp_path, monkey
     ponte.shutdown()
 
 
-def test_aba_personas_no_hub_tem_as_opcoes_da_tela_antiga(tmp_path):
+def test_abas_bryan_e_jorge_no_hub_tem_as_opcoes_das_personas(tmp_path):
+    """Cada persona tem aba própria no Hub; as opções da tela antiga + as escondidas do painel."""
     from pestinha.ui.web_bridge import HUB_CHAVES
     texto = (WEB / "hub.js").read_text(encoding="utf-8")
-    assert "id: 'personas'" in texto
+    assert "id: 'bryan'" in texto and "id: 'jorge'" in texto
     for chave in ("ativo", "inicio_windows", "pet", "travessuras", "memes", "fotos", "bilhetes",
-                  "cutucar", "carinho", "arrastar", "pousar_janelas"):
+                  "cutucar", "carinho", "arrastar", "pousar_janelas",
+                  "bolinha", "fogos", "tela_cheia", "rotina", "segundo_celebro",
+                  "voz", "ilha_solo", "pausado", "modo_teste", "mostrar_emocao"):
+        assert f"chave: '{chave}'" in texto, chave
+    for chave in ("pet_mente", "mente_llm", "ia_arquivos", "offline", "narrador",
+                  "escuta_jorge", "jorge_visao"):
         assert f"chave: '{chave}'" in texto, chave
     assert {"ativo", "inicio_windows", "pet", "travessuras", "memes", "fotos", "bilhetes",
-            "cutucar", "carinho", "arrastar", "pousar_janelas"} <= HUB_CHAVES
+            "cutucar", "carinho", "arrastar", "pousar_janelas", "bolinha", "fogos",
+            "tela_cheia", "rotina", "segundo_celebro", "voz", "voz_modo", "ilha_solo",
+            "pausado", "modo_teste", "mostrar_emocao", "pet_mente", "mente_llm",
+            "ia_arquivos", "offline", "narrador"} <= HUB_CHAVES
+
+
+def test_hub_definir_personas_novas_chaves(tmp_path, monkeypatch):
+    """As chaves novas das abas Bryan/Jorge chegam ao lugar certo (perm, runtime ou toggle)."""
+    from pestinha import config
+    from tests.test_web_island import FakeApp
+    _qt()
+    app = FakeApp(tmp_path)
+    ponte = Ponte(app)
+    monkeypatch.setattr(config, "list_pets", lambda paths: ["bryan", "jorge"])
+    ponte.hub_definir("pet_mente", "bryan")
+    assert app.perms["pet_mente"] == "bryan"
+    ponte.hub_definir("pet_mente", "inventado")                     # fora da lista: ignorado
+    assert app.perms["pet_mente"] == "bryan"
+    ponte.hub_definir("voz_modo", "tts")
+    assert app.perms["voz_modo"] == "tts"
+    ponte.hub_definir("voz_modo", "inventado")                      # modo inválido: ignorado
+    assert app.perms["voz_modo"] == "tts"
+    ponte.hub_definir("pausado", "true")
+    assert app.paused is True
+    ponte.hub_definir("pausado", "true")                            # idempotente: não alterna de volta
+    assert app.paused is True
+    ponte.hub_definir("pausado", "false")
+    assert app.paused is False
+    ponte.hub_definir("offline", "true")
+    assert ponte.offline is True
+    ponte.hub_definir("narrador", "false")
+    assert ponte.narrador_ligado is False
+    ponte.hub_definir("bolinha", "false")
+    assert app.perms["bolinha"] is False
+    ponte.hub_definir("mente_llm", "false")
+    assert app.perms["mente_llm"] is False
+    est = ponte.snapshot()
+    for campo in ("pet_mente", "voz_modo", "pausado", "offline", "narrador", "ilha_solo",
+                  "bolinha", "fogos", "tela_cheia", "rotina", "segundo_celebro",
+                  "modo_teste", "mostrar_emocao"):
+        assert campo in est, campo
+    ponte.shutdown()

@@ -63,21 +63,22 @@
 
   const GRUPOS = [
     {
-      id: 'personas', nome: 'Personas', sub: 'Quem é o pet, se ele está ligado e o que pode fazer nesta sessão.',
+      id: 'bryan', nome: () => nomePet(), sub: 'O pet que mora na sua tela: quem ele é, o que pode fazer e como brinca.',
       itens: [
-        { tipo: 'pessoa', chave: 'jorge', titulo: 'Jorge', ligado: () => true,
-          desc: 'A mente do Pestinha: conversa por voz e pelo chat. Abre o chat com ele.',
-          botoes: [{ rotulo: 'Conversar', acao: () => { if (G) G.mostrarVista('chat'); } }] },
-        { tipo: 'pessoa', chave: 'pet', titulo: () => estado.pet || 'Pestinha', ligado: () => true,
-          desc: 'O pet que vivia na ilha. Cutuque ou faça carinho daqui, sem precisar da ilha.',
+        { tipo: 'pessoa', secao: '', chave: 'pet', titulo: () => nomePet(), ligado: () => true,
+          desc: 'O pet que vive na sua tela. Cutuque ou faça carinho daqui, sem precisar caçar ele.',
           botoes: [{ rotulo: 'Cutucar', acao: () => { const p = G && G.ponte(); if (p) p.mascote_interacao('cutucada'); } },
                    { rotulo: 'Carinho', acao: () => { const p = G && G.ponte(); if (p) p.mascote_interacao('carinho'); } }] },
-        { tipo: 'pet', chave: 'pet', titulo: 'Personagem', ligado: () => true,
+        { tipo: 'pet', secao: '', chave: 'pet', titulo: 'Personagem', ligado: () => true,
           desc: 'Escolhe o pet. Ele troca na próxima vez que o Pestinha abrir; cada um tem a própria memória.' },
         { chave: 'ativo', titulo: 'Pestinha ligado', ligado: e => e.ativo !== false,
           desc: 'Desligado, o pet para de agir até você ligar de novo. O pânico também desliga por aqui.' },
         { chave: 'inicio_windows', titulo: 'Abrir ao entrar no Windows', ligado: e => !!e.inicio_windows,
           desc: 'O Pestinha abre sozinho quando você entra no Windows.' },
+        { chave: 'pausado', titulo: 'Pausar o pet', ligado: e => !!e.pausado,
+          desc: 'Congela ele onde está, até você retomar.' },
+        { chave: 'ilha_solo', titulo: 'Um persona só (mora na ilha)', ligado: e => !!e.ilha_solo,
+          desc: 'Ele dorme na ilha e recupera energia. Arraste o rostinho para acordá-lo; cansado, ele volta.' },
         { chave: 'travessuras', titulo: 'Travessuras', ligado: e => !!e.travessuras,
           desc: 'Interruptor geral: sem ele, nada de memes, fotos ou bilhetes.' },
         { chave: 'memes', titulo: 'Trazer memes', ligado: e => e.memes !== false, depende: 'travessuras',
@@ -94,6 +95,49 @@
           desc: 'Segurar, girar com a rodinha e jogar longe.' },
         { chave: 'pousar_janelas', titulo: 'Pousar em janelas', ligado: e => e.pousar_janelas !== false,
           desc: 'Solto no ar, ele pode cair em cima da barra de título.' },
+        { chave: 'bolinha', titulo: 'Bolinha', ligado: e => e.bolinha !== false,
+          desc: 'Uma bolinha para ele brincar. Levar ela para longe pode deixá-lo triste, bravo ou ir atrás.' },
+        { chave: 'fogos', titulo: 'Fogos de artifício', ligado: e => e.fogos !== false,
+          desc: 'Quando ele fica feliz de verdade, a alegria da rede pode soltar um fogo.' },
+        { chave: 'tela_cheia', titulo: 'Aparecer em tela cheia', ligado: e => !!e.tela_cheia,
+          desc: 'Experimental. Desligado, ele some em jogos, vídeos e apresentações.' },
+        { chave: 'rotina', titulo: 'Registrar minha rotina', ligado: e => !!e.rotina,
+          desc: 'Grava 1 linha por minuto em timeline.csv: hora, categoria e trocas de programa. Nunca títulos, sites ou conteúdo.' },
+        { chave: 'voz', titulo: 'Falar em voz alta', ligado: e => !!e.voz,
+          desc: 'Ele comenta o que sente com frases de pets/<pet>/falas. Nada sai para a internet.' },
+        { tipo: 'escolha', chave: 'voz_modo', titulo: 'Como ele fala', ligado: () => true,
+          desc: 'A voz das frases dele: a do Windows, um servidor TTS local ou uma LLM local.',
+          opcoes: [['sistema', 'Voz do Windows'], ['tts', 'TTS local'], ['llm', 'LLM local']],
+          valor: e => e.voz_modo || 'sistema' },
+        { chave: 'segundo_celebro', titulo: 'Segundo cérebro (Obsidian)', ligado: e => !!e.segundo_celebro,
+          desc: 'Escreve o diário do dia e o que ele aprendeu em Markdown no seu vault. Ele só escreve, nunca lê.' },
+        { chave: 'modo_teste', titulo: 'Modo teste', ligado: e => !!e.modo_teste,
+          desc: 'Tempos curtos: travessuras e emoções acontecem em segundos. Só para desenvolvimento.' },
+        { chave: 'mostrar_emocao', titulo: 'Mostrar nome da emoção', ligado: e => !!e.mostrar_emocao, depende: 'modo_teste',
+          desc: 'Texto pequeno embaixo dele, só no modo teste.' },
+      ],
+    },
+    {
+      id: 'jorge', nome: () => nomeMente(), sub: 'A mente que conversa: escuta, visão, voz e o que ela pode analisar.',
+      itens: [
+        { tipo: 'pessoa', secao: '', chave: 'jorge', titulo: () => nomeMente(), ligado: () => true,
+          desc: 'A mente do Pestinha: conversa por voz e pelo chat. Abre o chat com ela.',
+          botoes: [{ rotulo: 'Conversar', acao: () => { if (G) G.mostrarVista('chat'); } }] },
+        { tipo: 'pet', secao: '', chave: 'pet_mente', titulo: 'Quem é a mente', ligado: () => true,
+          campo: 'pet_mente',
+          desc: 'Qual persona fala pela IA no chat e no narrador; cada um tem a própria personalidade.' },
+        { chave: 'escuta_jorge', titulo: 'Ouvir "Ok Nucleo" o tempo todo', ligado: e => e.escuta_jorge !== false,
+          desc: 'O microfone fica aberto e só age em frases que começam com "Ok Nucleo". Nenhum áudio é gravado em disco.' },
+        { chave: 'jorge_visao', titulo: 'Analisar imagens', ligado: e => e.jorge_visao !== false,
+          desc: 'Anexe, cole ou solte uma imagem no chat e o Núcleo analisa com o modelo local. Precisa de um modelo com visão (ex.: llava, qwen2.5vl ou gemma3).' },
+        { chave: 'mente_llm', titulo: 'Responde pela IA', ligado: e => e.mente_llm !== false,
+          desc: 'Desligado, o chat e o narrador param de consultar o modelo — ele fica quieto.' },
+        { chave: 'ia_arquivos', titulo: 'IA pode criar arquivos', ligado: e => e.ia_arquivos !== false,
+          desc: 'O chat pode materializar arquivos gerados pela IA em ~/Downloads/Pestinha.' },
+        { chave: 'narrador', titulo: 'Narrador comenta', ligado: e => e.narrador !== false,
+          desc: 'Ele comenta o que acontece no cartão do narrador, quando você pede.' },
+        { chave: 'offline', titulo: 'Modo avião (sem Ollama)', ligado: e => !!e.offline,
+          desc: 'Corta toda consulta ao modelo local, até você desligar. Cancela respostas em andamento.' },
       ],
     },
     {
@@ -121,15 +165,6 @@
     {
       id: 'dock', nome: 'Dock', sub: 'A faixa de apps no rodapé ou na lateral da tela.',
       itens: [],
-    },
-    {
-      id: 'jorge', nome: 'Núcleo', sub: 'O chat, a escuta e o que ele consegue analisar.',
-      itens: [
-        { chave: 'escuta_jorge', titulo: 'Ouvir "Ok Nucleo" o tempo todo', ligado: e => e.escuta_jorge !== false,
-          desc: 'O microfone fica aberto e só age em frases que começam com "Ok Nucleo". Nenhum áudio é gravado em disco.' },
-        { chave: 'jorge_visao', titulo: 'Analisar imagens', ligado: e => e.jorge_visao !== false,
-          desc: 'Anexe, cole ou solte uma imagem no chat e o Núcleo analisa com o modelo local. Precisa de um modelo com visão (ex.: llava, qwen2.5vl ou gemma3).' },
-      ],
     },
     {
       id: 'ias', nome: 'IAs e modelos', sub: 'Chaves de API, modelos locais e CLIs de IA instaladas no PC.',
@@ -161,6 +196,11 @@
 
   let G = null, grupo = 'paginas', estado = {}, inicioSig = null;
   const pendentes = new Map();
+
+  // o nome das abas de persona segue o personagem escolhido (Bryan/Jorge podem trocar de lugar)
+  const nomePet = () => (estado.pets || []).find(p => p.id === estado.pet_escolhido)?.nome || 'Bryan';
+  const nomeMente = () => (estado.pets || []).find(p => p.id === estado.pet_mente)?.nome || 'Jorge';
+  const nomeGrupo = g => typeof g.nome === 'function' ? g.nome() : g.nome;
 
   function enviarDefinicao(chave, valor) {
     const ponte = G && G.ponte();
@@ -273,7 +313,7 @@
   // Um quadrado colorido por grupo (padrão Coucou: chip arredondado + glifo),
   // cor combinando com a do fantasma do grupo no banner.
   const ICONES = {
-    personas:  ['#c9a6ff', '<circle cx="9" cy="8" r="3"/><path d="M3.5 19c0-3.5 2.5-5.5 5.5-5.5s5.5 2 5.5 5.5"/><circle cx="16.5" cy="9" r="2"/><path d="M15.8 13.8c2.7.5 4.7 2.4 4.7 5"/>'],
+    bryan:     ['#7ee0a3', '<path d="M6 20v-9.5a6 6 0 0 1 12 0V20l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5z"/><circle cx="10" cy="10.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="14" cy="10.5" r="1.1" fill="currentColor" stroke="none"/>'],
     musica:    ['#7ee0a3', '<path d="M9 18V6l10-2v11"/><circle cx="7" cy="18" r="2.2"/><circle cx="17" cy="15" r="2.2"/>'],
     ilha:      ['#8fc2ff', '<rect x="3" y="9" width="18" height="6.5" rx="3.2"/>'],
     dock:      ['#ffb08c', '<rect x="4" y="5" width="4" height="4" rx="1"/><rect x="10" y="5" width="4" height="4" rx="1"/><rect x="16" y="5" width="4" height="4" rx="1"/><path d="M3.5 14.5h17"/>'],
@@ -308,6 +348,22 @@
     escuta_jorge: ['#ffe08c', '<rect x="9" y="3" width="6" height="10" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>'],
     jorge_visao: ['#8fc2ff', '<path d="M2.5 12C3.8 8.7 7.6 5.5 12 5.5s8.2 3.2 9.5 6.5c-1.3 3.3-5.1 6.5-9.5 6.5S3.8 15.3 2.5 12z"/><circle cx="12" cy="12" r="3"/>'],
     clipboard_historico: ['#b8f0c4', '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4a3 3 0 0 1 6 0M9 11h6M9 15h4"/>'],
+    pausado: ['#cfd6e4', '<path d="M9 5v14M15 5v14"/>'],
+    ilha_solo: ['#8ce6e0', '<circle cx="12" cy="9" r="3.5"/><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"/><path d="M9 9h.01M15 9h.01"/>'],
+    bolinha: ['#ffb08c', '<circle cx="12" cy="12" r="8"/><path d="M12 4c3 2 5 5 5 8s-2 6-5 8M12 4c-3 2-5 5-5 8s2 6 5 8"/>'],
+    fogos: ['#f7b32b', '<path d="M12 14v7M12 14c-2-2-5-2-6.5.5M12 14c2-2 5-2 6.5.5M12 14V4"/><circle cx="12" cy="3" r="1"/><path d="M6 7l1.5 1.5M18 7l-1.5 1.5"/>'],
+    tela_cheia: ['#86a5ff', '<path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/>'],
+    rotina: ['#cfd6e4', '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3.5 2"/><path d="M4 4h3M4 8h2"/>'],
+    voz: ['#8fc2ff', '<rect x="9" y="3" width="6" height="10" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>'],
+    voz_modo: ['#c9a6ff', '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>'],
+    segundo_celebro: ['#c9a6ff', '<circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M6.5 7.5 10 10M17.5 7.5 14 10M6.5 16.5 10 14M17.5 16.5 14 14"/>'],
+    modo_teste: ['#ffb08c', '<path d="M9 3h6M10 3v5.5L4.5 19a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 8.5V3"/><path d="M7 15h10"/>'],
+    mostrar_emocao: ['#ffe08c', '<path d="M5 6h14v10H9l-4 4z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/>'],
+    pet_mente: ['#ffe08c', '<path d="M6 20v-9.5a6 6 0 0 1 12 0V20l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5z"/><path d="M10 10h.01M14 10h.01"/>'],
+    mente_llm: ['#8fc2ff', '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5"/>'],
+    ia_arquivos: ['#7ee0a3', '<path d="M6 3h8l4 4v14H6z"/><path d="M13 3v5h5M12 11v6M9.5 14.5 12 17l2.5-2.5"/>'],
+    offline: ['#ff5a6e', '<path d="M2 2l20 20M10.5 5.4A8.9 8.9 0 0 1 20.9 12M5.6 5.6C3.6 6.9 2.3 8.8 2 12c1.2 3.1 5.2 7 10 7 1.8 0 3.4-.5 4.8-1.3M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'],
+    narrador: ['#ffe08c', '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/>'],
   };
   const ICONE_ABA = {
     musica: ['#7ee0a3', '<path d="M9 18V6l10-2v11"/><circle cx="7" cy="18" r="2.2"/><circle cx="17" cy="15" r="2.2"/>'],
@@ -333,9 +389,15 @@
   };
   // seções internas de cada aba — os itens deixam de ser uma lista só
   const SECAO_CHAVE = {
-    ativo: 'Sessão', inicio_windows: 'Sessão',
+    ativo: 'Sessão', inicio_windows: 'Sessão', pausado: 'Sessão', ilha_solo: 'Sessão', offline: 'Sessão',
     travessuras: 'Travessuras', memes: 'Travessuras', fotos: 'Travessuras', bilhetes: 'Travessuras',
     cutucar: 'Interação', carinho: 'Interação', arrastar: 'Interação', pousar_janelas: 'Interação',
+    bolinha: 'Brincadeira', fogos: 'Brincadeira',
+    tela_cheia: 'Contexto', rotina: 'Contexto',
+    voz: 'Voz', voz_modo: 'Voz', narrador: 'Voz',
+    segundo_celebro: 'Segundo cérebro',
+    modo_teste: 'Teste', mostrar_emocao: 'Teste',
+    mente_llm: 'Respostas', ia_arquivos: 'Respostas',
   };
   const SECAO_PADRAO = {
     musica: 'No Spotify', ilha: 'Aparência e comportamento', jorge: 'Chat e escuta',
@@ -360,7 +422,7 @@
   function pintarLateral() {
     const lateral = $('#hub-lateral');
     lateral.replaceChildren(...GRUPOS.map(g => {
-      const interruptores = g.itens.filter(i => i.tipo !== 'pet' && i.tipo !== 'pessoa' && g.id !== 'nucleo' && g.id !== 'historico');
+      const interruptores = g.itens.filter(i => !['pet', 'pessoa', 'escolha'].includes(i.tipo) && g.id !== 'nucleo' && g.id !== 'historico');
       const ativas = interruptores.filter(i => i.ligado(estado)).length;
       const b = el('button', grupo === g.id ? 'ativo' : '');
       b.type = 'button';
@@ -370,7 +432,7 @@
       ico.style.color = cor;
       ico.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${glifo}</svg>`;
       const marcador = (g.id === 'nucleo' || g.id === 'historico') ? 'agente' : g.id === 'ias' ? 'chaves' : `${ativas}/${interruptores.length} ativas`;
-      b.append(ico, el('b', '', g.nome), el('small', '', marcador));
+      b.append(ico, el('b', '', nomeGrupo(g)), el('small', '', marcador));
       b.addEventListener('click', () => { grupo = g.id; if (window.hubFantasma) window.hubFantasma.escolher(g.id); pintar(); });
       return b;
     }));
@@ -378,10 +440,10 @@
 
   function pintarPagina() {
     const g = GRUPOS.find(x => x.id === grupo) || GRUPOS[0];
-    $('#hub-titulo').textContent = g.nome;
+    $('#hub-titulo').textContent = nomeGrupo(g);
     $('#hub-sub').textContent = g.sub;
     const ht = $('#hub-hero-titulo'), hs = $('#hub-hero-sub');   // o banner conta o que é a aba
-    if (ht) ht.textContent = g.nome;
+    if (ht) ht.textContent = nomeGrupo(g);
     if (hs) hs.textContent = g.sub;
     const lista = $('#hub-lista');
     lista.classList.remove('paginas');
@@ -413,7 +475,7 @@
     // itens agrupados por seção + chip de ícone: cada função mostra o que é
     const secoes = new Map();
     for (const item of g.itens) {
-      const s = item.tipo ? 'Os dois' : (SECAO_CHAVE[item.chave] || SECAO_PADRAO[g.id] || '');
+      const s = item.secao ?? (item.tipo ? 'Os dois' : (SECAO_CHAVE[item.chave] || SECAO_PADRAO[g.id] || ''));
       if (!secoes.has(s)) secoes.set(s, []);
       secoes.get(s).push(item);
     }
@@ -423,6 +485,7 @@
       for (const item of itensSecao) {
         if (item.tipo === 'pet') { linhas.push(linhaPersonagem(item)); continue; }
         if (item.tipo === 'pessoa') { linhas.push(linhaPessoa(item)); continue; }
+        if (item.tipo === 'escolha') { linhas.push(linhaOpcao(item, g)); continue; }
         const ligado = item.ligado(estado);
         const bloqueada = !!item.depende && !estado[item.depende];
         const linha = el('div', 'hub-item' + (ligado ? ' ligado' : '') + (bloqueada ? ' bloqueado' : ''));
@@ -853,20 +916,40 @@
   }
 
   function linhaPersonagem(item) {
+    const campo = item.campo || 'pet_escolhido';          // 'pet' (corpo) ou 'pet_mente' (mente)
     const linha = el('div', 'hub-item hub-pet');
     const texto = el('div', 'hub-item-texto');
     texto.append(el('div', 'hub-item-titulo', item.titulo), el('small', '', item.desc));
     const menu = escolhaMenu({
       itens: (estado.pets || []).map(p => ({ valor: p.id, rotulo: p.nome })),
-      valor: estado.pet_escolhido,
+      valor: estado[campo],
       rotulo: 'Personagem',
       aoEscolher: v => {
-        estado = { ...estado, pet_escolhido: v };
-        enviarDefinicao('pet', v);
+        estado = { ...estado, [campo]: v };
+        enviarDefinicao(item.chave || 'pet', v);
         pintar();
       },
     });
     linha.append(iconeChip('#c9a6ff', GLIFO_PATA), texto, menu);
+    return linha;
+  }
+
+  // lista .escolha genérica para chaves com opções (ex.: voz_modo) — mesmo componente dos seletores do Hub
+  function linhaOpcao(item, g) {
+    const linha = el('div', 'hub-item');
+    const texto = el('div', 'hub-item-texto');
+    texto.append(el('div', 'hub-item-titulo', item.titulo), el('small', '', item.desc));
+    const menu = escolhaMenu({
+      itens: item.opcoes.map(([valor, rotulo]) => ({ valor, rotulo })),
+      valor: item.valor ? item.valor(estado) : estado[item.chave],
+      rotulo: item.titulo,
+      aoEscolher: v => {
+        estado = { ...estado, [item.chave]: v };
+        enviarDefinicao(item.chave, v);
+        pintar();
+      },
+    });
+    linha.append(iconePara(item, g), texto, menu);
     return linha;
   }
 
@@ -900,7 +983,8 @@
   function assinatura() {
     return GRUPOS.flatMap(g => g.itens.map(i => (i.ligado(estado) ? 1 : 0))).join('')
       + '|' + [estado.provedor_llm, estado.glm_api_key_set, estado.openrouter_key_set, estado.glm_modelo].join(',')
-      + '|' + (estado.home_atalhos || []).join(',') + '|' + (estado.pet_escolhido || '') + '|' + (estado.pets || []).length;
+      + '|' + (estado.home_atalhos || []).join(',') + '|' + (estado.pet_escolhido || '') + '|' + (estado.pets || []).length
+      + '|' + (estado.pet_mente || '') + '|' + (estado.voz_modo || '');
   }
 
   function pintar() {

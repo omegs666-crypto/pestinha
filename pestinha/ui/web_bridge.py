@@ -64,6 +64,9 @@ HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_his
               "ilha_relogio", "ilha_mascote", "ilha_ocultar_sozinha", "ilha_estilo", "compacta_abas",
               "home_atalhos", "ativo", "inicio_windows", "pet", "travessuras", "memes", "fotos", "bilhetes",
               "cutucar", "carinho", "arrastar", "pousar_janelas", "escuta_jorge", "agente_niveis",
+              "pet_mente", "mente_llm", "ia_arquivos", "pausado", "offline", "narrador",
+              "bolinha", "fogos", "tela_cheia", "rotina", "segundo_celebro",
+              "voz", "voz_modo", "ilha_solo", "modo_teste", "mostrar_emocao",
               "provedor_llm", "glm_api_key", "glm_modelo", "glm_visao",
               "openrouter_key", "openrouter_modelo", "openrouter_visao", "whatsapp_transporte",
               "whatsapp_voz_confirma",
@@ -1080,6 +1083,18 @@ class Ponte(QObject):
             "pousar_janelas": bool(self.app.perms.get("pousar_janelas", True)),
             "escuta_jorge": bool(self.app.perms.get("escuta_jorge", True)),
             "clipboard_historico": bool(self.app.perms.get("clipboard_historico", False)),
+            "pet_mente": str(self.app.perms.get("pet_mente", "jorge"))[:40],
+            "voz_modo": (self.app.perms.get("voz_modo")
+                         if self.app.perms.get("voz_modo") in {"sistema", "tts", "llm"} else "sistema"),
+            "ilha_solo": bool(self.app.perms.get("ilha_solo")),
+            "bolinha": bool(self.app.perms.get("bolinha", True)),
+            "fogos": bool(self.app.perms.get("fogos", True)),
+            "tela_cheia": bool(self.app.perms.get("tela_cheia")),
+            "rotina": bool(self.app.perms.get("rotina")),
+            "segundo_celebro": bool(self.app.perms.get("segundo_celebro")),
+            "modo_teste": bool(self.app.perms.get("modo_teste")),
+            "mostrar_emocao": bool(self.app.perms.get("mostrar_emocao")),
+            "narrador": bool(self.narrador_ligado),
             "mente": str((getattr(self.app, "mente", None) or {}).get("nome") or "")[:40]
                      if self.app.perms.get("mente_llm", True) else "",
             "mente_llm": bool(self.app.perms.get("mente_llm", True)),
@@ -1269,6 +1284,25 @@ class Ponte(QObject):
         elif chave == "pet":
             if str(valor) in config.list_pets(self.app.paths):
                 self.app.apply_perms({"pet": str(valor)})
+        elif chave == "pet_mente":
+            if str(valor) in config.list_pets(self.app.paths):
+                self.app.apply_perms({"pet_mente": str(valor)})
+                recarregar = getattr(self.app, "_carregar_mente", None)
+                if recarregar:
+                    self.app.mente = recarregar()
+        elif chave == "voz_modo":
+            modo = str(valor)
+            if modo in {"sistema", "tts", "llm"}:
+                self.app.apply_perms({"voz_modo": modo})
+        elif chave == "pausado":
+            if (str(valor).lower() in {"1", "true", "sim"}) != bool(getattr(self.app, "paused", False)):
+                self.app.toggle_pause()
+        elif chave == "offline":
+            self.offline = str(valor).lower() in {"1", "true", "sim"}
+            if self.offline:
+                self._ollama.cancel_chat()
+        elif chave == "narrador":
+            self.narrador_ligado = str(valor).lower() in {"1", "true", "sim"}
         elif chave == "inicio_windows":
             plataforma.definir_inicio_com_sistema(str(valor).lower() in {"1", "true", "sim"})
         elif chave == "letras_online":
