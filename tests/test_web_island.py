@@ -871,7 +871,7 @@ def test_navegacao_tem_hub_direto_e_inicio_leve(tmp_path):
     codigo = """(() => {
         const abas = [...document.querySelectorAll('.dock button[data-vista]')].map(b => b.dataset.vista);
         const inicio = [...document.querySelectorAll('.vista[data-vista="home"] .card')].map(c => c.className.split(' ').pop());
-        const monitor = [...document.querySelectorAll('.vista[data-vista="monitor"] .card')].map(c => c.className.split(' ').pop());
+        const monitor = [...document.querySelectorAll('.cp-painel[data-aba="monitor"] .card')].map(c => c.className.split(' ').pop());
         const temSegundaio = !!document.querySelector('.vista[data-vista="segundaio"]');
         return JSON.stringify({ abas, inicio, monitor, temSegundaio });
     })()"""
@@ -1154,7 +1154,7 @@ def test_inicio_abre_na_compacta_e_a_grade_antiga_ficou_aposentada(tmp_path):
         });
     })()"""
     dados = json.loads(_js_pagina(ilha, codigo))
-    assert dados["vista"] == "compacto" and dados["homeOculta"] and dados["abas"] == 14
+    assert dados["vista"] == "compacto" and dados["homeOculta"] and dados["abas"] == 20
     # os atalhos agora são as abas da compacta: clicar numa troca o painel
     dados2 = json.loads(_js_pagina(ilha, """JSON.stringify((() => {
         document.querySelector('.cp-abas button[data-aba="musica"]').click();

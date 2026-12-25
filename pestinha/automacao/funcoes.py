@@ -9,7 +9,7 @@ FUNCOES = {
     "abrir_app": "Abre um aplicativo instalado no Windows.",
     "fechar_app": "Fecha um aplicativo (pede confirmação).",
     "capturar_tela": "Tira um print da tela e salva em Imagens.",
-    "chat": "Conversa escrita com o Jorge.",
+    "chat": "Conversa escrita com o Núcleo.",
     "hub": "Hub de funções: ligar e desligar tudo.",
     "fluxos": "Fluxos de automação: gatilhos e ações.",
     "notas": "Bloco de notas da ilha compacta.",

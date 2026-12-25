@@ -523,3 +523,78 @@ def test_acoes_executadas_ficam_na_auditoria(tmp_path, monkeypatch):
     ponte._ouvir_fala("Ok Nucleo, pausa a música")
     assert ponte._auditoria and ponte._auditoria[-1]["acao"] == "musica"
     ponte.shutdown()
+
+
+def test_eco_da_propria_voz_nao_executa_na_janela_armada(tmp_path, monkeypatch):
+    """A janela armada vinha antes do freio de eco: a fala do Núcleo, transcrita de
+    volta pelo microfone, executava comandos e podia virar um ciclo sem fim."""
+    app, ponte, avisos, enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    acoes = []
+    monkeypatch.setattr(ponte, "_executar_comando_voz", lambda comando: acoes.append(comando))
+    ponte._ouvir_fala("Ok Nucleo")               # arma a escuta e ele responde "Pode falar."
+    ponte._voz_tocando = True                    # o áudio real ainda está saindo do PC
+    ponte._ouvir_fala("pode falar")              # eco da própria fala: não é pedido seu
+    assert acoes == [] and enviados == []
+    ponte.shutdown()
+
+
+def test_eco_apos_estimativa_zerada_nao_repergunta(tmp_path, monkeypatch):
+    """A estimativa _falando_ate expira antes do áudio real acabar; sem a marca de
+    reprodução, a resposta falada voltava como pergunta e a conversa se alimentava."""
+    app, ponte, avisos, enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    ponte._ouvir_fala("Ok Nucleo, o que é um buraco negro?")
+    ponte._voz_token("Uma região de gravidade extrema.")
+    ponte._voz_fim()
+    ponte._falando_ate = 0.0                     # a estimativa acabou…
+    ponte._voz_tocando = True                    # …mas o alto-falante ainda toca a resposta
+    ponte._ouvir_fala("Uma região de gravidade extrema")
+    assert len(enviados) == 1
+    ponte._voz_tocando = False
+    ponte._eco_ate = 0.0
+    ponte._ouvir_fala("e a Lua?")
+    assert len(enviados) == 2
+    ponte.shutdown()
+
+
+def test_ok_nucleo_interrompe_durante_reproducao_real(tmp_path, monkeypatch):
+    """Você pode cortar a fala no meio: 'Ok Núcleo' com o áudio tocando interrompe,
+    mesmo quando a estimativa de fala já expirou."""
+    app, ponte, avisos, enviados = _conversa_com_stub(tmp_path, monkeypatch)
+    paradas = []
+    monkeypatch.setattr(ponte, "parar_audio", lambda: paradas.append(True))
+    ponte._falando_ate = 0.0
+    ponte._voz_tocando = True
+    ponte._ouvir_fala("Ok Nucleo, pausa a música")
+    assert paradas and ponte._turno_voz is None
+    ponte.shutdown()
+
+
+def test_voz_atividade_marca_reproducao_e_cauda_de_eco(tmp_path):
+    app, ponte, _ = _ponte_com_fluxo(tmp_path)
+    ponte._voz_atividade("falando")
+    assert ponte._voz_tocando is True
+    ponte._voz_atividade("parada")
+    assert ponte._voz_tocando is False and ponte._eco_ate > time.monotonic()
+    ponte.shutdown()
+
+
+def test_turno_de_voz_perdido_destrava_no_relogio(tmp_path):
+    """Se a resposta se perde (sinal descartado, thread morta), o turno não pode ficar
+    preso para sempre: o relógio de humor libera a ilha e avisa."""
+    app, ponte, avisos = _ponte_com_fluxo(tmp_path)
+    ponte._turno_voz = "pergunta que se perdeu"
+    ponte._turno_voz_desde = time.monotonic() - 200
+    ponte._emitir_modo_jorge()
+    assert ponte._turno_voz is None
+    ponte.shutdown()
+
+
+def test_cancelar_chat_destrava_a_interface(tmp_path):
+    """Cancelar invalidava a resposta remota sem emitir chat_fim: a ilha ficava
+    'pensando' para sempre e a caixa de texto bloqueada."""
+    app, ponte, _ = _ponte_com_fluxo(tmp_path)
+    fins = []
+    ponte.chat_fim.connect(lambda: fins.append(True))
+    ponte.cancelar_chat()
+    assert fins == [True]
+    ponte.shutdown()

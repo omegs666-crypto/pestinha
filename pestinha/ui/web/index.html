@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pestinha · Núcleo</title>
 <link rel="stylesheet" href="ilha.css?v=2026-12-24-ombros-seguem">
-<link rel="stylesheet" href="compacta.css?v=2026-12-25-chat8">
-<link rel="stylesheet" href="hub.css?v=2026-12-25-chat">
+<link rel="stylesheet" href="compacta.css?v=2026-12-25-abas">
+<link rel="stylesheet" href="hub.css?v=2026-12-25-abas">
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 </head>
 <body>
@@ -113,38 +113,6 @@
       </section>
 
       <!-- Monitor: espectro, gráfico e narrador ficam fora do início, para o início ser leve -->
-      <section class="vista" data-vista="monitor">
-        <div class="trilho">
-          <article class="card c-som">
-            <canvas id="som-mini" aria-hidden="true"></canvas>
-            <div class="sobre">
-              <span class="rotulo">Som do sistema</span>
-              <div class="titulo" id="som-titulo">Silêncio</div>
-              <div class="sub" id="som-sub">Toque para ouvir o que sai do PC</div>
-              <div class="leds" id="leds" aria-hidden="true"></div>
-            </div>
-            <button type="button" class="redondo flutua" id="som-play" aria-label="Ouvir o áudio do sistema"></button>
-          </article>
-          <article class="card c-neural">
-            <span class="rotulo">Tempo real</span>
-            <canvas id="grafico" aria-label="Energia, estímulo e atividade neural"></canvas>
-            <div class="legenda">
-              <span><i style="background:#45e6ff"></i>Energia</span>
-              <span><i style="background:#b07bff"></i>Estímulo</span>
-              <span><i style="background:#4dffb0"></i>Atividade</span>
-            </div>
-          </article>
-
-          <article class="card c-narrador">
-            <span class="rotulo">Narrador</span>
-            <ul class="falas" id="falas"><li>Oi! Eu comento por aqui o que estiver acontecendo.<small>agora</small></li></ul>
-            <div class="rodape">
-              <button type="button" class="pilula" id="narrar">Me conta agora</button>
-              <button type="button" class="pilula ligada" id="narrador-liga">Narrador ligado</button>
-            </div>
-          </article>
-        </div>
-      </section>
 
       <!-- Música: cartão grande (capa, tempo, controles); o botão ⤢ abre a letra ao lado -->
       <section class="vista" data-vista="musica">
@@ -203,7 +171,13 @@
           <button type="button" data-aba="ferramentas" title="Capturas e conversor"><svg viewBox="0 0 24 24"><path d="M4 7h16v13H4zM8 7l1.5-3h5L16 7"/><circle cx="12" cy="13" r="3"/></svg></button>
           <button type="button" data-aba="notificacoes" title="Notificações do Windows"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button>
           <i class="cp-sep" aria-hidden="true"></i>
-          <button type="button" data-aba="chat" title="Chat com o Jorge"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
+          <button type="button" data-aba="chat" title="Chat com o Núcleo"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
+          <button type="button" data-aba="monitor" title="Monitor: som, atividade e narrador"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button>
+          <button type="button" data-aba="som" title="Gravador do som do sistema"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg></button>
+          <button type="button" data-aba="painel" title="Painel: estado do pet e interruptores"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 13l4.5-4.5"/><path d="M9 3h6"/></svg></button>
+          <button type="button" data-aba="grade" title="Grade de widgets"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></button>
+          <button type="button" data-aba="fluxos" title="Fluxos: persona e automações"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 8.5 15 15M18 6v4a3 3 0 0 1-3 3h-4"/></svg></button>
+          <button type="button" data-aba="cerebro" title="Cérebro: mapa da memória"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M6.5 7.5 10 10M17.5 7.5 14 10M6.5 16.5 10 14M17.5 16.5 14 14"/></svg></button>
           <button type="button" data-vista-classica="hub" title="Hub: páginas, funções e prévias"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><path d="M17 14v6m-3-3h6"/></svg></button>
         </nav>
 
@@ -324,14 +298,14 @@
             <div class="topo">
               <select id="modelo" aria-label="Modelo local" hidden></select>
               <span class="slot-jorge slot-chat" id="chat-jorge-slot" aria-hidden="true"></span>
-              <span class="chat-nome" id="chat-nome">Jorge</span>
+              <span class="chat-nome" id="chat-nome">Núcleo</span>
               <span class="chat-modelo" id="chat-modelo">—</span>
               <span class="chat-status" id="ficha-status"><i></i>pronto</span>
               <details class="menu-chat" id="menu-chat">
                 <summary class="menu-chat-botao" aria-label="Opções da conversa" title="Opções"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="3.5" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="8" cy="12.5" r="1.4"/></svg></summary>
                 <div class="menu-chat-itens">
                   <section class="menu-bloco" id="bloco-provedor">
-                    <span class="menu-rotulo">Cérebro do Jorge</span>
+                    <span class="menu-rotulo">Cérebro do Núcleo</span>
                     <div class="escolha" id="escolha-provedor">
                       <button type="button" class="pilula escolha-botao" id="provedor-atual" aria-haspopup="listbox" aria-expanded="false">GLM Free (Z.ai)</button>
                       <ul class="escolha-lista" id="provedor-lista" role="listbox" hidden></ul>
@@ -356,8 +330,8 @@
                   </div>
                   <button type="button" class="menu-item" id="atualizar">Atualizar modelos</button>
                   <section class="menu-bloco" id="bloco-voz">
-                    <span class="menu-rotulo">Voz do Jorge</span>
-                    <div class="seg-voz" role="group" aria-label="Voz do Jorge">
+                    <span class="menu-rotulo">Voz do Núcleo</span>
+                    <div class="seg-voz" role="group" aria-label="Voz do Núcleo">
                       <button type="button" data-genero="masculina" aria-pressed="true">Masculina</button>
                       <button type="button" data-genero="feminina" aria-pressed="false">Feminina</button>
                     </div>
@@ -371,7 +345,7 @@
                     </div>
                   </section>
                   <label class="menu-item"><input type="checkbox" id="ler"> Ler respostas</label>
-                  <label class="menu-item"><input type="checkbox" id="sons-chat" checked> Sons do Jorge</label>
+                  <label class="menu-item"><input type="checkbox" id="sons-chat" checked> Sons do Núcleo</label>
                   <button type="button" class="menu-item" id="analisar">Analisar resultados</button>
                   <button type="button" class="menu-item" id="chat-exportar">Exportar conversa</button>
                   <button type="button" class="menu-item perigo" id="chat-limpar">Limpar conversa</button>
@@ -399,8 +373,8 @@
               <button type="button" class="pilula chat-prompt" data-prompt="Veja minha tela" aria-label="Pedir para ver minha tela">
                 <canvas width="48" height="48" aria-hidden="true"></canvas><span class="chat-prompt-label">Minha tela</span>
               </button>
-              <button type="button" class="pilula chat-prompt" data-prompt="Resuma meu dia" aria-label="Pedir um resumo do dia">
-                <canvas width="48" height="48" aria-hidden="true"></canvas><span class="chat-prompt-label">Resumo do dia</span>
+              <button type="button" class="pilula chat-prompt" data-prompt="Quais notificações chegaram?" aria-label="Pedir as notificações que chegaram">
+                <canvas width="48" height="48" aria-hidden="true"></canvas><span class="chat-prompt-label">Notificações</span>
               </button>
               <button type="button" class="pilula chat-prompt" data-prompt="Leia minhas notas" aria-label="Pedir para ler minhas notas">
                 <canvas width="48" height="48" aria-hidden="true"></canvas><span class="chat-prompt-label">Minhas notas</span>
@@ -412,11 +386,11 @@
             <div class="anexos" id="anexos" hidden></div>
             <div class="composer">
               <input type="file" id="arquivo-imagem" accept="image/*,.pdf,.docx,.txt,.md,.py,.js,.jsx,.ts,.tsx,.json,.csv,.log,.html,.css,.xml,.yaml,.yml,.ini,.toml,.sql,.bat,.ps1,.sh,.c,.cpp,.h,.java,.go,.rs" multiple hidden>
-              <textarea id="entrada" rows="1" placeholder="Fale com o Jorge…" title="Enter envia · Shift+Enter quebra a linha" aria-label="Mensagem para o Jorge"></textarea>
+              <textarea id="entrada" rows="1" placeholder="Fale com o Núcleo…" title="Enter envia · Shift+Enter quebra a linha" aria-label="Mensagem para o Núcleo"></textarea>
               <span class="onda" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-              <button type="button" class="icone-entrada parar-voz" id="parar-voz" aria-label="Parar a voz do Jorge (Esc)" title="Parar a voz (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button>
-              <button type="button" class="icone-entrada" id="anexar" aria-label="Anexar arquivo ou imagem para o Jorge" title="Anexar arquivo ou imagem (ou cole / solte aqui)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5 12.5 20a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg></button>
-              <button type="button" class="icone-entrada" id="ouvir" aria-label="Falar com o Jorge" title="Falar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
+              <button type="button" class="icone-entrada parar-voz" id="parar-voz" aria-label="Parar a voz do Núcleo (Esc)" title="Parar a voz (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button>
+              <button type="button" class="icone-entrada" id="anexar" aria-label="Anexar arquivo ou imagem para o Núcleo" title="Anexar arquivo ou imagem (ou cole / solte aqui)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5 12.5 20a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg></button>
+              <button type="button" class="icone-entrada" id="ouvir" aria-label="Falar com o Núcleo" title="Falar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
               <button type="button" class="icone-entrada parar" id="parar" aria-label="Parar a resposta" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg></button>
               <button type="button" class="icone-entrada enviar" id="enviar" aria-label="Enviar mensagem" title="Enviar (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button>
             </div>          </div>
@@ -458,10 +432,40 @@
         </div>
         </div>
 
-      </section>
+        <div class="cp-painel" data-aba="monitor" hidden>
+        <div class="trilho">
+          <article class="card c-som">
+            <canvas id="som-mini" aria-hidden="true"></canvas>
+            <div class="sobre">
+              <span class="rotulo">Som do sistema</span>
+              <div class="titulo" id="som-titulo">Silêncio</div>
+              <div class="sub" id="som-sub">Toque para ouvir o que sai do PC</div>
+              <div class="leds" id="leds" aria-hidden="true"></div>
+            </div>
+            <button type="button" class="redondo flutua" id="som-play" aria-label="Ouvir o áudio do sistema"></button>
+          </article>
+          <article class="card c-neural">
+            <span class="rotulo">Tempo real</span>
+            <canvas id="grafico" aria-label="Energia, estímulo e atividade neural"></canvas>
+            <div class="legenda">
+              <span><i style="background:#45e6ff"></i>Energia</span>
+              <span><i style="background:#b07bff"></i>Estímulo</span>
+              <span><i style="background:#4dffb0"></i>Atividade</span>
+            </div>
+          </article>
 
-      <!-- Som do sistema: gravador no estilo da Grabadora (cronômetro, onda, LEDs, marcas em lista) -->
-      <section class="vista" data-vista="som">
+          <article class="card c-narrador">
+            <span class="rotulo">Narrador</span>
+            <ul class="falas" id="falas"><li>Oi! Eu comento por aqui o que estiver acontecendo.<small>agora</small></li></ul>
+            <div class="rodape">
+              <button type="button" class="pilula" id="narrar">Me conta agora</button>
+              <button type="button" class="pilula ligada" id="narrador-liga">Narrador ligado</button>
+            </div>
+          </article>
+        </div>
+        </div>
+
+        <div class="cp-painel" data-aba="som" hidden>
         <div class="gravador">
           <div class="gv-principal">
             <header class="gv-cab">
@@ -482,10 +486,9 @@
             <ul id="gv-lista"><li class="gv-vazio">Nenhum momento marcado ainda</li></ul>
           </aside>
         </div>
-      </section>
+        </div>
 
-      <!-- Controles: o que o pet está fazendo e os interruptores do programa -->
-      <section class="vista" data-vista="painel">
+        <div class="cp-painel" data-aba="painel" hidden>
         <div class="controles">
           <article class="ctl ctl-pet">
             <span class="rotulo">Pet agora</span>
@@ -503,7 +506,7 @@
             <button type="button" class="chave" data-acao="travessuras" aria-pressed="false"><span>Travessuras</span><i></i></button>
             <button type="button" class="chave" data-acao="avion" aria-pressed="false"><span>Modo avião (sem Ollama)</span><i></i></button>
             <button type="button" class="chave" data-acao="solo" aria-pressed="false"><span>Um persona só (mora na ilha)</span><i></i></button>
-            <button type="button" class="chave" data-acao="mente" aria-pressed="true"><span>Jorge responde pela IA</span><i></i></button>
+            <button type="button" class="chave" data-acao="mente" aria-pressed="true"><span>Núcleo responde pela IA</span><i></i></button>
             <button type="button" class="chave" data-acao="arquivos" aria-pressed="true"><span>IA pode criar arquivos</span><i></i></button>
             <button type="button" class="chave" data-acao="narrador" aria-pressed="true"><span>Narrador comenta</span><i></i></button>
           </article>
@@ -529,12 +532,13 @@
             </div>
           </article>
         </div>
-      </section>
+        </div>
 
-      <section class="vista" data-vista="grade">
+        <div class="cp-painel" data-aba="grade" hidden>
         <iframe data-src="moxen/parrilla/index.html?tema=oscuro" data-quadro="parrilla" title="Grade de widgets"></iframe>
-      </section>
-      <section class="vista" data-vista="fluxos">
+        </div>
+
+        <div class="cp-painel" data-aba="fluxos" hidden>
         <div class="fluxos">
           <div class="topo-fluxos">
             <button type="button" class="pilula ligada" data-fluxo="persona">Persona do pet</button>
@@ -543,10 +547,9 @@
           <iframe data-src="moxen/grafo/index.html?tipo=persona" data-quadro="persona" title="Persona do pet" hidden></iframe>
           <iframe data-src="moxen/grafo/index.html?tipo=automacao" data-quadro="automacao" title="Automações" hidden></iframe>
         </div>
-      </section>
+        </div>
 
-      <!-- Cérebro: a memória do pet como grafo vivo (episódios, emoções, ações, pistas) -->
-      <section class="vista" data-vista="cerebro">
+        <div class="cp-painel" data-aba="cerebro" hidden>
         <div class="cerebro">
           <canvas id="cerebro-cv" aria-label="Mapa da memória do pet"></canvas>
           <div class="cb-filtros" id="cb-filtros">
@@ -573,7 +576,16 @@
             <span><i style="background:#c9d1e3"></i>sonho</span>
           </div>
         </div>
+        </div>
+
       </section>
+
+      <!-- Som do sistema: gravador no estilo da Grabadora (cronômetro, onda, LEDs, marcas em lista) -->
+
+      <!-- Controles: o que o pet está fazendo e os interruptores do programa -->
+
+
+      <!-- Cérebro: a memória do pet como grafo vivo (episódios, emoções, ações, pistas) -->
 
     </div>
 
@@ -590,9 +602,9 @@
   </div>
   <p class="balao" id="balao" aria-live="polite" title="Clique para abrir"><span class="origem" id="balao-origem"></span><span id="balao-txt"></span><span class="balao-letra" id="balao-letra" hidden></span><span class="balao-confirma" id="balao-confirma" hidden><button type="button" id="confirma-sim">Confirmar</button><button type="button" id="confirma-nao">Cancelar</button></span><span class="balao-vibra" id="balao-vibra" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></p>
 </div>
-<script src="compacta.js?v=2026-12-25-chat8"></script>
-<script src="hub.js?v=2026-12-25-chat"></script>
+<script src="compacta.js?v=2026-12-25-abas"></script>
+<script src="hub.js?v=2026-12-25-abas"></script>
 <script src="fantasma.js?v=2026-12-24-ghost2"></script>
-<script src="ilha.js?v=2026-12-25-chat8"></script>
+<script src="ilha.js?v=2026-12-25-abas"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-"""Texto de documentos (PDF e Word) para o Jorge ler: tudo em memória, sem gravar nada em disco."""
+"""Texto de documentos (PDF e Word) para o Núcleo ler: tudo em memória, sem gravar nada em disco."""
 
 import io
 

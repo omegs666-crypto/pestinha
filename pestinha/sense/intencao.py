@@ -1,4 +1,4 @@
-"""Escolha de ação pelo modelo local: o Jorge vê o catálogo e devolve uma ação em JSON; só ações permitidas rodam."""
+"""Escolha de ação pelo modelo local: o Núcleo vê o catálogo e devolve uma ação em JSON; só ações permitidas rodam."""
 
 import json
 

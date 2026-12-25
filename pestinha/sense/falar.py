@@ -1,4 +1,4 @@
-"""FALAR - voz fixa local do Jorge: Kokoro multi-lang via sherpa-onnx, 100% offline.
+"""FALAR - voz fixa local do Núcleo: Kokoro multi-lang via sherpa-onnx, 100% offline.
 
 - O pacote (~330 MB compactado) só é baixado quando você pede na ficha do chat. Vem do
   release oficial do sherpa-onnx no GitHub e fica em %LOCALAPPDATA%\\Pestinha\\Models

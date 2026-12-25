@@ -25,7 +25,13 @@
     ['tarefas', 'Tarefas', 'Processos que mais usam CPU e memória, com opção de encerrar.'],
     ['ferramentas', 'Ferramentas', 'Capturas e conversão local de imagens; áudio/vídeo com FFmpeg.'],
     ['notificacoes', 'Notificações', 'Notificações recebidas pelo Windows; exige identidade MSIX.'],
-    ['chat', 'Chat do Jorge', 'Conversa com o Jorge dentro da compacta: bolhas, anexos, voz e modelos.'],
+    ['chat', 'Chat do Núcleo', 'Conversa com o Núcleo dentro da compacta: bolhas, anexos, voz e modelos.'],
+    ['monitor', 'Monitor', 'Espectro do som, gráfico de atividade e falas do narrador.'],
+    ['som', 'Gravador', 'Captura do som do sistema, cronômetro e momentos marcados.'],
+    ['painel', 'Painel do pet', 'Estado do pet, interruptores e aparência da ilha.'],
+    ['grade', 'Widgets', 'Grade de cartões e informações rápidas.'],
+    ['fluxos', 'Fluxos', 'Persona do pet e automações em diagrama.'],
+    ['cerebro', 'Cérebro', 'Mapa visual da memória do pet.'],
   ];
   const PAGINAS = [
     ['monitor', 'Monitor', 'Espectro, gráficos de atividade e narrador.', 'monitor'],
@@ -35,7 +41,7 @@
     ['cerebro', 'Cérebro', 'Memória visual em grafo.', 'cerebro'],
     ['painel', 'Controles', 'Estado do pet, interruptores e aparência.', 'painel'],
     ['neural', 'Monitor neural', 'Janela flutuante com atividade neural.', 'neural'],
-    ['chat', 'Chat com Jorge', 'Conversa local, voz e análise de imagens.', 'chat'],
+    ['chat', 'Chat com Núcleo', 'Conversa local, voz e análise de imagens.', 'chat'],
     ['musica', 'Música', 'Spotify, controles e letras sincronizadas.', 'musica'],
     ['busca', 'Busca', 'Apps, configurações, arquivos e recentes.', 'busca'],
     ['ia', 'Atalhos de IA', 'Acesso rápido aos serviços de IA.', 'ia'],
@@ -117,12 +123,12 @@
       itens: [],
     },
     {
-      id: 'jorge', nome: 'Jorge', sub: 'O chat com o modelo local e o que ele consegue analisar.',
+      id: 'jorge', nome: 'Núcleo', sub: 'O chat, a escuta e o que ele consegue analisar.',
       itens: [
         { chave: 'escuta_jorge', titulo: 'Ouvir "Ok Nucleo" o tempo todo', ligado: e => e.escuta_jorge !== false,
           desc: 'O microfone fica aberto e só age em frases que começam com "Ok Nucleo". Nenhum áudio é gravado em disco.' },
         { chave: 'jorge_visao', titulo: 'Analisar imagens', ligado: e => e.jorge_visao !== false,
-          desc: 'Anexe, cole ou solte uma imagem no chat e o Jorge analisa com o modelo local. Precisa de um modelo com visão (ex.: llava, qwen2.5vl ou gemma3).' },
+          desc: 'Anexe, cole ou solte uma imagem no chat e o Núcleo analisa com o modelo local. Precisa de um modelo com visão (ex.: llava, qwen2.5vl ou gemma3).' },
       ],
     },
     {
@@ -136,7 +142,7 @@
       })),
     },
     {
-      id: 'nucleo', nome: 'Núcleo', sub: 'O que o agente faz de graça, o que pergunta uma vez e o que sempre pergunta.',
+      id: 'nucleo', nome: 'Agente', sub: 'O que o agente faz de graça, o que pergunta uma vez e o que sempre pergunta.',
       itens: [],
     },
     {
@@ -318,6 +324,12 @@
     ferramentas: ['#f7b32b', '<path d="M14.5 4a4.5 4.5 0 0 0-5.9 5.9L4 14.5V20h5.5l4.6-4.6A4.5 4.5 0 0 0 20 9.5l-3 3-3-3z"/>'],
     notificacoes: ['#ff5a6e', '<path d="M12 4a6 6 0 0 1 6 6c0 4 1.5 5.5 1.5 5.5h-15S6 14 6 10a6 6 0 0 1 6-6z"/><path d="M10 19a2 2 0 0 0 4 0"/>'],
     chat: ['#ffe08c', '<path d="M4 5h16v11H9l-5 4z"/>'],
+    monitor: ['#8fc2ff', '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>'],
+    som: ['#ff5a6e', '<path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/>'],
+    painel: ['#8ce6e0', '<circle cx="12" cy="13" r="8"/><path d="M12 13l4.5-4.5"/><path d="M9 3h6"/>'],
+    grade: ['#c9a6ff', '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'],
+    fluxos: ['#7ee0a3', '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 8.5 15 15M18 6v4a3 3 0 0 1-3 3h-4"/>'],
+    cerebro: ['#ffe08c', '<circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M6.5 7.5 10 10M17.5 7.5 14 10M6.5 16.5 10 14M17.5 16.5 14 14"/>'],
   };
   // seções internas de cada aba — os itens deixam de ser uma lista só
   const SECAO_CHAVE = {

@@ -133,7 +133,7 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
         self.brain = LIFBrain(seed=pet_def["seed"], temperament=pet_def.get("temperamento"))
         self.state_file = self.pet_paths.nervous
         self.brain.load(str(self.state_file))
-        self.mente = self._carregar_mente()       # a outra persona: quem fala pela LLM (Jorge)
+        self.mente = self._carregar_mente()       # a outra persona: quem fala pela LLM (o Núcleo)
         self.intensities = {}       # última entrada da rede (para o monitor)
         self.impulsos = {}          # impulsos forçados pelo monitor: canal -> (intensidade, até quando)
         self.registro_impulsos = []  # últimos impulsos enviados, para o painel de reações
@@ -692,8 +692,9 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
         return True
 
     def _carregar_mente(self):
-        """A mente: o persona que fala pela LLM (Jorge). Aparência para o avatar,
-        persona_mente.txt (fallback persona.txt) para o system prompt. Nunca quebra o app."""
+        """A mente: o persona que fala pela LLM. Aparência para o avatar, persona_mente.txt
+        (fallback persona.txt) para o system prompt. Nunca quebra o app. A mente padrão usa a
+        persona Jorge, mas o assistente atende por "Núcleo"."""
         mente_id = str(self.perms.get("pet_mente") or "jorge")
         try:
             mente_def = config.load_pet(self.paths, mente_id)
@@ -706,11 +707,12 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
                         break
                 except OSError:
                     continue
-            return {"id": mente_id, "nome": str(mente_def.get("nome") or mente_id.capitalize())[:40],
+            nome = "Núcleo" if mente_id == "jorge" else str(mente_def.get("nome") or mente_id.capitalize())[:40]
+            return {"id": mente_id, "nome": nome,
                     "aparencia": mente_def.get("aparencia") or {}, "persona": persona}
         except Exception as error:
             log(f"[mente] não carregou {mente_id}: {error}")
-            return {"id": mente_id, "nome": "Jorge", "aparencia": {}, "persona": ""}
+            return {"id": mente_id, "nome": "Núcleo", "aparencia": {}, "persona": ""}
 
     # ----- modo um-persona-só: ele mora na ilha; arrastado para fora, fica livre até cansar -----
     def _emitir_solo(self):

@@ -153,8 +153,8 @@ def test_sugestoes_do_chat_passam_pelas_ferramentas_e_nao_pelo_modelo():
     html = (ROOT / "pestinha" / "ui" / "web" / "index.html").read_text(encoding="utf-8")
     bloco = html[html.index('id="chat-sugestoes"'):html.index('id="anexos"')]
     import re
-    frases = re.findall(r'class="pilula">([^<]+)<', bloco)
-    assert len(frases) >= 5
+    frases = re.findall(r'class="pilula chat-prompt" data-prompt="([^"]+)"', bloco)
+    assert len(frases) >= 4
     for frase in frases:
         assert eh_consulta_ferramenta(frase), frase
 

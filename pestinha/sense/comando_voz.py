@@ -112,7 +112,7 @@ def eh_tarefa(comando):
 
 
 def eh_acordar(comando):
-    """"Ok Nucleo, acorda": tira o Jorge do modo quieto."""
+    """"Ok Nucleo, acorda": tira o Núcleo do modo quieto."""
     return normalizado(comando) in ACORDAR
 
 
@@ -156,7 +156,7 @@ NOMES_FUNCOES = {"travessuras": "as travessuras", "letras_online": "as letras on
 
 
 def resposta_acao(acao, criou=False):
-    """O que o Jorge fala depois de executar: diz o que foi feito; o fluxo só é citado na primeira criação."""
+    """O que o Núcleo fala depois de executar: diz o que foi feito; o fluxo só é citado na primeira criação."""
     tipo = acao.get("acao")
     if tipo == "musica":
         texto = {"proxima": "Pulei para a próxima música.", "anterior": "Voltei para a faixa anterior."}.get(

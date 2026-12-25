@@ -187,7 +187,7 @@
 .cp-notif-texto small { font-size: 9px; color: var(--a1); }
 .cp-notif-texto > span { font-size: 10px; line-height: 1.35; white-space: pre-line; color: var(--suave); }
 
-/* ===== chat do Jorge: conversa + contexto, estilo Coucou/Devin ===== */
+/* ===== chat do Núcleo: conversa + contexto, estilo Coucou/Devin ===== */
 .cp-painel[data-aba="chat"] { overflow: hidden; }
 .cp-painel .chat { position: static; inset: auto; display: flex; flex-direction: row;
   flex: 1; min-height: 0; gap: 10px; padding: 2px 2px 4px; }
@@ -282,3 +282,13 @@
 .composer .icone-entrada.enviar { background: var(--a1); color: #060710; }
 .composer .icone-entrada.enviar:hover { background: var(--a1); filter: brightness(1.12); }
 .composer .icone-entrada.enviar svg { stroke-width: 2.2; }
+
+/* ===== abas grandes: painéis que vieram das vistas antigas (monitor, gravador, pet, widgets, fluxos, cérebro) ===== */
+.cp-painel { overflow-y: auto; }
+.cp-painel[data-aba="chat"] { overflow: hidden; }
+.cp-painel .gravador { position: static; inset: auto; height: 100%; min-height: 0; }
+.cp-painel .controles { position: static; inset: auto; height: 100%; min-height: 0; overflow-y: auto; }
+.cp-painel .trilho { flex: 1; min-height: 0; }
+.cp-painel .fluxos { position: relative; inset: auto; flex: 1; min-height: 0; }
+.cp-painel .cerebro { position: relative; inset: auto; flex: 1; min-height: 300px; }
+.cp-painel > iframe[data-quadro] { flex: 1; min-height: 0; width: 100%; height: 100%; border: 0; border-radius: 18px; background: transparent; display: block; }

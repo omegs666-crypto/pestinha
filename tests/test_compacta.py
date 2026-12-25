@@ -201,7 +201,7 @@ def test_ilha_compacta_abre_pequena_e_mostra_as_abas(tmp_path):
         abas: document.querySelectorAll('.cp-abas button[data-aba]').length,
         dock: getComputedStyle(document.querySelector('#dock')).display,
         musica: !document.querySelector('.cp-painel[data-aba="musica"]').hidden })"""))
-    assert dados["vista"] == "compacto" and dados["abas"] == 14 and dados["musica"]
+    assert dados["vista"] == "compacto" and dados["abas"] == 20 and dados["musica"]
     assert _js_pagina(ilha, """(() => {
       window.nucleoCompacta.abrirBusca();
       return document.querySelector('#nucleo').dataset.vista === 'compacto'
@@ -212,4 +212,41 @@ def test_ilha_compacta_abre_pequena_e_mostra_as_abas(tmp_path):
     _js_pagina(ilha, "window.nucleoCompacta.mostrarAba('calendario'); 1")
     dias = _js_pagina(ilha, "document.querySelectorAll('#cp-cal-grade button').length")
     assert dias == 42
+    ilha.close()
+
+
+@pytest.mark.skipif(not __import__("pestinha.ui.web_island", fromlist=["WEB_OK"]).WEB_OK, reason="sem QtWebEngine")
+def test_vistas_antigas_viraram_abas_da_compacta(tmp_path):
+    """monitor/som/painel/grade/fluxos/cerebro eram vistas grandes; agora são abas da compacta."""
+    from pestinha.ui import web_island
+    from tests.test_web_island import FakeApp, _js, _js_pagina
+    QApplication.instance() or QApplication([])
+    ilha = web_island.WebIlha(FakeApp(tmp_path))
+    ilha.show()
+    _js(ilha, "1")
+    _js_pagina(ilha, "window.nucleoDebug.abrir(true); 1")
+    espera = QEventLoop()
+    QTimer.singleShot(900, espera.quit)
+    espera.exec()
+    for nome in ("monitor", "som", "painel", "grade", "fluxos", "cerebro"):
+        dados = json.loads(_js_pagina(ilha, f"""JSON.stringify((() => {{
+            window.nucleoDebug.mostrarVista('{nome}');
+            return {{ vista: document.querySelector('#nucleo').dataset.vista,
+                aba: window.nucleoCompacta.aba(),
+                visivel: !document.querySelector('.cp-painel[data-aba="{nome}"]').hidden }};
+        }})())"""))
+        assert dados == {"vista": "compacto", "aba": nome, "visivel": True}, nome
+    # os seis painéis aparecem como toggles no Hub, no grupo "Abas da compacta"
+    from tests.test_hub_musica import _esperar_hub, _js_hub
+    _js_pagina(ilha, "document.querySelector('.dock button[data-vista=\"hub\"]').click(); 1")
+    vista_hub = _esperar_hub(ilha)
+    _js_hub(vista_hub, """[...document.querySelectorAll('#hub-lateral button')]
+        .find(b => b.textContent.includes('Abas')).click(); 1""")
+    espera = QEventLoop()
+    QTimer.singleShot(400, espera.quit)
+    espera.exec()
+    titulos = json.loads(_js_hub(vista_hub,
+        "JSON.stringify([...document.querySelectorAll('.hub-item-titulo b')].map(e => e.textContent))"))
+    for rotulo in ("Monitor", "Gravador", "Painel do pet", "Widgets", "Fluxos", "Cérebro"):
+        assert rotulo in titulos, rotulo
     ilha.close()

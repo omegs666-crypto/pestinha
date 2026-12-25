@@ -31,6 +31,14 @@
     musicaLetra: { w: 640, h: 184, r: 26 },   // o mesmo painel com a letra ao lado (botão ⤢)
   };
   const VISTAS_GRANDES = new Set(['som', 'painel', 'grade', 'fluxos', 'chat', 'cerebro', 'hub']);
+  const TAM_ABA = {                       // abas da compacta com painel próprio (as vistas grandes migradas)
+    monitor: { w: 780, h: 380, r: 26 },
+    som: { w: 760, h: 420, r: 26 },
+    painel: { w: 840, h: 460, r: 26 },
+    grade: { w: 860, h: 500, r: 26 },
+    fluxos: { w: 860, h: 500, r: 26 },
+    cerebro: { w: 860, h: 500, r: 26 },
+  };
   const HUMORES = {
     calmo: ['#45e6ff', '#7c6bff'],
     escuta: ['#45e6ff', '#2ad8ff'],
@@ -189,7 +197,11 @@
   function tamanhoAtual() {
     if (!aberta && musicaTocandoFlag && estado.ilha_musica_auto !== false) return TAM.mini_musica;
     if (aberta && vista === 'musica') return musicaLetraAberta ? TAM.musicaLetra : TAM.musica;
-    if (aberta) return vista === 'compacto' ? (chatAberto() ? TAM.chat : TAM.mini) : VISTAS_GRANDES.has(vista) ? TAM.grande : TAM.home;
+    if (aberta && vista === 'compacto') {
+      const a = window.nucleoCompacta ? window.nucleoCompacta.aba() : '';
+      return a === 'chat' ? TAM.chat : (TAM_ABA[a] || TAM.mini);
+    }
+    if (aberta) return VISTAS_GRANDES.has(vista) ? TAM.grande : TAM.home;
     if (emRepouso && !modoRodape) return TAM.repouso;         // em repouso a pílula vira só o orbe
     return modoRodape ? TAM.rodape : TAM.compacta;   // o balão é card flutuante: a pílula nunca estica
   }
@@ -229,7 +241,7 @@
     levarJorge(valor && chatAberto());
   }
 
-  // Um único Jorge: o da barra. Com o chat aberto ele se transfere para o cabeçalho (sem crescer),
+  // Um único indicador do Núcleo: o da barra. Com o chat aberto ele se transfere para o cabeçalho (sem crescer),
   // acorda e conversa; ao sair do chat, volta para a ilha e dorme de novo.
   function levarJorge(aoChat) {
     const cv = $('#jorge-ilha'), destino = $(aoChat ? '#chat-jorge-slot' : '#jorge-slot-ilha');
@@ -1019,7 +1031,7 @@
     balao.classList.remove('midia');
     $('#balao-letra').hidden = true;
     $('#balao-vibra').hidden = true;
-    $('#balao-origem').textContent = item.origem === 'jorge' ? (estado.mente || 'Jorge').toUpperCase()
+    $('#balao-origem').textContent = item.origem === 'jorge' ? (estado.mente || 'Núcleo').toUpperCase()
       : item.origem === 'ollama' ? 'IA' : item.origem === 'voce' ? 'VOCÊ'
       : item.origem === 'pet' ? (estado.pet || 'Pestinha').toUpperCase() : 'NÚCLEO';
     $('#balao-txt').textContent = item.texto;
@@ -1058,8 +1070,8 @@
     quadro.src = quadro.dataset.src;
   }
 
-  // As páginas antigas do menu continuam existindo, mas agora são acessadas pelo Hub.
-  const NO_HUB = new Set(['hub', 'monitor', 'som', 'grade', 'fluxos', 'cerebro', 'painel']);
+  // As páginas grandes do menu antigo agora são abas da compacta (o Hub continua uma janela à parte).
+  const ABAS_VISTA = new Set(['monitor', 'som', 'grade', 'fluxos', 'cerebro', 'painel']);
   const estiloCompacta = () => estado.ilha_estilo === 'compacta';
   // Clássica abre no Início; Compacta abre nas abas de ícones (o resto das vistas continua igual)
   function ajustarVistaAoEstilo(forcarSaidaDoHub = false) {
@@ -1074,20 +1086,20 @@
     // o Hub é uma janela própria (separada da ilha); sem a ponte ainda, cai na vista interna
     if (nome === 'hub' && ponte) { ponte.abrir_hub(); return; }
     const querChat = nome === 'chat';
-    if (nome === 'home' || nome === 'chat') nome = 'compacto';   // a ilha grande foi aposentada
+    const querAba = ABAS_VISTA.has(nome);        // as páginas grandes agora são abas da compacta
+    const abaAlvo = querChat ? 'chat' : querAba ? nome : null;
+    if (nome === 'home' || querChat || querAba) nome = 'compacto';   // a ilha grande foi aposentada
     vista = nome;
     nucleo.dataset.vista = nome;
     if (ponte && ponte.vista_mudou) ponte.vista_mudou(querChat ? 'chat' : nome);
-    if (querChat && window.nucleoCompacta) window.nucleoCompacta.mostrarAba('chat');
+    if (abaAlvo && window.nucleoCompacta) window.nucleoCompacta.mostrarAba(abaAlvo);
     if (nome === 'hub' && window.nucleoHub) window.nucleoHub.mostrar();
     levarJorge(aberta && chatAberto());
-    const aba = NO_HUB.has(nome) ? 'hub' : nome;
-    $$('.dock [data-vista]').forEach(b => b.classList.toggle('ativo', b.dataset.vista === aba));
+    $$('.dock [data-vista]').forEach(b => b.classList.toggle('ativo', b.dataset.vista === nome));
     $$('.vista').forEach(s => s.classList.toggle('ativa', s.dataset.vista === nome));
     const quadro = $(`.vista[data-vista="${nome}"] iframe`);
     if (quadro && !quadro.hidden) carregarQuadro(quadro);
     if (querChat && !modelos.length && ponte) ponte.listar_modelos();
-    if (nome === 'cerebro') cerebro.pedir();       // o mapa da memória atualiza ao abrir a aba
     if (aberta) moverPara(tamanhoAtual());
     setTimeout(redimensionarCanvases, 60);
   }
@@ -1845,7 +1857,7 @@
   let ultimoAutor = null;
   const horaAgora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-  // avatar 30×30 desenhado na hora: o fantasma do Jorge de um lado, você do outro
+  // avatar 30×30 desenhado na hora: o fantasma do Núcleo de um lado, você do outro
   function avatarPapel(cv, papel) {
     const c = cv.getContext('2d'), s = cv.width;
     c.clearRect(0, 0, s, s);
@@ -1887,7 +1899,7 @@
     const copo = document.createElement('div'); copo.className = 'msg-copo';
     const meta = document.createElement('div'); meta.className = 'msg-meta';
     const b_autor = document.createElement('b');
-    b_autor.textContent = papel === 'usuario' ? 'Você' : (estado.mente || 'Jorge');
+    b_autor.textContent = papel === 'usuario' ? 'Você' : (estado.mente || 'Núcleo');
     const t = document.createElement('time'); t.textContent = horaAgora();
     meta.append(b_autor, t);
     const b = document.createElement('div'); b.className = 'msg-bolha';
@@ -2081,9 +2093,9 @@
   });
   $('#chat-exportar').addEventListener('click', () => {
     if (!historico.length || !ponte) return;
-    const md = '# Conversa com ' + (estado.mente || 'Jorge') + ' — ' + new Date().toLocaleString('pt-BR') + '\n\n' +
+    const md = '# Conversa com ' + (estado.mente || 'Núcleo') + ' — ' + new Date().toLocaleString('pt-BR') + '\n\n' +
       historico.filter(m => m.role !== 'system')
-        .map(m => (m.role === 'user' ? '**Você**' : '**' + (estado.mente || 'Jorge') + '**') + ': ' + m.content)
+        .map(m => (m.role === 'user' ? '**Você**' : '**' + (estado.mente || 'Núcleo') + '**') + ': ' + m.content)
         .join('\n\n') + '\n';
     ponte.salvar_arquivo('conversa-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.md', md);
     $('#menu-chat').open = false;
@@ -2095,10 +2107,21 @@
     falaTimer = setTimeout(() => fichaStatus(respondendo ? 'pensando' : 'pronto'), 1200);
   }
 
+  let ocupadoTimer = null;
   function setOcupado(v) {
     respondendo = v;
     $('#analisar').disabled = v; $('#parar').hidden = !v;
     fichaStatus(v ? 'pensando' : 'pronto');
+    clearTimeout(ocupadoTimer);
+    if (v) ocupadoTimer = setTimeout(() => {
+      // nenhum fragmento em 120 s: a resposta se perdeu no caminho — destrava a caixa
+      if (respondendo && !textoAtual) {
+        if (bolhaAtual) { bolhaAtual.remove(); bolhaAtual = null; }
+        mostrarErro('O Núcleo demorou demais para responder. Tente de novo.');
+        setOcupado(false);
+        atualizarFicha();
+      }
+    }, 120000);
   }
 
   // a caixa cresce até ~5 linhas sozinha
@@ -2107,7 +2130,7 @@
     entrada.style.height = Math.min(110, entrada.scrollHeight) + 'px';
   });
 
-  // pedido de silêncio digitado: o Jorge para de conversar sem chamar o modelo
+  // pedido de silêncio digitado: o Núcleo para de conversar sem chamar o modelo
   const PEDIDO_SILENCIO = /\b(volta|volte|pode|vai|dorme|descansa)\b.*\b(dormir|descansar)\b|\b(tchau|encerra)\b|^(pode )?(dormir|descansar|parar)$/;
   function enviarChat(texto, exibido) {
     const semAcento = String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -2144,7 +2167,7 @@
     ponte.enviar_chat(modelo, JSON.stringify([...historico.slice(0, -1), ultima]));
   }
 
-  /* anexos do chat: o Jorge analisa imagens com o modelo local (precisa de um modelo com visão) */
+  /* anexos do chat: o Núcleo analisa imagens com o modelo local (precisa de um modelo com visão) */
   const anexosEl = $('#anexos'), arquivoImagem = $('#arquivo-imagem');
   function pintarAnexos() {
     anexosEl.hidden = !anexos.length;
@@ -2209,7 +2232,7 @@
         if (ponte) ponte.extrair_documento(f.name, b64);
         continue;
       }
-      mostrarErro(`"${f.name}": por enquanto o Jorge lê arquivos de texto, PDF, Word e imagens.`);
+      mostrarErro(`"${f.name}": por enquanto o Núcleo lê arquivos de texto, PDF, Word e imagens.`);
     }
     pintarAnexos();
   }
@@ -2237,7 +2260,7 @@
     enviarPelaCaixa();
   }));
   $('#parar').addEventListener('click', () => { if (ponte) ponte.cancelar_chat(); });
-  // voz do Jorge: controle segmentado que comanda o select oculto (continua sendo a fonte dos dados)
+  // voz do Núcleo: controle segmentado que comanda o select oculto (continua sendo a fonte dos dados)
   function pintarVoz() {
     const sel = $('#ficha-tts');
     $$('.seg-voz [data-genero]').forEach(b => {
@@ -2440,7 +2463,7 @@
   }
   $('#voz-baixar-bt').addEventListener('click', () => { if (ponte) ponte.baixar_modelo_voz(); });
 
-  // Voz fixa (Kokoro): baixada → fala com a voz do Jorge; senão, chip de download na ficha
+  // Voz fixa (Kokoro): baixada → fala com a voz do Núcleo; senão, chip de download na ficha
   function aoTtsEstado(s) {
     const caixa = $('#tts-baixar');
     if (s === 'ausente') { caixa.hidden = false; $('#tts-baixar-bt').disabled = false; $('#tts-progresso').textContent = ''; $('#ficha-tts').disabled = true; }
@@ -2510,7 +2533,7 @@
     else veioDeVoz = false;                 // a marca da voz vale só para a resposta a que ela deu origem
   }
 
-  // parada forçada: corta a fala do Jorge na hora (botão no campo e a tecla Esc)
+  // parada forçada: corta a fala do Núcleo na hora (botão no campo e a tecla Esc)
   function pararVoz() {
     if (ponte) ponte.parar_audio();
     nivelFalaAte = 0;
@@ -2572,10 +2595,10 @@
   requestAnimationFrame(quadro);
   aplicarForma();
 
-  /* ======================= a mente (Jorge): mini-mascote do chat ======================= */
+  /* ======================= a mente (Núcleo): mini-mascote do chat ======================= */
   // Casca dourada + tela escura + olhos dourados + gravata — a aparência do pets/jorge.json
   // desenhada em 34 px. Pisca devagar parado; pulsa dourado quando a LLM está pensando.
-  // sons do Jorge: bipes curtos e baixos (WebAudio), ligados pelo menu ⋮ ("Sons do Jorge")
+  // sons do Núcleo: bipes curtos e baixos (WebAudio), ligados pelo menu ⋮ ("Sons do Núcleo")
   let bipCtx = null;
   function bipe(freq, ms, vol = .03) {
     if (!$('#sons-chat') || !$('#sons-chat').checked) return;
@@ -2589,7 +2612,7 @@
       osc.connect(g); g.connect(bipCtx.destination); osc.start(t); osc.stop(t + ms / 1000 + .02);
     } catch (erro) { /* sem áudio disponível: segue sem som */ }
   }
-  // o olhar do Jorge: os olhos andam em direção ao cursor, de leve (máximo de 1,2 px)
+  // o olhar do Núcleo: os olhos andam em direção ao cursor, de leve (máximo de 1,2 px)
   let cursorChat = null;
   document.addEventListener('pointermove', e => { cursorChat = { x: e.clientX, y: e.clientY }; }, { passive: true });
   function olharPara(cv) {
@@ -2598,21 +2621,21 @@
     const dx = (cursorChat.x - (r.left + r.width / 2)) / (r.width * 2), dy = (cursorChat.y - (r.top + r.height / 2)) / (r.height * 2);
     return [lim(dx, -1, 1) * 1.2, lim(dy, -1, 1) * 1.2];
   }
-  /* ======================= fantasma do Jorge (canvas, estilo Coucou) =======================
+  /* ======================= fantasma do Núcleo (canvas, estilo Coucou) =======================
      Corpo de gota com base ondulada, mola física e olhos esféricos que seguem o cursor.
      estados: 'idle' | 'listening' | 'talking' | 'thinking' | 'erro' (olhos em X);
      `sono` 0..1 fecha os olhos (arcos) e `lookX/lookY` vêm do cursor (-1..1). */
   function criarFantasma() { return window.criarFantasma(); }
-  // o nome do Jorge aparece no cabeçalho do chat; o indicador do Jorge é o da barra (um só)
+  // o nome do Núcleo aparece no cabeçalho do chat; o indicador do Núcleo é o da barra (um só)
   const jorgito = (() => {
     const cv = $('#jorgito'), wrap = $('#jorgito-wrap');
-    if (!cv) return { desenhar() {}, configurar(dados) { const n = $('#chat-nome'); if (n && dados) n.textContent = dados.nome || 'Jorge'; }, pensando() {}, visivel() {} };
+    if (!cv) return { desenhar() {}, configurar(dados) { const n = $('#chat-nome'); if (n && dados) n.textContent = dados.nome || 'Núcleo'; }, pensando() {}, visivel() {} };
     const ctx = cv.getContext('2d');
     const fant = criarFantasma();
     cv.addEventListener('click', () => { bipe(780, 70, .03); entrada.focus(); });
-    let nome = 'Jorge';
+    let nome = 'Núcleo';
     function configurar(dados) {
-      nome = dados.nome || 'Jorge';
+      nome = dados.nome || 'Núcleo';
       const b = $('#jorgito-nome'); if (b) b.textContent = nome;
     }
     function desenhar(t) {
@@ -2628,11 +2651,11 @@
     return { desenhar, configurar, pensando, visivel };
   })();
 
-  /* ======================= Jorge na pílula: dorme, acorda quando chamado ======================= */
+  /* ======================= Núcleo na pílula: dorme, acorda quando chamado ======================= */
   // Do outro lado do orbe (Bryan à esquerda, ele à direita). Dorme apagado soltando
   // "Zzz"; acorda quando a LLM pensa/responde, quando o balão fala em nome dele,
   // e quando você clica nele — o clique abre o chat, que é onde ele mora.
-  // movimento do Jorge só com som: a voz dele tocando (envelope) ou o seu microfone captando
+  // movimento do Núcleo só com som: a voz dele tocando (envelope) ou o seu microfone captando
   let nivelVoz = 0, nivelT = 0, nivelFalaAte = 0;
   function falandoAgora() {
     const agora = performance.now();
@@ -2763,7 +2786,7 @@
       ponte.envelope.connect(s => {
         const d = JSON.parse(s);
         vibra.falar(d, 'modelo'); fichaFalando();
-        nivelFalaAte = performance.now() + (Number(d.duracao) || 1500);   // o Jorge se mexe enquanto a voz toca
+        nivelFalaAte = performance.now() + (Number(d.duracao) || 1500);   // o Núcleo se mexe enquanto a voz toca
         const comp = $('.composer');
         comp.classList.add('falando');
         clearTimeout(comp._fimFala);
@@ -2783,7 +2806,7 @@
       ponte.voz_nivel.connect(v => {
         const agora = performance.now();
         nivelVoz = v; nivelT = agora;
-        const jorgeFalando = agora < nivelFalaAte;            // o microfone ouvindo a voz do próprio Jorge não conta
+        const jorgeFalando = agora < nivelFalaAte;            // o microfone ouvindo a voz do próprio Núcleo não conta
         // as barras só existem na tela ditando (.composer.ouvindo) ou com a faixa de escuta do núcleo;
         // escrever o estilo de 22 <i> ocultas a 15 Hz invalidava o estilo da página à toa
         if (document.querySelector('.composer').classList.contains('ouvindo')) barrasOnda.forEach(b => {
@@ -3173,8 +3196,15 @@
     vista: () => vista, mostrarVista, abrir, compacta: estiloCompacta, ponte: () => ponte,
     midia: () => midiaAtual, posicaoMidia: posicaoMidiaAgora, indiceLetra, textoSemLetra,
     bipe: () => bipe(880, 160, .05),
-    // a aba mudou (ex.: chat): a ilha pode precisar de outro tamanho e o Jorge de outro lugar
-    abaMudou() { if (aberta) moverPara(tamanhoAtual()); levarJorge(aberta && chatAberto()); },
+    // a aba mudou (ex.: chat): a ilha pode precisar de outro tamanho e o indicador do Núcleo de outro lugar
+    abaMudou(nome) {
+      if (aberta) moverPara(tamanhoAtual());
+      levarJorge(aberta && chatAberto());
+      const quadro = $(`.cp-painel[data-aba="${nome}"] iframe`);
+      if (quadro && !quadro.hidden) carregarQuadro(quadro);   // iframes sob demanda (grade, fluxos)
+      if (nome === 'cerebro') cerebro.pedir();                // o mapa da memória atualiza ao abrir
+      setTimeout(redimensionarCanvases, 60);
+    },
   });
   // o pet e o Jorge saíram da ilha: aparecem animados nos cartões do Início, no lugar dos ícones
   function montarPersonasNoInicio() {

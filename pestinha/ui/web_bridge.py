@@ -70,6 +70,7 @@ HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_his
               "dock_ativo", "dock_posicao", "dock_esconder_taskbar", "dock_zoom",
               "dock_widgets", "dock_fixados"}
 ABAS_COMPACTA = ("musica", "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
+                 "monitor", "som", "painel", "grade", "fluxos", "cerebro",
                  "controles", "tempo", "tarefas", "ferramentas", "notificacoes", "chat")
 DOCK_POSICOES_HUB = ("rodape", "rodape-cheio", "lateral")
 
@@ -90,6 +91,8 @@ LETRAS_UIA_INTERVALO_S = 1.0   # releitura da tela de letras do Spotify enquanto
 LETRAS_UIA_PRAZO_S = 10.0
 ARMADO_S = 8.0                  # depois de só "Ok Nucleo", o próximo comando vale por este tempo
 CONVERSA_S = 120.0              # depois de uma resposta, você pode seguir falando sem "Ok Nucleo" por este tempo
+ECO_S = 0.8                     # cauda depois do áudio parar: o microfone ainda ouve o fim da fala do Núcleo
+TURNO_VOZ_MAX_S = 150.0         # resposta de voz sem fim até aqui = sinal perdido; o relógio destrava
 LIMITE_DOCUMENTO = 15_000_000   # bytes: PDF/Word acima disso não são lidos
 HISTORICO_VOZ = 8              # turnos guardados para a conversa por voz
 LETRAS_UIA_PAUSADO_S = 3.0     # pausado, a linha destacada não anda
@@ -208,6 +211,7 @@ class Ponte(QObject):
         self.transcrito.connect(self._voz_para_automacao)
         self._voz.error.connect(self.erro)
         self._voz.activity_changed.connect(self.voz_estado)
+        self._voz.activity_changed.connect(self._voz_atividade)
         # narrador: regras locais a cada estado + insight do Ollama num cliente separado do chat
         self._narrador = Narrador()
         self.narrador_ligado = True
@@ -268,6 +272,10 @@ class Ponte(QObject):
         self._dormindo = False           # "vai dormir": ignora a conversa ambiente até "Ok Núcleo, acorda"
         self._historico_voz = []
         self._turno_voz = None
+        self._turno_voz_desde = 0.0
+        self._voz_tocando = False        # áudio do Núcleo saindo do PC de verdade (sinal do player)
+        self._eco_ate = 0.0              # cauda de eco depois que o áudio para
+        self._ultimo_aviso_txt = ""      # última fala do Núcleo: comparação para reconhecer o eco
         self._falando_ate = 0.0
         self._modo_jorge_ultimo = False
         self._humor_ultimo = ""
@@ -1128,9 +1136,9 @@ class Ponte(QObject):
 
     @Slot(result=str)
     def mente_dados(self):
-        """Nome + aparência da mente (Jorge), para o mini-mascote e o rótulo no chat."""
+        """Nome + aparência da mente (o Núcleo), para o mini-mascote e o rótulo no chat."""
         mente = getattr(self.app, "mente", None) or {}
-        return json.dumps({"nome": str(mente.get("nome") or "Jorge")[:40],
+        return json.dumps({"nome": str(mente.get("nome") or "Núcleo")[:40],
                            "aparencia": mente.get("aparencia") or {}}, ensure_ascii=False)
 
     # ----- ações permitidas -----
@@ -1392,7 +1400,30 @@ class Ponte(QObject):
             return "conversa"
         return "ocioso"
 
+    def _voz_atividade(self, s):
+        """Marca a janela real de reprodução do Núcleo: 'falando' começa no play e 'parada'
+        abre só a cauda de eco — o freio de fala não depende mais só da estimativa."""
+        if s == "falando":
+            self._voz_tocando = True
+        elif s == "parada":
+            self._voz_tocando = False
+            self._eco_ate = time.monotonic() + ECO_S
+
+    def _jorge_audivel(self, agora=None):
+        """Voz do Núcleo audível no PC: reprodução real em curso, a estimativa da síntese
+        que ainda não começou a tocar, ou a cauda de eco logo depois do fim do áudio."""
+        agora = time.monotonic() if agora is None else agora
+        return bool(self._voz_tocando or agora < self._falando_ate or agora < self._eco_ate)
+
+    def _provavel_eco(self, texto):
+        """A transcrição repete (inteira ou um trecho) o que o Núcleo acabou de falar."""
+        falado = normalizado(self._ultimo_aviso_txt)
+        t = normalizado(texto)
+        return bool(t and falado and len(t) > 2 and (t in falado or falado.startswith(t) or t.startswith(falado)))
+
     def _emitir_modo_jorge(self):
+        if self._turno_voz and time.monotonic() - self._turno_voz_desde > TURNO_VOZ_MAX_S:
+            self._voz_erro("resposta de voz sem fim por mais de %d s; turno liberado" % TURNO_VOZ_MAX_S)
         ativo = self._modo_jorge_ativo()
         if ativo != self._modo_jorge_ultimo:
             self._modo_jorge_ultimo = ativo
@@ -1413,19 +1444,21 @@ class Ponte(QObject):
             # dormindo: ignora a conversa ambiente; o reconhecedor inventa frases da respiração
             if self._dormindo or eh_ruido(texto):
                 return None
+            if self._voz_tocando:
+                return None            # alto-falante ocupado: qualquer fala transcrita é o eco do Núcleo
+            if self._jorge_audivel(agora) and self._provavel_eco(texto):
+                return None            # janela estimada/cauda: só descarta o que repete a fala dele
             if agora < self._armado_ate:
                 self._armado_ate = 0.0
                 self.app.disparar_automacao("voz", texto)
                 return self._executar_comando_voz(texto)
-            if agora < self._falando_ate:
-                return None                                       # é a própria voz do Jorge saindo do PC
             if self._sessao_tarefa or agora < self._conversa_ate:
                 return self._perguntar_jorge(texto)
             return None
         self._armado_ate = 0.0
         self._ouvindo_ate = agora + 3.0   # "Ok Núcleo" ouvido: o Núcleo entra em modo escuta
         self.app.disparar_automacao("voz", texto)
-        if self._turno_voz or agora < self._falando_ate:
+        if self._turno_voz or self._jorge_audivel(agora):
             # "Ok Núcleo" no meio da resposta: você interrompeu — a resposta para e o pedido novo manda
             self.parar_audio()
             self._ollama_voz.cancel_chat()
@@ -1480,7 +1513,7 @@ class Ponte(QObject):
             self._escuta.requestInterruption()
 
     def _executar_comando_voz(self, comando):
-        """"Ok Nucleo": confirmação pendente, pergunta para o Jorge, ou ação do catálogo (criando o nó)."""
+        """"Ok Nucleo": confirmação pendente, pergunta para o Núcleo, ou ação do catálogo (criando o nó)."""
         if self._whatsapp_escolha_pendente:
             if normalizado(comando) in {"cancela", "cancelar", "cancela envio", "nao", "nao enviar"}:
                 self._whatsapp_escolha_pendente = None
@@ -1538,7 +1571,7 @@ class Ponte(QObject):
 
     @Slot()
     def dormir_chat(self):
-        """Pedido de silêncio digitado no chat (a interface já respondeu): o Jorge fica quieto."""
+        """Pedido de silêncio digitado no chat (a interface já respondeu): o Núcleo fica quieto."""
         self._dormir_jorge()
 
     @Slot()
@@ -2210,6 +2243,8 @@ class Ponte(QObject):
 
     def _aviso_jorge(self, texto, tom="calmo", confirmar=False, *, voz_local=False, falar=True):
         self._falando_ate = time.monotonic() + min(20.0, 1.5 + len(texto) * 0.08)
+        if falar:
+            self._ultimo_aviso_txt = texto
         self.aviso.emit(json.dumps({"texto": texto, "tom": tom, "origem": "jorge", "confirmar": confirmar},
                                    ensure_ascii=False))
         if falar:
@@ -2245,10 +2280,11 @@ class Ponte(QObject):
         self._voz_resposta = ""
         self._modelo_voz = modelo
         self._turno_voz = exibido or pergunta
+        self._turno_voz_desde = time.monotonic()
         self.chat_voz.emit(json.dumps({"role": "user", "texto": exibido or pergunta}, ensure_ascii=False))
         curta = {"role": "system", "content": "Responda em no máximo duas frases curtas, em português do Brasil, "
                                               "sem markdown, como se estivesse falando em voz alta."}
-        sistema = self._sistema_mente() or {"role": "system", "content": "Você é o Jorge, assistente do Pestinha."}
+        sistema = self._sistema_mente() or {"role": "system", "content": "Você é o Núcleo, assistente do Pestinha."}
         mensagens = [sistema, curta, *self._historico_voz, {"role": "user", "content": pergunta}]
         if chave_api:
             self._fallback_voz = mensagens
@@ -2306,7 +2342,7 @@ class Ponte(QObject):
         mente = getattr(self.app, "mente", None) or {}
         if not (self.app.perms.get("mente_llm", True) and mente):
             return None
-        nome = str(mente.get("nome") or "Jorge")[:40]
+        nome = str(mente.get("nome") or "Núcleo")[:40]
         persona = str(mente.get("persona") or "")[:800]
         texto = (f"Você é {nome}, a mente do Pestinha — o lado que pensa e explica. "
                  f"{persona} Responda em português do Brasil.")
@@ -2513,6 +2549,8 @@ class Ponte(QObject):
         self._finalizar_audio_espera_imagem()
         self._ollama.cancel_chat()
         self._voz.cancel()
+        # a resposta remota tardia é descartada sem chat_fim; sem isto a ilha ficava "pensando" para sempre
+        self.chat_fim.emit()
 
     @Slot(str, str)
     def falar_resposta(self, modelo, texto):
