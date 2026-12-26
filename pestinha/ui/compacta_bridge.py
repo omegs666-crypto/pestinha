@@ -74,6 +74,7 @@ class Compacta(QObject):
     controles_prontos = Signal(str)
     ferramentas_prontas = Signal(str)
     notificacoes_prontas = Signal(str)
+    tradutor_pronto = Signal(str)
     arquivos_chegando = Signal()
 
     def __init__(self, app, ponte=None, parent=None):
@@ -537,3 +538,17 @@ class Compacta(QObject):
     @Slot(int, result=bool)
     def encerrar_tarefa(self, pid):
         return self.tarefas_dados.encerrar(pid)
+
+    # ----- tradutor -----
+    @Slot(str, str)
+    def traduzir_aba(self, texto, destino):
+        self._thread(lambda: self.tradutor_pronto.emit(_json({"texto": self._traduzir(texto, destino)})))
+
+    @staticmethod
+    def _traduzir(texto, destino):
+        from ..automacao import apis_externas
+        try:
+            return apis_externas.traduzir(str(texto or ""), str(destino or ""))
+        except Exception as erro:                       # nunca deixar a aba sem resposta
+            log_module.log(f"[tradutor] {erro}")
+            return "Não consegui traduzir agora."

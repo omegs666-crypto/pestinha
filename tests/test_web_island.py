@@ -1003,8 +1003,8 @@ def test_chat_limpo_mantem_um_so_fantasma_e_estado_vazio_util(tmp_path):
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
-def test_chat_tem_cards_uteis_e_sugestoes_com_mascotes(tmp_path):
-    """O chat usa uma coluna de contexto útil e atalhos visuais com fantasmas."""
+def test_chat_limpo_sem_rail_e_sugestoes_com_mascotes(tmp_path):
+    """O chat é limpo: sem coluna de cards, só conversa + atalhos visuais com fantasmas."""
     _qt()
     ilha = web_island.WebIlha(FakeApp(tmp_path))
     ilha.show()
@@ -1013,26 +1013,20 @@ def test_chat_tem_cards_uteis_e_sugestoes_com_mascotes(tmp_path):
         nucleoDebug.mostrarVista('chat');
         const painel = document.querySelector('.cp-painel[data-aba="chat"]');
         return JSON.stringify({
-            cards: [...painel.querySelectorAll('[data-chat-card]')].map(e => e.dataset.chatCard),
-            fichaAntiga: !!painel.querySelector('#chat-ficha'),
+            rail: !!painel.querySelector('.chat-rail'),
+            cards: painel.querySelectorAll('[data-chat-card]').length,
+            rotuloAtalhos: !!painel.querySelector('.chat-sugestoes small'),
             prompts: [...painel.querySelectorAll('.chat-prompt')].map(b => ({
                 texto: b.querySelector('.chat-prompt-label')?.textContent.trim(),
                 pedido: b.dataset.prompt,
                 canvas: !!b.querySelector('canvas'),
             })),
-            horario: !!painel.querySelector('#chat-hora'),
-            clipboard: !!painel.querySelector('#chat-clipboard-lista'),
-            notas: !!painel.querySelector('#chat-notas-resumo'),
-            linkNotas: !!painel.querySelector('[data-chat-aba="notas"]'),
         });
     })()"""))
-    assert dados["cards"] == ["relogio", "clipboard", "notas"]
-    assert dados["fichaAntiga"] is False
+    assert dados["rail"] is False and dados["cards"] == 0
+    assert dados["rotuloAtalhos"] is False
     assert len(dados["prompts"]) == 4
     assert all(p["texto"] and p["pedido"] and p["canvas"] for p in dados["prompts"])
-    assert dados["horario"] and dados["clipboard"] and dados["notas"] and dados["linkNotas"]
-    _js(ilha, "document.querySelector('[data-chat-aba=\"notas\"]').click(); 1")
-    assert _js(ilha, "window.nucleoCompacta.aba()") == "notas"
     ilha.shutdown()
     ilha.close()
 
@@ -1154,7 +1148,7 @@ def test_inicio_abre_na_compacta_e_a_grade_antiga_ficou_aposentada(tmp_path):
         });
     })()"""
     dados = json.loads(_js_pagina(ilha, codigo))
-    assert dados["vista"] == "compacto" and dados["homeOculta"] and dados["abas"] == 20
+    assert dados["vista"] == "compacto" and dados["homeOculta"] and dados["abas"] == 21
     # os atalhos agora são as abas da compacta: clicar numa troca o painel
     dados2 = json.loads(_js_pagina(ilha, """JSON.stringify((() => {
         document.querySelector('.cp-abas button[data-aba="musica"]').click();

@@ -38,6 +38,7 @@
     grade: { w: 860, h: 500, r: 26 },
     fluxos: { w: 860, h: 500, r: 26 },
     cerebro: { w: 860, h: 500, r: 26 },
+    tradutor: { w: 560, h: 340, r: 24 },
   };
   const HUMORES = {
     calmo: ['#45e6ff', '#7c6bff'],
@@ -1071,7 +1072,7 @@
   }
 
   // As páginas grandes do menu antigo agora são abas da compacta (o Hub continua uma janela à parte).
-  const ABAS_VISTA = new Set(['monitor', 'som', 'grade', 'fluxos', 'cerebro', 'painel']);
+  const ABAS_VISTA = new Set(['monitor', 'som', 'grade', 'fluxos', 'cerebro', 'painel', 'tradutor']);
   const estiloCompacta = () => estado.ilha_estilo === 'compacta';
   // Clássica abre no Início; Compacta abre nas abas de ícones (o resto das vistas continua igual)
   function ajustarVistaAoEstilo(forcarSaidaDoHub = false) {
@@ -2069,7 +2070,7 @@
 
   // ----- status resumido do chat -----
   function atividade(txt) {
-    $('#chat-activity').textContent = txt;
+    const el = $('#chat-activity'); if (el) el.textContent = txt;
   }
   function fichaStatus(s) {
     const el = $('#ficha-status');
@@ -2082,7 +2083,7 @@
     const nomeModelo = remoto ? (estado.provedor_llm === 'openrouter' ? (estado.openrouter_modelo || 'openrouter/free')
       : (estado.glm_modelo || 'glm-4.7-flash')) : ($('#modelo').value || 'sem modelo');
     $('#chat-modelo').textContent = nomeModelo;
-    $('#chat-msg-count').textContent = `${total} ${total === 1 ? 'mensagem' : 'mensagens'}`;
+    const el = $('#chat-msg-count'); if (el) el.textContent = `${total} ${total === 1 ? 'mensagem' : 'mensagens'}`;
   }
   atualizarFicha();
 

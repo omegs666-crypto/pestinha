@@ -49,7 +49,6 @@
       chat: () => {
         const p = G && G.ponte();
         if (p && p.listar_modelos) p.listar_modelos();
-        carregarResumoChat();
         const e = $('#entrada'); if (e) e.focus();
       } };
     entrar.notificacoes = pedirNotificacoes;
@@ -106,61 +105,6 @@
     }
   }
   document.addEventListener('visibilitychange', controlarMascotesPrompt);
-
-  /* ======================= cartões rápidos do chat ======================= */
-  function mostrarClipboardChat() {
-    const lista = $('#chat-clipboard-lista');
-    if (!lista) return;
-    lista.replaceChildren();
-    if (!clipDados.ligado) {
-      lista.append(el('span', 'chat-card-vazio', 'Histórico desligado. Ative para guardar textos copiados.'));
-      return;
-    }
-    const vistos = new Set();
-    const itens = (clipDados.itens || []).filter(item => {
-      const texto = String(item.texto || '').replace(/\s+/g, ' ').trim();
-      if (!texto || vistos.has(texto)) return false;
-      vistos.add(texto);
-      return true;
-    }).slice(0, 2);
-    if (!itens.length) {
-      lista.append(el('span', 'chat-card-vazio', 'Copie algo para ver aqui.'));
-      return;
-    }
-    itens.forEach(item => {
-      const texto = String(item.texto || '').replace(/\s+/g, ' ').trim();
-      const resumo = texto.length > 32 ? `${texto.slice(0, 22)}…${texto.slice(-8)}` : texto;
-      const b = el('button', 'chat-clip-item', resumo);
-      b.type = 'button';
-      b.title = 'Copiar novamente';
-      b.addEventListener('click', () => C && C.copiar_do_clipboard(item.id));
-      lista.append(b);
-    });
-  }
-  function mostrarNotasChat(texto) {
-    const resumo = $('#chat-notas-resumo');
-    if (!resumo) return;
-    resumo.replaceChildren();
-    const linhas = String(texto || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 3);
-    if (!linhas.length) {
-      resumo.append(el('span', 'chat-card-vazio', 'Suas notas salvas aparecem aqui.'));
-      return;
-    }
-    linhas.forEach(linha => resumo.append(el('p', '', linha.slice(0, 76))));
-  }
-  function carregarResumoChat() {
-    if (C) {
-      C.listar_clipboard(t => {
-        clipDados = JSON.parse(t || '{"ligado":false,"itens":[]}');
-        pintarClipboard();
-        mostrarClipboardChat();
-      });
-      C.ler_notas(mostrarNotasChat);
-    } else {
-      mostrarClipboardChat();
-      mostrarNotasChat('');
-    }
-  }
 
   /* ======================= música (somente Spotify) ======================= */
   const onda = $('#cp-onda');
@@ -384,6 +328,65 @@
     clearTimeout(notasTimer);
     $('#cp-notas-estado').textContent = 'Editando…';
     notasTimer = setTimeout(() => { if (C) C.salvar_notas(e.target.value); $('#cp-notas-estado').textContent = 'Salvo'; }, 600);
+  });
+
+  /* ======================= tradutor ======================= */
+  const TRAD_IDIOMAS = [['en', 'Inglês'], ['pt', 'Português'], ['es', 'Espanhol'], ['fr', 'Francês'],
+    ['de', 'Alemão'], ['it', 'Italiano'], ['ja', 'Japonês'], ['ko', 'Coreano'], ['zh', 'Chinês']];
+  let tradDestino = 'en', tradOcupado = false;
+  const tradBotao = $('#trad-destino-botao'), tradLista = $('#trad-destino-lista');
+  tradLista.replaceChildren(...TRAD_IDIOMAS.map(([valor, nome]) => {
+    const li = el('li', valor === tradDestino ? 'atual' : '', nome);
+    li.setAttribute('role', 'option');
+    li.dataset.valor = valor;
+    return li;
+  }));
+  tradBotao.addEventListener('click', e => {
+    e.stopPropagation();
+    tradLista.hidden = !tradLista.hidden;
+    tradBotao.setAttribute('aria-expanded', String(!tradLista.hidden));
+  });
+  tradLista.addEventListener('click', e => {
+    const li = e.target.closest('li');
+    if (!li) return;
+    tradDestino = li.dataset.valor;
+    tradBotao.textContent = li.textContent;
+    tradBotao.setAttribute('aria-expanded', 'false');
+    tradLista.hidden = true;
+    $$('#trad-destino-lista li').forEach(l => l.classList.toggle('atual', l === li));
+  });
+  document.addEventListener('click', e => {
+    if (!$('#trad-escolha').contains(e.target)) { tradLista.hidden = true; tradBotao.setAttribute('aria-expanded', 'false'); }
+  });
+  function traduzirAgora() {
+    const texto = $('#trad-origem').value.trim();
+    if (!texto || tradOcupado || !C) return;
+    tradOcupado = true;
+    $('#trad-estado').textContent = 'Traduzindo…';
+    C.traduzir_aba(texto, tradDestino);
+  }
+  $('#trad-bt').addEventListener('click', traduzirAgora);
+  $('#trad-origem').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); traduzirAgora(); }
+  });
+  function tradutorResposta(json) {
+    tradOcupado = false;
+    let texto = '';
+    try { texto = (JSON.parse(json || '{}').texto || '').trim(); } catch (e) { texto = ''; }
+    const saida = $('#trad-saida');
+    saida.replaceChildren();
+    if (texto) {
+      saida.textContent = texto;
+      $('#trad-estado').textContent = '';
+      $('#trad-copiar').hidden = false;
+    } else {
+      saida.append(el('span', 'cp-dica', 'A tradução aparece aqui.'));
+      $('#trad-estado').textContent = 'Não veio tradução dessa vez.';
+    }
+  }
+  $('#trad-copiar').addEventListener('click', () => {
+    const texto = $('#trad-saida').textContent;
+    if (navigator.clipboard && texto) navigator.clipboard.writeText(texto);
   });
 
   /* ======================= prateleira ======================= */
@@ -647,7 +650,6 @@
     C.clipboard_mudou.connect(t => {
       clipDados = JSON.parse(t || '{}');
       if (aba === 'clipboard') pintarClipboard();
-      if (aba === 'chat') mostrarClipboardChat();
     });
     C.wallpapers_prontos.connect(pintarWallpapers);
     C.wallpaper_estado.connect(t => { $('#cp-wall-estado').textContent = t; });
@@ -655,8 +657,8 @@
     C.tarefas_prontas.connect(pintarTarefas);
     C.ferramentas_prontas.connect(ferramentasResposta);
     C.notificacoes_prontas.connect(pintarNotificacoes);
+    C.tradutor_pronto.connect(tradutorResposta);
     if (aba === 'notificacoes') pedirNotificacoes();
-    if (aba === 'chat') carregarResumoChat();
     carregarLembretes();
   }
   // o hub decide quais abas aparecem; a aba aberta nunca fica escondida

@@ -16,6 +16,8 @@ FUNCOES = {
     "brilho": "Brilho da tela em notebooks.",
     "bloquear": "Bloqueia a tela do PC na hora.",
     "energia": "Desliga ou reinicia o PC com 30 segundos de margem.",
+    "traduzir": "Traduz um texto para outro idioma (pt, en, es, fr, de, it, ja, ko, zh).",
+    "tradutor": "Aba de tradução rápida na ilha compacta.",
     "chat": "Conversa escrita com o Núcleo.",
     "hub": "Hub de funções: ligar e desligar tudo.",
     "fluxos": "Fluxos de automação: gatilhos e ações.",

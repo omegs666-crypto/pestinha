@@ -76,6 +76,30 @@ def pesquisar(termo, _buscar=buscar):
     return resposta or "A pesquisa instantânea não achou nada. Tente de outro jeito."
 
 
+IDIOMAS = {"pt": "Português", "en": "Inglês", "es": "Espanhol", "fr": "Francês",
+           "de": "Alemão", "it": "Italiano", "ja": "Japonês", "ko": "Coreano", "zh": "Chinês"}
+
+
+def traduzir(texto, destino, origem="Autodetect", _buscar=buscar):
+    """Traduz um texto pela MyMemory (sem chave). Segredos saem do texto antes de ir pra nuvem."""
+    from ..mind import segredos
+    limpo = segredos.limpar(str(texto or "")).strip()
+    if not limpo:
+        return ""
+    destino = str(destino or "").strip().lower()
+    if destino not in IDIOMAS:
+        return f"Não conheço o idioma {destino or '?'}."
+    try:
+        dados = json.loads(_buscar("https://api.mymemory.translated.net/get?" + urllib.parse.urlencode(
+            {"q": limpo[:4000], "langpair": f"{origem}|{destino}"}), timeout=15))
+    except OSError:
+        return "Sem internet agora — tente de novo."
+    saida = (dados.get("responseData") or {}).get("translatedText") or ""
+    if not saida or "QUERY LENGTH LIMIT" in saida.upper():
+        return "O texto é longo demais para a tradução rápida."
+    return saida
+
+
 def http_pedir(url, metodo="GET", corpo="", _buscar=buscar):
     """Chamada genérica a uma API http(s). Só GET e POST; resposta cortada em LIMITE_RESPOSTA."""
     url = str(url or "").strip()

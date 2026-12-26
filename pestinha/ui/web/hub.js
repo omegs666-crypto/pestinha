@@ -14,6 +14,7 @@
   const ABAS = [
     ['musica', 'Música', 'Título, letra e controles do Spotify.'],
     ['busca', 'Busca', 'Apps, configurações e arquivos recentes.'],
+    ['tradutor', 'Tradutor', 'Tradução rápida de texto entre nove idiomas.'],
     ['ia', 'IA', 'Atalhos para ChatGPT, Claude, Gemini e outros, no navegador.'],
     ['calendario', 'Calendário', 'Mês e lembretes escritos em linguagem natural.'],
     ['notas', 'Notas', 'Um bloco de texto que se salva sozinho.'],
@@ -53,6 +54,7 @@
     ['controles', 'Controles rápidos', 'Volume, brilho e atalhos do sistema.', 'controles'],
     ['tempo', 'Tempo de tela', 'Resumo de uso dos aplicativos.', 'tempo'],
     ['tarefas', 'Tarefas', 'Uso de CPU e memória por processo.', 'tarefas'],
+    ['tradutor', 'Tradutor', 'Tradução rápida de textos.', 'tradutor'],
   ];
   const PAGINAS_GRUPO = {
     id: 'paginas', nome: 'Páginas', sub: 'Pré-visualize cada função e escolha quais ficam acessíveis no Início clássico.',

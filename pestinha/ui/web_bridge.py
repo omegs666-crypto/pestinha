@@ -75,7 +75,7 @@ HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_his
               "dock_widgets", "dock_fixados"}
 ABAS_COMPACTA = ("musica", "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
                  "monitor", "som", "painel", "grade", "fluxos", "cerebro",
-                 "controles", "tempo", "tarefas", "ferramentas", "notificacoes", "chat")
+                 "controles", "tempo", "tarefas", "ferramentas", "notificacoes", "chat", "tradutor")
 DOCK_POSICOES_HUB = ("rodape", "rodape-cheio", "lateral")
 
 
@@ -90,7 +90,7 @@ def _dock_fixados_estado(valor):
 
 ATALHOS_INICIO = ("monitor", "som", "grade", "fluxos", "cerebro", "painel", "neural", "chat", "musica",
                   "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
-                  "controles", "tempo", "tarefas")
+                  "controles", "tempo", "tarefas", "tradutor")
 LETRAS_UIA_INTERVALO_S = 1.0   # releitura da tela de letras do Spotify enquanto toca
 LETRAS_UIA_PRAZO_S = 10.0
 ARMADO_S = 8.0                  # depois de só "Ok Nucleo", o próximo comando vale por este tempo
@@ -2149,6 +2149,8 @@ class Ponte(QObject):
                 return apis_externas.cotacao(cfg.get("moeda", "USD"))
             if acao == "noticias":
                 return apis_externas.noticias()
+            if acao == "traduzir":
+                return apis_externas.traduzir(cfg.get("texto"), cfg.get("para", "en"))
             if acao == "web_pesquisar":
                 resposta = apis_externas.pesquisar(cfg.get("termo"))
                 if "não achou" in resposta.lower():
@@ -2190,7 +2192,7 @@ class Ponte(QObject):
             texto = self._sistema_agente(cfg)
             self._registrar_auditoria(cfg, texto)
             return texto
-        if cfg.get("acao") in ("clima", "cotacao", "noticias", "web_pesquisar", "http_pedir"):
+        if cfg.get("acao") in ("clima", "cotacao", "noticias", "web_pesquisar", "http_pedir", "traduzir"):
             texto = self._apis_agente(cfg)
             self._registrar_auditoria(cfg, texto)
             return texto
