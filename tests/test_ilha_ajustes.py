@@ -79,7 +79,8 @@ def test_hub_tem_pet_fora_da_tela_rede_neural_e_vault(tmp_path):
     texto = _js_hub(hub, """(() => {
       [...document.querySelectorAll('#hub-lateral button')].find(b => b.querySelector('b').textContent === 'Bryan').click();
       return document.querySelector('#hub-lista').textContent; })()""")
-    for esperado in ("Bryan na tela", "Rede neural", "Emoções e fluxos", "Escolher pasta"):
+    for esperado in ("Bryan na tela", "Mostrar a rede neural do meu pet", "Sair da ilha", "Emoções e fluxos",
+                     "Escolher pasta"):
         assert esperado in texto, esperado
     ilha.shutdown()
     ilha.close()

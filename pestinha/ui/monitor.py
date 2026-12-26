@@ -1,13 +1,11 @@
 """
-NEURAL MONITOR - o que a rede está fazendo agora, sincronizado com o corpo.
+MONITOR NEURAL - o que o pet está sentindo agora, e a rede que produz isso.
 
-    esquerda   raster de todos os neurônios (últimos 3 s, colunas de 10 ms),
-               agrupados por população: sensores, interneurônios, motores
-    direita    entrada de cada canal + eficácia sináptica (habituação),
-               atividade de cada motor e o parâmetro do corpo que ela controla,
-               emoção, homeostase e a resposta da última cutucada
+    esquerda   a rede dele: sentidos -> interneurônios -> motores, com os disparos reais
+    direita    o rosto dele, o que está sentindo, o que isso faz no corpo e o jeito dele
 
-Abre pela bandeja ("Monitor neural"). Só grava o raster enquanto está aberto.
+Abre pelo Hub, pelo menu do pet ou pela bandeja; fecha no botão "Fechar" do próprio painel.
+O que não muda (fundo, fibras) fica guardado numa imagem: cada quadro desenha só o que se move.
 """
 
 import math
@@ -16,11 +14,15 @@ import time
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
+from PySide6.QtGui import (QColor, QFont, QGuiApplication, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap,
+                           QRadialGradient, QRegion)
 from ..core.nervous_system import CONNECTIONS
 from ..world.arrastavel import FloatingWidget
 
+from .. import config
+from ..body.desenho_rosto import draw_face, draw_zzz
 from ..config import EMOTION_NAMES
+from ..core.emotion import EYE_SHAPES
 from . import tema
 from .rotulos import nome_canal
 from .rede_vista import Vista
@@ -50,7 +52,10 @@ def _bezier(p0, p1, p2, p3, s):
 # cor do disparo por tipo: 0 sensor, 1 excitatório, 2 inibitório, 3 motor
 KIND_RGB = {0: (79, 179, 255), 1: (95, 224, 122), 2: (255, 140, 90), 3: (255, 216, 77)}
 
-IMPULSOS = ("POKE", "CARESS", "NOVELTY", "THROW", "BOREDOM", "LONELY")   # canais que você pode forçar
+# canais que você pode forçar, com o nome do gesto
+IMPULSOS = (("POKE", "Cutucar"), ("CARESS", "Fazer carinho"), ("NOVELTY", "Mostrar novidade"),
+            ("THROW", "Arremessar"), ("BOREDOM", "Entediar"), ("LONELY", "Deixar sozinho"))
+INTERVALO_MS = 66                    # 15 quadros por segundo: fluido sem pesar no resto do PC
 
 MOTOR_EFFECT = {
     "WANDER": "velocidade, passeios",
@@ -69,7 +74,7 @@ class NeuralMonitor(FloatingWidget):
     def __init__(self, app, default_pos):
         """Cria a janela do monitor e um relógio para redesenhar."""
         super().__init__(app, "neural", f"{app.nome} · Monitor neural", (1180, 700), (980, 620), default_pos)
-        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_OpaquePaintEvent)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.update)
         self._chips = []
@@ -80,13 +85,18 @@ class NeuralMonitor(FloatingWidget):
         self._rede_rect = QRectF()
         self._rot_rects = {}
         self._movel = set()
+        self._btn_fechar = QRectF()
+        self._fundo = (None, None)          # (assinatura, imagem) do que não se move na rede
+        self._lado = (0.0, None)            # (quando, imagem) da coluna do pet
+        self._pet_def = None
 
     def showEvent(self, event):
         """Ao abrir, a rede passa a gravar os disparos para o desenho."""
         super().showEvent(event)
         if hasattr(self.app.brain, "recording"):
             self.app.brain.recording = True
-        self.timer.start(33)
+        self._lado = (0.0, None)
+        self.timer.start(INTERVALO_MS)
 
     def hideEvent(self, event):
         """Ao fechar, a rede para de gravar e apaga o histórico de disparos (economiza memória)."""
@@ -99,28 +109,38 @@ class NeuralMonitor(FloatingWidget):
             clear()
         super().hideEvent(event)
 
+    def resizeEvent(self, event):
+        """Cantos arredondados por máscara: janela opaca é muito mais leve que janela translúcida."""
+        super().resizeEvent(event)
+        forma = QPainterPath()
+        forma.addRoundedRect(QRectF(self.rect()), 16, 16)
+        self.setMask(QRegion(forma.toFillPolygon().toPolygon()))
+        self._fundo, self._lado = (None, None), (0.0, None)
+
     # ---------------- desenho ----------------
 
     def paintEvent(self, _event):
-        """Desenha o monitor inteiro: raster, barras e painéis."""
+        """Rede à esquerda, o pet à direita, botões de fechar e ampliar no topo."""
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         w, h = self.width(), self.height()
-        tema.fundo_arredondado(p, w, h, raio=16)
+        p.fillRect(self.rect(), BG)
         split = int(w * 0.6)
         try:
             self._rede_rect = QRectF(16, 16, split - 24, h - 80)
             self._rede_viva(p, self._rede_rect)
-            p.save()
-            p.setClipRect(QRectF(split + 8, 16, w - split - 24, h - 32))
-            self._panel(p, QRectF(split + 8, 16, w - split - 24, h - 32))
-            p.restore()
-            self._impulsos(p, QRectF(16, h - 52, split - 24, 22), QRectF(16, h - 26, split - 24, 16))
-            self._btn_exp = QRectF(split - 44, 18, 30, 18)
-            tema.cartao(p, self._btn_exp, raio=8)
-            p.setFont(tema.fonte(9))
-            p.setPen(TEXT)
-            p.drawText(self._btn_exp, Qt.AlignCenter, "⤡" if self._geo_normal is not None else "⤢")
+            self._coluna_do_pet(p, QRectF(split + 8, 16, w - split - 24, h - 32))
+            self._impulsos(p, QRectF(16, h - 54, split - 24, 26), QRectF(16, h - 24, split - 24, 16))
+            self._btn_fechar = QRectF(w - 108, 18, 92, 30)
+            self._btn_exp = QRectF(w - 146, 18, 30, 30)
+            for rect, texto, cor in ((self._btn_fechar, "✕  Fechar", QColor("#e5484d")),
+                                     (self._btn_exp, "⤡" if self._geo_normal is not None else "⤢", QColor("#2a2f3a"))):
+                p.setPen(Qt.NoPen)
+                p.setBrush(cor)
+                p.drawRoundedRect(rect, 9, 9)
+                p.setPen(QColor("#ffffff"))
+                p.setFont(tema.fonte(9, QFont.Bold))
+                p.drawText(rect, Qt.AlignCenter, texto)
         except (
             AttributeError, IndexError, KeyError, TypeError, ValueError,
             ZeroDivisionError, FloatingPointError,
@@ -155,6 +175,9 @@ class NeuralMonitor(FloatingWidget):
 
     def mousePressEvent(self, event):
         """Botões: impulso, expandir. Nó sob o cursor: arrastar o nó. Resto: arrasta o painel."""
+        if event.button() == Qt.LeftButton and self._btn_fechar.contains(event.position()):
+            self.app.floats.close("neural")
+            return
         if event.button() == Qt.LeftButton and self._btn_exp.contains(event.position()):
             self._alternar_tamanho()
             return
@@ -202,21 +225,22 @@ class NeuralMonitor(FloatingWidget):
         self.update()
 
     def _impulsos(self, p, area, registro):
-        """Botões que forçam impulsos (cutucada, carinho...) e, ao lado, o que foi enviado por último."""
+        """Botões para testar a sensibilidade dele e o que foi feito por último."""
         self._chips = []
-        p.setFont(tema.fonte(8, mono=True))
+        p.setFont(tema.fonte(9, QFont.Bold))
         x = area.left()
-        for canal in IMPULSOS:
-            texto = nome_canal(canal)
-            largura = 18 + 7 * len(texto)
+        for canal, texto in IMPULSOS:
+            largura = p.fontMetrics().horizontalAdvance(texto) + 22
             r = QRectF(x, area.top(), largura, area.height())
-            tema.cartao(p, r, raio=8)
+            tema.cartao(p, r, raio=10)
             p.setPen(TEXT)
             p.drawText(r, Qt.AlignCenter, texto)
             self._chips.append((r, canal))
             x += largura + 6
         recentes = getattr(self.app, "registro_impulsos", [])[-3:]
-        texto = "últimos: " + ("  ·  ".join(f"{hora} {nome_canal(c)}" for hora, c in recentes) or "nenhum ainda")
+        texto = "Você fez: " + ("  ·  ".join(f"{hora} {nome_canal(c)}" for hora, c in recentes)
+                                or "nada ainda. Clique num botão e veja como ele reage.")
+        p.setFont(tema.fonte(8))
         p.setPen(MUTED)
         p.drawText(registro, Qt.AlignLeft | Qt.AlignVCenter, texto)
 
@@ -227,69 +251,58 @@ class NeuralMonitor(FloatingWidget):
     COR_GRUPO = {"sensory": QColor("#22d3ee"), "inter": QColor("#e040fb"), "motor": QColor("#f5d54a")}
     COR_INIBIDORA = QColor("#ff5a6e")
     COR_RETORNO = QColor("#e8f7ff")
-    MAX_SINAIS_REDE = 320
-    PULSOS_MAX_POR_NO = 6                # mais estímulos = mais sinais, até este teto
+    MAX_SINAIS_REDE = 60
+    PULSOS_MAX_POR_NO = 2                # mais estímulos = mais sinais, até este teto
     LIMIAR_ABSORCAO = 0.02               # fração da rede disparando no intervalo que mostra a absorção
 
-    def _fundo_rede(self, p, area, st):
-        """Fundo fixo do painel: profundidade com brilho suave e vinheta, grade discreta, poeira lenta
-        e um único feixe de sinal que atravessa o quadro de forma contínua."""
-        fase = st["fase"]
+    def _fundo_rede(self, area, pools, arestas, pos):
+        """Imagem com o fundo e as fibras; só é refeita quando o tamanho, o zoom ou um nó mudam."""
+        dpr = self.devicePixelRatioF()
+        chave = (self.width(), self.height(), dpr, self._vista.zoom, self._vista.deslocamento, tuple(pos.values()))
+        if self._fundo[0] == chave:
+            return self._fundo[1]
+        imagem = QPixmap(int(self.width() * dpr), int(self.height() * dpr))
+        imagem.setDevicePixelRatio(dpr)
+        imagem.fill(BG)
+        p = QPainter(imagem)
+        p.setRenderHint(QPainter.Antialiasing)
         p.setPen(Qt.NoPen)
-        base = QLinearGradient(area.left(), area.top(), area.right(), area.bottom())
-        base.setColorAt(0.0, QColor(7, 12, 24))
+        base = QLinearGradient(area.topLeft(), area.bottomRight())
+        base.setColorAt(0.0, QColor(10, 18, 34))
         base.setColorAt(1.0, QColor(4, 7, 16))
         p.setBrush(base)
         p.drawRoundedRect(area, 12, 12)
-        cx = area.left() + area.width() * (0.45 + 0.05 * math.sin(fase * 0.13))
-        cy = area.top() + area.height() * (0.5 + 0.04 * math.cos(fase * 0.11))
-        brilho = QRadialGradient(QPointF(cx, cy), max(area.width(), area.height()) * 0.6)
-        brilho.setColorAt(0.0, QColor(40, 90, 140, 75))
+        brilho = QRadialGradient(area.center(), max(area.width(), area.height()) * 0.6)
+        brilho.setColorAt(0.0, QColor(40, 90, 140, 60))
         brilho.setColorAt(1.0, QColor(0, 0, 0, 0))
         p.setBrush(brilho)
         p.drawRoundedRect(area, 12, 12)
-        p.setBrush(QColor(154, 180, 194, 26))
-        x = area.left() + 4
-        while x < area.right():
-            y = area.top() + 4
-            while y < area.bottom():
-                p.drawEllipse(QPointF(x, y), 0.8, 0.8)
-                y += 22
-            x += 22
+        self._title(p, area.left() + 12, area.top() + 20, "O cérebro dele ao vivo")
+        p.setFont(tema.fonte(8))
+        p.setPen(MUTED)
+        p.drawText(QRectF(area.left() + 12, area.top() + 26, area.width(), 16), Qt.AlignLeft,
+                   "azul: o que ele percebe  ·  rosa: o que se mistura por dentro  ·  amarelo: o que ele faz")
+        p.setClipRect(area)
+        p.translate(*self._vista.deslocamento)
+        p.scale(self._vista.zoom, self._vista.zoom)
         p.setBrush(Qt.NoBrush)
-        caminho = QPainterPath()
-        for xx in range(0, int(area.width()) + 6, 6):
-            u = xx / max(1.0, area.width())
-            ondas = math.sin(u * 3.0 - fase * 0.45) * (0.6 + 0.4 * math.sin(u * 1.3 + fase * 0.2))
-            y = area.top() + area.height() * (0.5 + 0.10 * ondas)
-            (caminho.moveTo if xx == 0 else caminho.lineTo)(area.left() + xx, y)
-        feixe = QColor(90, 200, 255, 16)
-        p.setPen(QPen(feixe, 12))
-        p.drawPath(caminho)
-        p.setPen(QPen(QColor(150, 230, 255, 70), 1.1))
-        p.drawPath(caminho)
-        p.setPen(Qt.NoPen)
-        for k in range(70):
-            px = area.left() + ((k * 71.3 + fase * (4 + k % 5) * 6) % area.width())
-            py = area.top() + (k * 53.1) % area.height()
-            tom = 0.5 + 0.5 * math.sin(fase * 1.1 + k)
-            p.setBrush(QColor(170, 210, 255, int(18 + 45 * tom)))
-            p.drawEllipse(QPointF(px, py), 0.7 + 0.5 * tom, 0.7 + 0.5 * tom)
-        vinheta = QRadialGradient(area.center(), max(area.width(), area.height()) * 0.72)
-        vinheta.setColorAt(0.0, QColor(0, 0, 0, 0))
-        vinheta.setColorAt(1.0, QColor(0, 0, 0, 170))
-        p.setBrush(vinheta)
-        p.drawRoundedRect(area, 12, 12)
+        for a, b, w in arestas:
+            (xa, ya), (xb, yb) = pos[a], pos[b]
+            caminho = QPainterPath(QPointF(xa, ya))
+            _, c1, c2, d = _curva(xa, ya, xb, yb)
+            caminho.cubicTo(QPointF(*c1), QPointF(*c2), QPointF(*d))
+            cor = QColor(self.COR_INIBIDORA if w < 0 else self.COR_GRUPO[pools[a]["group"]])
+            cor.setAlpha(int(28 + 50 * min(1.0, abs(w) / 0.2)))
+            p.setPen(QPen(cor, 1.0))
+            p.drawPath(caminho)
+        p.end()
+        self._fundo = (chave, imagem)
+        return imagem
 
     def _rede_viva(self, p, area):
         """Rede do cérebro real em fluxo. Cada disparo real gera sinais proporcionais à intensidade;
         as conexões ativas ganham fluxo de luz; motores disparam sinais de retorno (só visual)."""
         brain = self.app.brain
-        self._title(p, area.left(), area.top() + 10, "Rede viva · fluxo = disparos reais do cérebro")
-        p.setFont(tema.fonte(7, mono=True))
-        p.setPen(MUTED)
-        p.drawText(QRectF(area.left(), area.top() + 22, area.width(), 14), Qt.AlignLeft,
-                   "cyan = sensores · magenta = interneurônios · amarelo = motores · branco = retorno dos motores")
         pools = list(brain.pools)
         if not pools:
             return
@@ -359,9 +372,9 @@ class NeuralMonitor(FloatingWidget):
         st["aneis"] = [an for an in st["aneis"] if an["idade"] < (0.9 if an["absorcao"] else 0.5)]
 
         grupos = [[k for k, pl in enumerate(pools) if pl["group"] == g] for g in ("sensory", "inter", "motor")]
-        x0, x2 = area.left() + 100, area.right() - 100
+        x0, x2 = area.left() + 130, area.right() - 150
         xs = (x0, (x0 + x2) / 2, x2)
-        topo, base = area.top() + 44, area.bottom() - 6
+        topo, base = area.top() + 54, area.bottom() - 8
         pos = {}
         for c, ks in enumerate(grupos):
             for r, k in enumerate(ks):
@@ -371,51 +384,12 @@ class NeuralMonitor(FloatingWidget):
                 self._vista.nos[k] = pos[k]
             pos[k] = self._vista.nos[k]
 
-        self._fundo_rede(p, area, st)
+        p.drawPixmap(0, 0, self._fundo_rede(area, pools, arestas, pos))
         p.save()
         p.setClipRect(area)
         dx, dy = self._vista.deslocamento
         p.translate(dx, dy)
         p.scale(self._vista.zoom, self._vista.zoom)
-        p.setBrush(Qt.NoBrush)
-        caminhos = {}
-        for a, b, w in arestas:
-            (xa, ya), (xb, yb) = pos[a], pos[b]
-            caminho = QPainterPath(QPointF(xa, ya))
-            _, c1, c2, d = _curva(xa, ya, xb, yb)
-            caminho.cubicTo(QPointF(*c1), QPointF(*c2), QPointF(*d))
-            curva = (_curva(xa, ya, xb, yb), caminho)
-            caminhos[(a, b)] = curva
-            cor = self.COR_INIBIDORA if w < 0 else self.COR_GRUPO[pools[a]["group"]]
-            forca = min(1.0, abs(w) / 0.2)
-            for largura, alfa in ((4.0, 7), (1.6, 18), (0.8, 46)):
-                c = QColor(cor)
-                c.setAlpha(int(alfa * (0.6 + 0.8 * forca)))
-                p.setPen(QPen(c, largura))
-                p.drawPath(caminho)
-        for (a, b), (_, caminho) in caminhos.items():
-            ativo = st["brilho"].get(a, 0.0)
-            cor = QColor(self.COR_GRUPO[pools[a]["group"]])
-            cor.setAlpha(int(40 + 180 * min(1.0, ativo)))
-            pen = QPen(cor, 1.2 + 1.2 * min(1.0, ativo))
-            pen.setDashPattern([3.0, 7.0])
-            pen.setDashOffset(-st["fase"] * (18.0 + 40.0 * min(1.0, ativo)))
-            p.setPen(pen)
-            p.drawPath(caminho)
-        # partículas correndo pelas fibras: uma em repouso, mais numerosas e rápidas nas conexões ativas
-        p.setPen(Qt.NoPen)
-        for (a, b), (curva, _) in caminhos.items():
-            ativo = min(1.0, st["brilho"].get(a, 0.0))
-            cor = QColor(self.COR_GRUPO[pools[a]["group"]])
-            n = (1 if ativo > 0.05 else 0) + int(4 * ativo)
-            velocidade = 0.22 + 0.5 * ativo
-            semente = (a * 7 + b * 13) % 17 / 17.0
-            for i in range(n):
-                s = (st["fase"] * velocidade + semente + i / n) % 1.0
-                px, py = _bezier(*curva, s)
-                cor.setAlpha(int(70 + 170 * ativo))
-                p.setBrush(cor)
-                p.drawEllipse(QPointF(px, py), 1.4 + 1.2 * ativo, 1.4 + 1.2 * ativo)
 
         p.setPen(Qt.NoPen)
         for sg in st["sinais"]:
@@ -426,16 +400,13 @@ class NeuralMonitor(FloatingWidget):
             else:
                 cor = self.COR_INIBIDORA if sg["w"] < 0 else self.COR_GRUPO[pools[sg["a"]]["group"]]
             s = min(1.0, sg["s"])
-            for kk in range(5):
-                px, py = _bezier(a_, c1, c2, d, max(0.0, s - 0.03 * kk))
-                halo = QColor(cor)
-                halo.setAlpha(int((130 if kk == 0 else 80) * (1 - kk / 5) * (0.45 if sg.get("basal") else 1.0)))
-                p.setBrush(halo)
-                raio = 6.5 - 1.0 * kk
-                p.drawEllipse(QPointF(px, py), raio, raio)
-            p.setBrush(QColor(255, 255, 255, 245))
             px, py = _bezier(a_, c1, c2, d, s)
-            p.drawEllipse(QPointF(px, py), 2.4, 2.4)
+            halo = QColor(cor)
+            halo.setAlpha(60 if sg.get("basal") else 130)
+            p.setBrush(halo)
+            p.drawEllipse(QPointF(px, py), 5, 5)
+            p.setBrush(QColor(255, 255, 255, 240))
+            p.drawEllipse(QPointF(px, py), 2, 2)
 
         p.setBrush(Qt.NoBrush)
         for an in st["aneis"]:
@@ -447,7 +418,6 @@ class NeuralMonitor(FloatingWidget):
             r = (10 + 16 * f) if an["absorcao"] else (5 + 12 * f)
             p.drawEllipse(QPointF(x, y), r, r)
 
-        p.setFont(tema.fonte(7, mono=True))
         for k, (x, y) in pos.items():
             pl = pools[k]
             b = st["brilho"].get(k, 0.0)
@@ -462,8 +432,7 @@ class NeuralMonitor(FloatingWidget):
             p.setBrush(QColor(cor))
             p.drawEllipse(QPointF(x, y), 2.6, 2.6)
         p.restore()
-        p.setFont(tema.fonte(7, mono=True))
-        p.setFont(tema.fonte(7, mono=True))
+        p.setFont(tema.fonte(8))
         metrica = p.fontMetrics()
         self._rot_rects = {}
         for k, (x, y) in pos.items():
@@ -501,85 +470,119 @@ class NeuralMonitor(FloatingWidget):
         """Desenha uma barra de 0 a 1 (cheia = 1), no estilo do tema."""
         tema.barra(p, x, y, w, value, color, h=h)
 
-    def _panel(self, p, area):
-        """Desenha o painel de motores e necessidades, com as barras e o comportamento atual."""
+    def _definicao(self):
+        if self._pet_def is None:
+            try:
+                self._pet_def = config.load_pet(self.app.paths, self.app.cerebro2.pet_id)
+            except (OSError, ValueError, AttributeError):
+                self._pet_def = {}
+        return self._pet_def
+
+    def _jeito_dele(self):
+        """O temperamento do pet.json dito em português: o que o faz reagir mais ou menos que o normal."""
+        frases = []
+        for chave, fator in (self._definicao().get("temperamento") or {}).items():
+            if abs(fator - 1) < 0.15:
+                continue
+            quanto = "mais" if fator > 1 else "menos"
+            origem, seta, destino = chave.partition("->")
+            frases.append((abs(fator - 1), f"Sente {quanto} {nome_canal(destino)} com {nome_canal(origem)}" if seta
+                           else f"Tem {quanto} {nome_canal(origem)} que o normal"))
+        return [texto for _, texto in sorted(frases, reverse=True)[:4]]
+
+    def _coluna_do_pet(self, p, area):
+        """A coluna muda devagar: é redesenhada 4 vezes por segundo e reaproveitada no resto."""
+        agora = time.monotonic()
+        if self._lado[1] is None or agora - self._lado[0] >= 0.25:
+            dpr = self.devicePixelRatioF()
+            imagem = QPixmap(int(area.width() * dpr), int(area.height() * dpr))
+            imagem.setDevicePixelRatio(dpr)
+            imagem.fill(BG)
+            q = QPainter(imagem)
+            q.setRenderHint(QPainter.Antialiasing)
+            try:
+                self._desenhar_pet(q, area.width())
+            finally:
+                q.end()
+            self._lado = (agora, imagem)
+        p.drawPixmap(area.topLeft(), self._lado[1])
+
+    def _desenhar_pet(self, p, w):
+        """Rosto, estado, o que sente, o que faz com isso e o jeito dele."""
         app = self.app
-        brain = app.brain
-        x, y, w = area.left(), area.top(), area.width()
-        mono = tema.fonte(8, mono=True)
-
-        # ---- entradas e habituação ----
-        self._title(p, x, y + 10, "Entrada (azul) · eficácia sináptica / habituação (laranja)")
-        y += 20
-        eff = brain.efficacy()
-        names = brain.sensory_names
-        col_w = (w - 12) / 2
-        for i, name in enumerate(names):
-            cx = x + (i % 2) * (col_w + 12)
-            cy = y + (i // 2) * 22
-            p.setFont(mono)
-            p.setPen(TEXT)
-            p.drawText(QRectF(cx, cy, 64, 12), Qt.AlignLeft | Qt.AlignVCenter, nome_canal(name))
-            bx = cx + 66
-            bw = col_w - 66 - 34
-            self._bar(p, bx, cy + 1, bw, app.intensities.get(name, 0.0), INPUT, 5)
-            self._bar(p, bx, cy + 8, bw, eff[name], EFFICACY, 3)
-            p.setPen(MUTED)
-            p.drawText(QRectF(bx + bw + 2, cy, 32, 12), Qt.AlignRight | Qt.AlignVCenter, f"{eff[name]:.2f}")
-        y += ((len(names) + 1) // 2) * 22 + 10
-
-        # ---- motores -> corpo ----
-        self._title(p, x, y + 10, "Motores → o que controlam no corpo")
-        y += 20
-        motor = brain.motor_activity()
-        tone = app.behavior.tone
-        for m in tone.r:
-            p.setFont(mono)
-            p.setPen(MOTOR)
-            p.drawText(QRectF(x, y, 62, 14), Qt.AlignLeft | Qt.AlignVCenter, nome_canal(m))
-            self._bar(p, x + 64, y + 4, w * 0.36, tone.r[m], MOTOR)
-            p.setPen(TEXT)
-            p.drawText(QRectF(x + 70 + w * 0.36, y, 60, 14), Qt.AlignLeft | Qt.AlignVCenter, f"{motor[m]:5.1f} Hz")
-            p.setPen(MUTED)
-            p.drawText(QRectF(x + 130 + w * 0.36, y, w, 14), Qt.AlignLeft | Qt.AlignVCenter, MOTOR_EFFECT[m])
-            y += 17
-        y += 4
+        estado = app.pet_state
+        dormindo = app.asleep
+        # rosto
+        p.save()
+        p.translate(62, 76)
+        p.scale(0.68, 0.68)
+        draw_face(p, dict(EYE_SHAPES.get(estado.emotion, EYE_SHAPES["observando"])), emotion=estado.emotion,
+                  aparencia=app.pet.aparencia)
+        if dormindo:
+            draw_zzz(p, 0, 0, time.monotonic(), app.pet.aparencia.olho)
+        p.restore()
         p.setPen(TEXT)
-        p.drawText(QRectF(x, y, w, 14), Qt.AlignLeft,
-                   f"velocidade {tone.speed():3.0f} px/s · pulinho {tone.hop_chance():.0%} · "
-                   f"altura {tone.hop_power():3.0f} · tremor {tone.shake():.1f} px")
-        y += 15
-        p.drawText(QRectF(x, y, w, 14), Qt.AlignLeft,
-                   f"balanço {tone.sway():.1f}° · pálpebra +{tone.lid_droop():.2f} · "
-                   f"fixa cursor {tone.watch():.0%} · sobe janela {tone.climb_chance():.0%}")
-        y += 26
-
-        # ---- estado ----
-        self._title(p, x, y, "Estado")
-        y += 10
-        emo = app.emotion
+        p.setFont(tema.fonte(16, QFont.Bold))
+        p.drawText(QRectF(134, 46, w - 134, 28), Qt.AlignLeft | Qt.AlignVCenter, app.nome)
+        p.setPen(app.pet.aparencia.olho)
         p.setFont(tema.fonte(11, QFont.Bold))
-        p.setPen(GOOD)
-        p.drawText(QRectF(x, y, w, 18), Qt.AlignLeft, EMOTION_NAMES.get(app.pet_state.emotion, app.pet_state.emotion))
-        p.setFont(mono)
-        p.setPen(TEXT)
-        p.drawText(QRectF(x + 140, y + 3, w, 16), Qt.AlignLeft,
-                   f"valência {emo.valence:+.2f} · ativação {emo.arousal:+.2f}")
-        y += 24
-        d = app.drives
-        for label, value in (("energia", d.energy), ("estimulação", d.stimulation), ("carência", d.contact)):
+        sentir = EMOTION_NAMES.get(estado.emotion, estado.emotion).capitalize()
+        p.drawText(QRectF(134, 76, w - 134, 20), Qt.AlignLeft | Qt.AlignVCenter,
+                   "Dormindo" if dormindo else f"Está: {sentir.lower()}")
+        humor = "de bom humor" if app.emotion.valence > 0.15 else "incomodado" if app.emotion.valence < -0.15 else "tranquilo"
+        agito = "agitado" if app.emotion.arousal > 0.35 else "calmo"
+        p.setPen(MUTED)
+        p.setFont(tema.fonte(9))
+        p.drawText(QRectF(134, 98, w - 134, 18), Qt.AlignLeft | Qt.AlignVCenter, f"{humor}, {agito}")
+        y = 132
+
+        def titulo(texto):
+            nonlocal y
+            self._title(p, 0, y + 10, texto)
+            y += 20
+
+        def linha(nome, valor, cor, extra=""):
+            nonlocal y
+            p.setFont(tema.fonte(9))
             p.setPen(TEXT)
-            p.drawText(QRectF(x, y, 90, 12), Qt.AlignLeft | Qt.AlignVCenter, label)
-            self._bar(p, x + 92, y + 3, w * 0.4, value, GOOD)
-            p.drawText(QRectF(x + 98 + w * 0.4, y, 50, 12), Qt.AlignLeft | Qt.AlignVCenter, f"{value:.2f}")
-            y += 16
+            p.drawText(QRectF(0, y, 140, 18), Qt.AlignLeft | Qt.AlignVCenter, nome.capitalize())
+            self._bar(p, 144, y + 6, w * 0.3, min(1.0, valor), cor)
+            p.setPen(MUTED)
+            p.drawText(QRectF(152 + w * 0.3, y, w, 18), Qt.AlignLeft | Qt.AlignVCenter, extra)
+            y += 20
+
+        titulo("O que ele está sentindo")
+        eff = app.brain.efficacy()
+        sentidos = sorted(((app.intensities.get(n, 0.0), n) for n in app.brain.sensory_names), reverse=True)[:5]
+        for valor, nome in sentidos:
+            if valor > 0.02:
+                linha(nome_canal(nome), valor, INPUT, "já está enjoando" if eff[nome] < 0.7 else "")
+        if sentidos[0][0] <= 0.02:
+            p.setFont(tema.fonte(9))
+            p.setPen(MUTED)
+            p.drawText(QRectF(0, y, w, 18), Qt.AlignLeft | Qt.AlignVCenter, "Nada de novo por perto.")
+            y += 20
         y += 6
-        pr = app.protest
-        p.drawText(QRectF(x, y, w, 14), Qt.AlignLeft,
-                   f"insatisfação {pr.grievance:.2f} · protesto: {STAGE_NAMES[pr.stage]} · revoluções {pr.revolutions}")
-        y += 16
-        poke = app.last_poke_response
-        poke_text = "—" if poke is None else f"{poke:.2f}"
-        p.drawText(QRectF(x, y, w, 14), Qt.AlignLeft,
-                   f"última cutucada: resposta {poke_text} · eficácia da cutucada {eff['POKE']:.2f}"
-                   + ("   · DORMINDO" if app.asleep else ""))
+        titulo("O que isso faz nele")
+        tom = app.behavior.tone
+        for valor, motor in sorted(((tom.r[m], m) for m in tom.r), reverse=True)[:4]:
+            linha(nome_canal(motor), valor, MOTOR, MOTOR_EFFECT[motor])
+        y += 6
+        titulo("Do que ele precisa")
+        d = app.drives
+        for nome, valor in (("energia", d.energy), ("estímulo", d.stimulation), ("carência", d.contact)):
+            linha(nome, valor, GOOD)
+        y += 6
+        titulo("O jeito dele")
+        enjoados = [nome_canal(n) for n in app.brain.sensory_names if eff[n] < 0.7][:4]
+        frases = self._jeito_dele() + ([f"Já se acostumou com: {', '.join(enjoados)}"] if enjoados else [])
+        p.setFont(tema.fonte(9))
+        p.setPen(TEXT)
+        for frase in frases or ["Reage como um pet comum, sem nada muito forte."]:
+            p.drawText(QRectF(0, y, w, 18), Qt.AlignLeft | Qt.AlignVCenter, "•  " + frase)
+            y += 18
+        if app.protest.stage:
+            y += 4
+            p.setPen(EFFICACY)
+            p.drawText(QRectF(0, y, w, 18), Qt.AlignLeft | Qt.AlignVCenter,
+                       f"Protesto: {STAGE_NAMES[app.protest.stage]}")

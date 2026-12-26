@@ -71,11 +71,9 @@
           desc: 'O pet que vive na sua tela. Cutuque ou faça carinho daqui, sem precisar caçar ele.',
           botoes: [{ rotulo: 'Cutucar', acao: () => { const p = G && G.ponte(); if (p) p.mascote_interacao('cutucada'); } },
                    { rotulo: 'Carinho', acao: () => { const p = G && G.ponte(); if (p) p.mascote_interacao('carinho'); } },
-                   { rotulo: 'Sair da ilha', acao: () => { const p = G && G.ponte(); if (!p) return;
-                     if (estado.pet_na_tela === false) enviarDefinicao('pet_na_tela', 'true'); p.mascote_liberar(); } },
-                   { rotulo: 'Rede neural', acao: () => { const p = G && G.ponte(); if (p) p.painel('neural'); } },
                    { rotulo: 'Emoções e fluxos', acao: () => { if (G) G.mostrarVista('fluxos'); } },
                    { rotulo: 'Memória', acao: () => { if (G) G.mostrarVista('cerebro'); } }] },
+        { tipo: 'destaques', secao: '', ligado: () => true },
         { chave: 'pet_na_tela', titulo: 'Bryan na tela', ligado: e => e.pet_na_tela !== false,
           desc: 'Desligado, ele sai da tela e a ilha continua funcionando. Com "Um persona só", ele fica na ilha até você usar "Sair da ilha" ou puxar o rostinho dele para baixo.' },
         { tipo: 'pet', secao: '', chave: 'pet', titulo: 'Personagem', ligado: () => true,
@@ -604,6 +602,7 @@
         if (item.tipo === 'escolha') { linhas.push(linhaOpcao(item, g)); continue; }
         if (item.tipo === 'texto') { linhas.push(linhaTexto(item, g)); continue; }
         if (item.tipo === 'vault') { linhas.push(linhaVault(item, g)); continue; }
+        if (item.tipo === 'destaques') { linhas.push(destaquesPet()); continue; }
         const ligado = item.ligado(estado);
         const bloqueada = !!item.depende && !estado[item.depende];
         const linha = el('div', 'hub-item' + (ligado ? ' ligado' : '') + (bloqueada ? ' bloqueado' : ''));
@@ -684,6 +683,27 @@
       linha.append(abrir);
     }
     return linha;
+  }
+  // as duas ações que ele mais procura, em botões grandes
+  function destaquesPet() {
+    const caixa = el('div', 'hub-destaques'), nome = nomePet();
+    const cartao = (id, cor, glifo, titulo, desc, aoClicar) => {
+      const b = el('button', 'hub-destaque');
+      b.type = 'button';
+      b.dataset.destaque = id;
+      const texto = el('span', 'hub-destaque-txt');
+      texto.append(el('b', '', titulo), el('small', '', desc));
+      b.append(iconeChip(cor, glifo), texto, el('span', 'hub-destaque-seta', '→'));
+      b.addEventListener('click', () => { const p = G && G.ponte(); if (p) aoClicar(p); });
+      return b;
+    };
+    caixa.append(
+      cartao('rede', '#c9a6ff', ICONE_CHAVE.segundo_celebro[1], 'Mostrar a rede neural do meu pet',
+        `Veja o que ${nome} está sentindo. Feche no botão do próprio painel.`, p => p.painel('neural')),
+      cartao('sair', '#7ee0a3', ICONE_CHAVE.pet_na_tela[1], 'Sair da ilha',
+        estado.ilha_solo ? `Solta ${nome} na tela para andar e brincar.` : `${nome} já vive solto na tela; isto o traz de volta se você o tirou.`,
+        p => { if (estado.pet_na_tela === false) enviarDefinicao('pet_na_tela', 'true'); p.mascote_liberar(); }));
+    return caixa;
   }
   function linhaVault(item, g) {
     const pasta = estado.segundo_celebro_pasta;
