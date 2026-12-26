@@ -208,7 +208,7 @@ def test_ilha_compacta_abre_pequena_e_mostra_as_abas(tmp_path):
         && document.querySelector('.cp-painel[data-aba="busca"]').hidden === false
         && window.nucleoCompacta.aba() === 'busca';
     })()""") is True
-    assert dados["largura"] < 480 and dados["dock"] == "none"
+    assert dados["largura"] == 680 and dados["dock"] == "none"
     _js_pagina(ilha, "window.nucleoCompacta.mostrarAba('calendario'); 1")
     dias = _js_pagina(ilha, "document.querySelectorAll('#cp-cal-grade button').length")
     assert dias == 42

@@ -884,7 +884,7 @@ def test_navegacao_tem_hub_direto_e_inicio_leve(tmp_path):
     _js_pagina(ilha, "document.querySelector('.dock button[data-vista=\"hub\"]').click(); 1")
     vista_hub = _esperar_hub(ilha)
     _js_hub(vista_hub, """[...document.querySelectorAll('#hub-lateral button')]
-        .find(b => b.textContent.includes('Páginas')).click(); 1""")
+        .find(b => b.textContent.includes('Funções')).click(); 1""")
     espera = QEventLoop()
     QTimer.singleShot(400, espera.quit)
     espera.exec()

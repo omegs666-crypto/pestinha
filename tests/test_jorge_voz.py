@@ -425,7 +425,7 @@ def test_pet_e_jorge_saem_da_ilha_e_ficam_no_hub():
     hub = (ROOT / "pestinha" / "ui" / "web" / "hub.js").read_text(encoding="utf-8")
     assert "#mascote" in css and "display: none !important" in css
     assert "tipo: 'pessoa'" in hub and "mascote_interacao('cutucada')" in hub
-    assert "mostrarVista('chat')" in hub and "['pet', 'pessoa', 'escolha'].includes(i.tipo)" in hub
+    assert "mostrarVista('chat')" in hub and "g.itens.filter(i => !i.tipo &&" in hub
 
 
 def test_quero_que_voce_volte_a_dormir_digitado_no_chat_para_o_jorge(tmp_path, monkeypatch):

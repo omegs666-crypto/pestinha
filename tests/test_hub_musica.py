@@ -202,7 +202,7 @@ def test_ilha_e_sempre_compacta_mesmo_com_perm_classica(tmp_path):
         largura: document.querySelector('#nucleo').getBoundingClientRect().width,
       });
     })()"""))
-    assert dados["vista"] == "compacto" and dados["estilo"] is True and dados["largura"] <= 460
+    assert dados["vista"] == "compacto" and dados["estilo"] is True and dados["largura"] <= 680
     ilha.close()
 
 

@@ -57,7 +57,7 @@
     ['tradutor', 'Tradutor', 'Tradução rápida de textos.', 'tradutor'],
   ];
   const PAGINAS_GRUPO = {
-    id: 'paginas', nome: 'Páginas', sub: 'Pré-visualize cada função e escolha quais ficam acessíveis no Início clássico.',
+    id: 'paginas', nome: 'Funções', sub: 'Tudo o que o Pestinha faz, com um exemplo de cada. Clique num painel para ver os detalhes.',
     itens: PAGINAS.map(([id, titulo, desc]) => ({
       id, titulo, desc, ligado: e => (e.home_atalhos || []).includes(id),
     })),
@@ -75,8 +75,6 @@
           desc: 'Escolhe o pet. Ele troca na próxima vez que o Pestinha abrir; cada um tem a própria memória.' },
         { chave: 'ativo', titulo: 'Pestinha ligado', ligado: e => e.ativo !== false,
           desc: 'Desligado, o pet para de agir até você ligar de novo. O pânico também desliga por aqui.' },
-        { chave: 'inicio_windows', titulo: 'Abrir ao entrar no Windows', ligado: e => !!e.inicio_windows,
-          desc: 'O Pestinha abre sozinho quando você entra no Windows.' },
         { chave: 'pausado', titulo: 'Pausar o pet', ligado: e => !!e.pausado,
           desc: 'Congela ele onde está, até você retomar.' },
         { chave: 'ilha_solo', titulo: 'Um persona só (mora na ilha)', ligado: e => !!e.ilha_solo,
@@ -101,10 +99,6 @@
           desc: 'Uma bolinha para ele brincar. Levar ela para longe pode deixá-lo triste, bravo ou ir atrás.' },
         { chave: 'fogos', titulo: 'Fogos de artifício', ligado: e => e.fogos !== false,
           desc: 'Quando ele fica feliz de verdade, a alegria da rede pode soltar um fogo.' },
-        { chave: 'tela_cheia', titulo: 'Aparecer em tela cheia', ligado: e => !!e.tela_cheia,
-          desc: 'Experimental. Desligado, ele some em jogos, vídeos e apresentações.' },
-        { chave: 'rotina', titulo: 'Registrar minha rotina', ligado: e => !!e.rotina,
-          desc: 'Grava 1 linha por minuto em timeline.csv: hora, categoria e trocas de programa. Nunca títulos, sites ou conteúdo.' },
         { chave: 'voz', titulo: 'Falar em voz alta', ligado: e => !!e.voz,
           desc: 'Ele comenta o que sente com frases de pets/<pet>/falas. Nada sai para a internet.' },
         { tipo: 'escolha', chave: 'voz_modo', titulo: 'Como ele fala', ligado: () => true,
@@ -140,6 +134,10 @@
           desc: 'Ele comenta o que acontece no cartão do narrador, quando você pede.' },
         { chave: 'offline', titulo: 'Modo avião (sem Ollama)', ligado: e => !!e.offline,
           desc: 'Corta toda consulta ao modelo local, até você desligar. Cancela respostas em andamento.' },
+        { chave: 'vozid', titulo: 'Só a sua voz (Voice ID)', ligado: e => !!e.vozid,
+          desc: 'Ignora outras pessoas falando "Ok Núcleo". Diga "aprende minha voz" e fale 3 frases para ele gravar seu timbre; "esquece minha voz" apaga.' },
+        { chave: 'piloto', titulo: 'Modo Piloto', ligado: e => !!e.piloto,
+          desc: 'O Núcleo dirige a tela sozinho: "piloto, abre o bloco de notas e escreve oi" por voz ou mensagem. Esc duas vezes ou "para o piloto" encerra.' },
       ],
     },
     {
@@ -173,7 +171,7 @@
       itens: [],
     },
     {
-      id: 'abas', nome: 'Abas da compacta', sub: 'Quais funções aparecem na faixa de ícones da ilha compacta.',
+      id: 'abas', nome: 'Abas da ilha', sub: 'Quais funções aparecem na faixa de ícones da ilha compacta.',
       itens: ABAS.map(([aba, titulo, desc]) => ({
         chave: 'aba:' + aba, titulo, desc, ligado: e => (e.compacta_abas || []).includes(aba),
       })),
@@ -185,20 +183,6 @@
     {
       id: 'historico', nome: 'Histórico', sub: 'O que o Núcleo fez e os pedidos que ele não soube fazer.',
       itens: [],
-    },
-    {
-      id: 'outras', nome: 'Outras', sub: 'Funções que guardam algo no seu PC.',
-      itens: [
-        { chave: 'clipboard_historico', titulo: 'Histórico do clipboard', ligado: e => !!e.clipboard_historico,
-          desc: 'Guarda o texto que você copia, até 60 itens, em memory/clipboard.json. Não ligue se copia senhas.' },
-        { tipo: 'texto', chave: 'clima_cidade', titulo: 'Cidade do clima', ligado: e => !!e.clima_cidade,
-          desc: 'Cidade usada no resumo do dia e quando você pergunta o tempo sem dizer onde.',
-          placeholder: 'Ex.: Recife', valor: e => e.clima_cidade || '' },
-        { chave: 'piloto', titulo: 'Modo Piloto', ligado: e => !!e.piloto,
-          desc: 'O Núcleo dirige a tela sozinho: "piloto, abre o bloco de notas e escreve oi" por voz ou mensagem. Esc duas vezes ou "para o piloto" encerra.' },
-        { chave: 'vozid', titulo: 'Só a sua voz (Voice ID)', ligado: e => !!e.vozid,
-          desc: 'Ignora outras pessoas falando "Ok Núcleo". Diga "aprende minha voz" e fale 3 frases para ele gravar seu timbre; "esquece minha voz" apaga.' },
-      ],
     },
     {
       id: 'canais', nome: 'Canais', sub: 'O Núcleo conversa com você de longe: Telegram e WhatsApp.',
@@ -218,8 +202,43 @@
           placeholder: 'Ex.: 5511999999999, 5511888888888@s.whatsapp.net', valor: e => e.whatsapp_chats || '' },
       ],
     },
+    {
+      id: 'aparencia', nome: 'Aparência e temas', sub: 'Como o Pestinha se apresenta. Skins e cores chegam na próxima etapa.',
+      itens: [
+        { chave: 'tela_cheia', titulo: 'Aparecer em tela cheia', ligado: e => !!e.tela_cheia,
+          desc: 'Experimental. Desligado, ele some em jogos, vídeos e apresentações.' },
+        { tipo: 'breve', secao: 'Em breve', titulo: 'Skins do fantasma', ligado: () => true, desc: 'Roupas, formatos e rostos para o fantasminha.' },
+        { tipo: 'breve', secao: 'Em breve', titulo: 'Cores do Hub', ligado: () => true, desc: 'Temas para este painel.' },
+        { tipo: 'breve', secao: 'Em breve', titulo: 'Cores da ilha', ligado: () => true, desc: 'Fundo, destaque e barra de abas.' },
+      ],
+    },
+    {
+      id: 'bemestar', nome: 'Bem-estar e rotina', sub: 'O seu dia: rotina, tempo de tela, lembretes e clima.',
+      itens: [
+        { chave: 'rotina', titulo: 'Registrar minha rotina', ligado: e => !!e.rotina,
+          desc: 'Grava 1 linha por minuto em timeline.csv: hora, categoria e trocas de programa. Nunca títulos, sites ou conteúdo.' },
+        { tipo: 'texto', chave: 'clima_cidade', titulo: 'Cidade do clima', ligado: e => !!e.clima_cidade,
+          desc: 'Cidade usada no resumo do dia e quando você pergunta o tempo sem dizer onde.',
+          placeholder: 'Ex.: Recife', valor: e => e.clima_cidade || '' },
+        { tipo: 'atalho', secao: 'Atalhos', titulo: 'Tempo de tela', destino: 'tempo', ligado: () => true, desc: 'Quanto tempo cada programa ficou em uso hoje.' },
+        { tipo: 'atalho', secao: 'Atalhos', titulo: 'Calendário e lembretes', destino: 'calendario', ligado: () => true, desc: 'Lembretes escritos como você fala: água, remédio, pausa.' },
+      ],
+    },
+    {
+      id: 'sistema', nome: 'Privacidade e sistema', sub: 'O que abre com o Windows e o que fica guardado no seu PC.',
+      itens: [
+        { chave: 'inicio_windows', titulo: 'Abrir ao entrar no Windows', ligado: e => !!e.inicio_windows,
+          desc: 'O Pestinha abre sozinho quando você entra no Windows.' },
+        { chave: 'clipboard_historico', titulo: 'Histórico do clipboard', ligado: e => !!e.clipboard_historico,
+          desc: 'Guarda o texto que você copia, até 60 itens, em memory/clipboard.json. Não ligue se copia senhas.' },
+      ],
+    },
     PAGINAS_GRUPO,
   ];
+  // o menu lateral por assunto: [título da categoria, grupos]
+  const MENU = [['', ['paginas']], ['Inteligência virtual', ['jorge', 'ias', 'nucleo', 'historico']],
+    ['Meu pet', ['bryan']], ['Visual', ['ilha', 'abas', 'dock', 'aparencia']], ['Mídia', ['musica']],
+    ['Bem-estar', ['bemestar']], ['Conexões', ['canais']], ['Sistema', ['sistema']]];
 
   let G = null, grupo = 'paginas', estado = {}, inicioSig = null;
   const pendentes = new Map();
@@ -281,6 +300,12 @@
     pintar();
   }
 
+  function abrirAba(destino) {
+    if (!G) return;
+    G.mostrarVista('compacto');
+    if (window.nucleoCompacta) window.nucleoCompacta.mostrarAba(destino);
+  }
+
   function abrirPagina(item) {
     if (!G) return;
     const pagina = PAGINAS.find(p => p[0] === item.id);
@@ -299,47 +324,23 @@
     }
   }
 
-  function montarPrevia(item) {
-    const mini = el('div', `hub-prev hub-prev-${item.id}`);
-    mini.setAttribute('aria-label', `Prévia visual de ${item.titulo}`);
-    const topo = el('div', 'hub-prev-top');
-    topo.append(el('i'), el('b', '', item.titulo), el('span', '', 'PRÉVIA'));
-    const corpo = el('div', 'hub-prev-corpo');
-    for (let i = 0; i < 5; i++) corpo.append(el('i', `linha linha-${i + 1}`));
-    mini.append(topo, corpo);
-    return mini;
-  }
-
-  function pintarPaginas(g) {
+  function pintarPaginas() {
     const lista = $('#hub-lista');
     lista.classList.add('paginas');
-    lista.replaceChildren(...PAGINAS.map(([id, titulo, desc]) => {
-      const item = g.itens.find(x => x.id === id);
-      const incluida = item.ligado(estado);
-      const card = el('article', 'hub-page-card' + (incluida ? ' incluida' : ''));
-      const previa = montarPrevia(item);
-      const info = el('div', 'hub-page-info');
-      const heading = el('div', 'hub-item-titulo');
-      heading.append(el('b', '', titulo), el('span', `hub-estado${incluida ? ' on' : ''}`, incluida ? 'No Início' : 'Disponível'));
-      info.append(heading, el('small', '', desc));
-      const acoes = el('div', 'hub-page-acoes');
-      const abrir = el('button', 'hub-acao', 'Abrir');
-      abrir.type = 'button';
-      abrir.addEventListener('click', () => abrirPagina(item));
-      const adicionar = el('button', 'hub-acao principal', incluida ? 'Remover do Início' : 'Adicionar ao Início');
-      adicionar.type = 'button';
-      adicionar.setAttribute('aria-pressed', String(incluida));
-      adicionar.setAttribute('aria-label', `${incluida ? 'Remover' : 'Adicionar'} ${titulo} ${incluida ? 'do' : 'ao'} Início`);
-      adicionar.addEventListener('click', () => alternarInicio(item));
-      acoes.append(abrir, adicionar);
-      card.append(previa, info, acoes);
-      return card;
-    }));
+    window.hubFuncoes.pintar(lista, {
+      estado: () => estado,
+      alternar: (f, ligado) => alternar({ chave: f.chave, ligado: () => ligado }),
+      alternarInicio: id => alternarInicio({ id }),
+      abrir: destino => (PAGINAS.some(p => p[0] === destino) ? abrirPagina({ id: destino }) : abrirAba(destino)),
+    });
   }
 
   // Um quadrado colorido por grupo (padrão Coucou: chip arredondado + glifo),
   // cor combinando com a do fantasma do grupo no banner.
   const ICONES = {
+    aparencia: ['#ff9ec2', '<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2s0-2 1.5-2h2a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="8" cy="10" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="10" r="1"/>'],
+    bemestar:  ['#5ee9b5', '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'],
+    sistema:   ['#cfd6e4', '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>'],
     bryan:     ['#7ee0a3', '<path d="M6 20v-9.5a6 6 0 0 1 12 0V20l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5z"/><circle cx="10" cy="10.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="14" cy="10.5" r="1.1" fill="currentColor" stroke="none"/>'],
     musica:    ['#7ee0a3', '<path d="M9 18V6l10-2v11"/><circle cx="7" cy="18" r="2.2"/><circle cx="17" cy="15" r="2.2"/>'],
     ilha:      ['#8fc2ff', '<rect x="3" y="9" width="18" height="6.5" rx="3.2"/>'],
@@ -429,7 +430,8 @@
     travessuras: 'Travessuras', memes: 'Travessuras', fotos: 'Travessuras', bilhetes: 'Travessuras',
     cutucar: 'Interação', carinho: 'Interação', arrastar: 'Interação', pousar_janelas: 'Interação',
     bolinha: 'Brincadeira', fogos: 'Brincadeira',
-    tela_cheia: 'Contexto', rotina: 'Contexto',
+    tela_cheia: 'Na tela', rotina: 'Rotina',
+    piloto: 'Autonomia', clipboard_historico: 'No seu PC',
     voz: 'Voz', voz_modo: 'Voz', narrador: 'Voz',
     segundo_celebro: 'Segundo cérebro',
     modo_teste: 'Teste', mostrar_emocao: 'Teste',
@@ -437,7 +439,7 @@
   };
   const SECAO_PADRAO = {
     musica: 'No Spotify', ilha: 'Aparência e comportamento', jorge: 'Chat e escuta',
-    abas: 'Funções na faixa de ícones', outras: 'No seu PC', canais: 'Fora do PC',
+    abas: 'Funções na faixa de ícones', bemestar: 'Rotina', sistema: 'No seu PC', canais: 'Fora do PC',
   };
   const GLIFO_PATA = '<circle cx="7" cy="9" r="1.8"/><circle cx="12" cy="7.5" r="1.8"/><circle cx="17" cy="9" r="1.8"/><path d="M12 11.5c-2.8 0-5 2.2-5 4.3 0 1.6 1.3 2.7 3 2.7.9 0 1.6-.4 2-.4s1.1.4 2 .4c1.7 0 3-1.1 3-2.7 0-2.1-2.2-4.3-5-4.3z"/>';
   const GLIFO_CHAVEIRO = '<path d="M14.5 4a4.5 4.5 0 0 0-5.9 5.9L4 14.5V20h5.5l4.6-4.6A4.5 4.5 0 0 0 20 9.5l-3 3-3-3z"/>';
@@ -457,8 +459,8 @@
 
   function pintarLateral() {
     const lateral = $('#hub-lateral');
-    lateral.replaceChildren(...GRUPOS.map(g => {
-      const interruptores = g.itens.filter(i => !['pet', 'pessoa', 'escolha'].includes(i.tipo) && g.id !== 'nucleo' && g.id !== 'historico');
+    const botao = g => {
+      const interruptores = g.itens.filter(i => !i.tipo && !['nucleo', 'historico', 'paginas'].includes(g.id));
       const ativas = interruptores.filter(i => i.ligado(estado)).length;
       const b = el('button', grupo === g.id ? 'ativo' : '');
       b.type = 'button';
@@ -467,11 +469,14 @@
       ico.style.background = cor + '26';
       ico.style.color = cor;
       ico.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${glifo}</svg>`;
-      const marcador = (g.id === 'nucleo' || g.id === 'historico') ? 'agente' : g.id === 'ias' ? 'chaves' : `${ativas}/${interruptores.length} ativas`;
+      const marcador = (g.id === 'nucleo' || g.id === 'historico') ? 'agente' : g.id === 'ias' ? 'chaves'
+        : g.id === 'paginas' ? String(window.HUB_FUNCOES.length) : interruptores.length ? `${ativas}/${interruptores.length} ativas` : '';
       b.append(ico, el('b', '', nomeGrupo(g)), el('small', '', marcador));
       b.addEventListener('click', () => { grupo = g.id; if (window.hubFantasma) window.hubFantasma.escolher(g.id); pintar(); });
       return b;
-    }));
+    };
+    lateral.replaceChildren(...MENU.flatMap(([titulo, ids]) =>
+      (titulo ? [el('b', 'hub-cat', titulo)] : []).concat(ids.map(id => botao(GRUPOS.find(g => g.id === id))))));
   }
 
   function pintarPagina() {
@@ -504,7 +509,7 @@
       return;
     }
     if (g.id === 'paginas') {
-      pintarPaginas(g);
+      pintarPaginas();
       pintarInicio();
       return;
     }
@@ -519,6 +524,7 @@
     for (const [secao, itensSecao] of secoes) {
       if (secao) linhas.push(el('b', 'hub-secao', secao));
       for (const item of itensSecao) {
+        if (item.tipo === 'atalho' || item.tipo === 'breve') { linhas.push(linhaExtra(item, g)); continue; }
         if (item.tipo === 'pet') { linhas.push(linhaPersonagem(item)); continue; }
         if (item.tipo === 'pessoa') { linhas.push(linhaPessoa(item)); continue; }
         if (item.tipo === 'escolha') { linhas.push(linhaOpcao(item, g)); continue; }
@@ -584,6 +590,24 @@
     });
     caixa.append(botao, lista);
     return caixa;
+  }
+  // linhas sem interruptor: atalho para uma aba da ilha, ou algo que ainda vem
+  function linhaExtra(item, g) {
+    const breve = item.tipo === 'breve';
+    const linha = el('div', 'hub-item' + (breve ? ' hub-breve' : ''));
+    const texto = el('div', 'hub-item-texto');
+    const titulo = el('div', 'hub-item-titulo');
+    titulo.append(el('b', '', item.titulo));
+    if (breve) titulo.append(el('span', 'hub-estado', 'Em breve'));
+    texto.append(titulo, el('small', '', item.desc));
+    linha.append(iconePara(item, g), texto);
+    if (!breve) {
+      const abrir = el('button', 'hub-acao', 'Abrir');
+      abrir.type = 'button';
+      abrir.addEventListener('click', () => abrirPagina({ id: item.destino }));
+      linha.append(abrir);
+    }
+    return linha;
   }
   function linhaTexto(item, g) {
     const linha = el('div', 'hub-item ligado');
@@ -1058,7 +1082,7 @@
     return GRUPOS.flatMap(g => g.itens.map(i => (i.ligado(estado) ? 1 : 0))).join('')
       + '|' + [estado.provedor_llm, estado.glm_api_key_set, estado.openrouter_key_set, estado.glm_modelo].join(',')
       + '|' + (estado.home_atalhos || []).join(',') + '|' + (estado.pet_escolhido || '') + '|' + (estado.pets || []).length
-      + '|' + (estado.pet_mente || '') + '|' + (estado.voz_modo || '');
+      + '|' + (estado.pet_mente || '') + '|' + (estado.voz_modo || '') + '|' + window.hubFuncoes.assinatura(estado);
   }
 
   function pintar() {

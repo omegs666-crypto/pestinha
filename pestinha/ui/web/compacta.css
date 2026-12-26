@@ -9,15 +9,29 @@
 .vista[data-vista="compacto"] { display: none; flex-direction: column; gap: 8px; }
 .vista[data-vista="compacto"].ativa { display: flex; animation: none; }
 
-.cp-abas { flex: none; display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none;
-  padding: 2px; border-radius: 12px; background: rgba(255, 255, 255, .035); }
+/* barra de abas: fora da ilha, logo abaixo dela (em cima, quando a ilha está no rodapé) */
+.palco > .cp-abas { position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); width: max-content;
+  max-width: calc(100vw - 16px); height: 46px; display: flex; align-items: center; gap: 1px; padding: 0 8px;
+  border-radius: 23px; background: var(--vidro); box-shadow: 0 10px 26px rgba(0, 0, 0, .45);
+  overflow-x: auto; scrollbar-width: none; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .25s; }
+.palco > .cp-abas.ativa { opacity: 1; visibility: visible; pointer-events: auto; }
 .cp-abas::-webkit-scrollbar { display: none; }
-.cp-abas button { flex: none; width: 28px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 8px;
-  background: transparent; color: var(--apagado); cursor: pointer; transition: background .15s, color .15s; }
-.cp-abas button:hover { color: var(--texto); background: rgba(255, 255, 255, .06); }
-.cp-abas button.ativo { color: var(--texto); background: rgba(255, 255, 255, .11); }
-.cp-abas svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.cp-sep { flex: none; width: 1px; height: 16px; margin: 0 4px; background: var(--fio); }
+.cp-abas button { flex: none; min-width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+  gap: 7px; border: 0; border-radius: 16px; background: transparent; color: var(--apagado); cursor: pointer;
+  transition: background .15s, color .15s; }
+.cp-abas button[hidden] { display: none; }
+.cp-abas button:hover { color: var(--texto); background: rgba(255, 255, 255, .07); }
+.cp-abas button.ativo { padding: 0 13px; color: #fff; background: #2f55d4; }
+.cp-abas button.ativo::after { content: attr(data-nome); font: 650 12px/1 var(--fonte-num); white-space: nowrap; }
+.cp-abas svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cp-sep { flex: none; width: 1px; height: 18px; margin: 0 5px; background: var(--fio); }
+
+/* a música segue a altura fixa: capa grande no centro, sem o dock lateral */
+.nucleo[data-vista="musica"] .dock { display: none; }
+.nucleo[data-vista="musica"] .corpo { left: 12px; right: 12px; bottom: 12px; }
+.nucleo[data-vista="musica"] .mus-topo { flex-direction: column; text-align: center; gap: 14px; }
+.nucleo[data-vista="musica"] .mus-capa { width: 190px; height: 190px; border-radius: 20px; }
+.nucleo[data-vista="musica"] .mus-texto { flex: none; width: 100%; }
 
 .cp-painel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
 .cp-vazio { margin: auto; color: var(--apagado); text-align: center; font-size: 11px; list-style: none; padding: 10px; }

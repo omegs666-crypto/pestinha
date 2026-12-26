@@ -24,21 +24,23 @@
     rodape: { w: 280, h: 40, r: 20 },        // modo escondido: mini-faixa no rodapé (como o Coucou)
     home: { w: 1000, h: 480, r: 30 },
     grande: { w: 1000, h: 594, r: 30 },
-    mini: { w: 460, h: 286, r: 26 },          // ilha compacta: uma função por aba
-    chat: { w: 800, h: 460, r: 26 },          // aba do chat: larga, mas baixa e compacta
+    mini: { w: 680, h: 460, r: 26 },          // ilha compacta: altura fixa; as abas só mudam a largura
+    chat: { w: 800, h: 460, r: 26 },
     mini_musica: { w: 400, h: 40, r: 20 },    // tocando: a cápsula vira o cartão da música (nota, título, letra)
-    musica: { w: 400, h: 184, r: 26 },        // painel da música: capa, tempo, controles
-    musicaLetra: { w: 640, h: 184, r: 26 },   // o mesmo painel com a letra ao lado (botão ⤢)
+    musica: { w: 680, h: 460, r: 26 },        // painel da música: capa, tempo, controles
+    musicaLetra: { w: 900, h: 460, r: 26 },   // o mesmo painel com a letra ao lado (botão ⤢)
   };
   const VISTAS_GRANDES = new Set(['som', 'painel', 'grade', 'fluxos', 'chat', 'cerebro', 'hub']);
-  const TAM_ABA = {                       // abas da compacta com painel próprio (as vistas grandes migradas)
-    monitor: { w: 780, h: 380, r: 26 },
-    som: { w: 760, h: 420, r: 26 },
-    painel: { w: 840, h: 460, r: 26 },
-    grade: { w: 860, h: 500, r: 26 },
-    fluxos: { w: 860, h: 500, r: 26 },
-    cerebro: { w: 860, h: 500, r: 26 },
-    tradutor: { w: 560, h: 340, r: 24 },
+  const TAM_ABA = {                       // só a largura varia; a altura é sempre a do chat
+    tradutor: { w: 720, h: 460, r: 26 },
+    calendario: { w: 760, h: 460, r: 26 },
+    wallpapers: { w: 800, h: 460, r: 26 },
+    monitor: { w: 860, h: 460, r: 26 },
+    som: { w: 840, h: 460, r: 26 },
+    painel: { w: 920, h: 460, r: 26 },
+    grade: { w: 980, h: 460, r: 26 },
+    fluxos: { w: 980, h: 460, r: 26 },
+    cerebro: { w: 980, h: 460, r: 26 },
   };
   const HUMORES = {
     calmo: ['#45e6ff', '#7c6bff'],
@@ -96,7 +98,9 @@
     // o card flutua colado na barra: embaixo no topo/livre, em cima no rodapé ou quando não cabe abaixo
     const balao = $('#balao');
     if (!balao || !balao.classList.contains('ativo')) return;
-    const ancora = ($('#barra') || nucleo).getBoundingClientRect();
+    // com a barra de abas à vista, o aviso sai depois dela em vez de cobrir o painel
+    const abas = $('#cp-abas');
+    const ancora = (abas.classList.contains('ativa') ? abas : $('#barra') || nucleo).getBoundingClientRect();
     const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
     const b = balao.getBoundingClientRect();
     balao.style.left = lim(ancora.left + ancora.width / 2 - b.width / 2, 8, Math.max(8, vw - b.width - 8)) + 'px';
@@ -110,6 +114,17 @@
     }
   }
 
+  // barra de abas fora da ilha: segue o tamanho final da cápsula (que fica sempre centralizada)
+  const barraAbas = $('#cp-abas');
+  function posicionarAbas(alvo) {
+    const visivel = aberta && (vista === 'compacto' || vista === 'musica');
+    barraAbas.classList.toggle('ativa', visivel);
+    if (!visivel) return;
+    const fora = (modoTopo || modoRodape ? 0 : 6) + alvo.h + 8 + 'px';
+    barraAbas.style.top = modoRodape ? 'auto' : fora;
+    barraAbas.style.bottom = modoRodape ? fora : 'auto';
+  }
+
   function informarRegiao(w, h) {
     if (!ponte) return;
     // região clicável só um pouco maior que a cápsula (sem a "caixa invisível" que capturava o mouse ao redor)
@@ -121,6 +136,11 @@
     let y = modoRodape ? document.documentElement.clientHeight - h - folga
          : modoTopo ? -folga : recuo - folga;
     let direita = x + w + folga * 2 + ombro * 2, base = y + h + folga * 2;
+    if (barraAbas.classList.contains('ativa')) {
+      const a = barraAbas.getBoundingClientRect();
+      x = Math.min(x, a.left - folga); y = Math.min(y, a.top - folga);
+      direita = Math.max(direita, a.right + folga); base = Math.max(base, a.bottom + folga);
+    }
     const balao = $('#balao');
     if (balao && balao.classList.contains('ativo')) {
       posicionarBalao();                                  // mede o card já no lugar certo
@@ -140,6 +160,7 @@
     const de = { w: mola.w, h: mola.h, r: mola.r };
     const mudou = Math.abs(de.w - alvo.w) > .5 || Math.abs(de.h - alvo.h) > .5;
     mola.alvo = { ...alvo };
+    posicionarAbas(alvo);
     const encolhendo = mudou && alvo.h < de.h && alvo.w < de.w;
     if (animaForma) { animaForma.cancel(); animaForma = null; }
     if (!mudou) { Object.assign(mola, alvo); aplicarForma(); informarRegiao(alvo.w, alvo.h); return; }
@@ -296,6 +317,13 @@
   });
   nucleo.addEventListener('mouseleave', () => {
     if (!arrastando) agendarRecolher();
+  });
+  // a barra de abas é parte da ilha: o mouse nela não conta como saída
+  barraAbas.addEventListener('mouseenter', () => cancelarContagem());
+  barraAbas.addEventListener('mouseleave', () => agendarRecolher());
+  barraAbas.addEventListener('click', e => {
+    const botao = e.target.closest('button[data-aba]');
+    if (botao && vista !== 'compacto') { mostrarVista('compacto'); window.nucleoCompacta.mostrarAba(botao.dataset.aba); }
   });
   // Arrastar: segurar a barra, a alça da tira ou qualquer área vazia do painel move a ilha.
   // Encostada no topo ela desliza na horizontal; uma puxada clara para baixo a solta ("desgrudar").
@@ -1098,6 +1126,7 @@
     levarJorge(aberta && chatAberto());
     $$('.dock [data-vista]').forEach(b => b.classList.toggle('ativo', b.dataset.vista === nome));
     $$('.vista').forEach(s => s.classList.toggle('ativa', s.dataset.vista === nome));
+    if (nome === 'musica') $$('#cp-abas button[data-aba]').forEach(b => b.classList.toggle('ativo', b.dataset.aba === 'musica'));
     const quadro = $(`.vista[data-vista="${nome}"] iframe`);
     if (quadro && !quadro.hidden) carregarQuadro(quadro);
     if (querChat && !modelos.length && ponte) ponte.listar_modelos();

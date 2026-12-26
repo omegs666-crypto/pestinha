@@ -7,7 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pestinha · Hub</title>
 <link rel="stylesheet" href="ilha.css?v=2026-12-24-ombros-seguem">
-<link rel="stylesheet" href="hub.css?v=2026-12-25-abe">
+<link rel="stylesheet" href="hub.css?v=2026-12-26-hub2">
+<link rel="stylesheet" href="hub-funcoes.css?v=2026-12-26-hub2">
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 </head>
 <body>
@@ -34,7 +35,9 @@
   </div>
 </div>
 <script src="fantasma.js?v=2026-12-24-ghost2"></script>
-<script src="hub.js?v=2026-12-26-varredura"></script>
+<script src="hub-catalogo.js?v=2026-12-26-hub2"></script>
+<script src="hub-funcoes.js?v=2026-12-26-hub2"></script>
+<script src="hub.js?v=2026-12-26-hub2"></script>
 <script>
   new QWebChannel(qt.webChannelTransport, function (canal) {
     const ponte = canal.objects.ponte;
@@ -56,6 +59,7 @@
     // a busca filtra os grupos do menu lateral
     document.getElementById('hub-busca').addEventListener('input', function (e) {
       const q = e.target.value.trim().toLowerCase();
+      document.getElementById('hub-lateral').classList.toggle('filtrando', q !== '');
       document.querySelectorAll('#hub-lateral button').forEach(function (b) {
         b.hidden = q !== '' && !b.textContent.toLowerCase().includes(q);
       });
@@ -71,7 +75,8 @@
   (function () {
     const CORES = { personas: '#c9a6ff', musica: '#7ee0a3', ilha: '#8fc2ff', dock: '#ffb08c',
       jorge: '#ffe08c', ias: '#86a5ff', abas: '#8ce6e0', nucleo: '#ff9ec2', historico: '#cfd6e4',
-      outras: '#b8f0c4', paginas: '#fcf8f2' };
+      outras: '#b8f0c4', paginas: '#fcf8f2', canais: '#8ce6e0', aparencia: '#ff9ec2', bemestar: '#5ee9b5',
+      sistema: '#cfd6e4', bryan: '#7ee0a3' };
     const hero = document.getElementById('hub-hero');
     const back = hero.querySelector('.hero-back');
     const troupe = hero.querySelector('.hero-troupe');

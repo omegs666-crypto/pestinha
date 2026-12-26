@@ -148,7 +148,8 @@ class WebIlha(QWidget):
             vista.page().setWebChannel(canal)
             vista.setUrl(QUrl.fromLocalFile(str(HUB_PAGINA)))
             janela.setCentralWidget(vista)
-            janela.resize(940, 580)
+            livre = QGuiApplication.primaryScreen().availableGeometry()
+            janela.resize(min(1180, livre.width() - 40), min(760, livre.height() - 60))
             self._janelas["hub"] = janela
         janela.show()
         janela.raise_()
