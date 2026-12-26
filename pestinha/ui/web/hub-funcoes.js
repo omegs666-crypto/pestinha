@@ -73,7 +73,7 @@
     c.type = 'button';
     c.dataset.funcao = f.id;
     c.style.setProperty('--cor', f.cor);
-    c.append(cena(f), junta(el('div', 'fn-info'), [
+    c.append(cena(f), junta(el('div', 'fn-info'), [api.icone(f),
       junta(el('div'), [el('b', '', f.nome), el('span', '', f.frase)]), selo(f)]));
     c.addEventListener('click', () => { aberta = f.id; pintar(); });
     if (vigia) vigia.observe(c); else c.classList.add('viva');
@@ -99,7 +99,7 @@
     d.setAttribute('aria-label', f.nome);
     const bloco = (titulo, itens, classe) => [el('h3', '', titulo), ...itens.map(t => el('p', classe, t))];
     d.append(botao('✕', 'fn-fechar', 'fechar', fechar), cena(f),
-      junta(el('h2'), [el('span', '', f.nome), selo(f)]), el('p', 'fn-frase', f.frase),
+      junta(el('h2'), [api.icone(f), el('span', '', f.nome), selo(f)]), el('p', 'fn-frase', f.frase),
       ...bloco('O que dá para fazer', f.fazer, 'fn-item'),
       ...bloco('Como pedir', f.pedir, 'fn-pedir'),
       ...(f.precisa ? bloco('O que precisa', [f.precisa], 'fn-precisa') : []),
@@ -112,6 +112,7 @@
       const no = (api.estado().home_atalhos || []).includes(f.inicio);
       acoes.append(botao(no ? 'Remover do Início' : 'Adicionar ao Início', '', 'inicio', () => api.alternarInicio(f.inicio)));
     }
+    acoes.append(botao('✦ Pergunte ao Núcleo', '', 'perguntar', () => api.perguntar(f)));
     d.append(acoes);
     fundo.append(d);
     return fundo;

@@ -1468,6 +1468,13 @@ class Ponte(QObject):
             janela.view.page().runJavaScript(
                 f"window.nucleoIlha && window.nucleoIlha.abrirVista({json.dumps(str(vista)[:20])})")
 
+    @Slot(str, str)
+    def explicar_no_chat(self, pergunta, resposta):
+        """'Pergunte ao Núcleo' no Hub: abre o chat com a resposta pronta, sem chamar o modelo."""
+        self.abrir_vista("chat")
+        for papel, texto in (("user", pergunta[:200]), ("assistant", resposta[:2000])):
+            self.chat_voz.emit(json.dumps({"role": papel, "texto": texto, "linhas": True}, ensure_ascii=False))
+
     @Slot(str)
     def pedir_aba(self, aba):
         """A janela do Hub pede uma aba da ilha compacta; a ilha escuta `abrir_aba`."""

@@ -236,8 +236,8 @@
     PAGINAS_GRUPO,
   ];
   // o menu lateral por assunto: [título da categoria, grupos]
-  const MENU = [['', ['paginas']], ['Inteligência virtual', ['jorge', 'ias', 'nucleo', 'historico']],
-    ['Meu pet', ['bryan']], ['Visual', ['ilha', 'abas', 'dock', 'aparencia']], ['Mídia', ['musica']],
+  const MENU = [['', ['paginas']], ['Inteligência virtual', ['ias', 'nucleo', 'historico']],
+    ['Meu pet', ['bryan', 'jorge']], ['Visual', ['ilha', 'abas', 'dock', 'aparencia']], ['Mídia', ['musica']],
     ['Bem-estar', ['bemestar']], ['Conexões', ['canais']], ['Sistema', ['sistema']]];
 
   let G = null, grupo = 'paginas', estado = {}, inicioSig = null;
@@ -329,6 +329,8 @@
     lista.classList.add('paginas');
     window.hubFuncoes.pintar(lista, {
       estado: () => estado,
+      icone: iconeFuncao,
+      perguntar: f => explicar(f.nome, f.frase, f.chave, f.chave ? (f.padrao ? estado[f.chave] !== false : !!estado[f.chave]) : undefined),
       alternar: (f, ligado) => alternar({ chave: f.chave, ligado: () => ligado }),
       alternarInicio: id => alternarInicio({ id }),
       abrir: destino => (PAGINAS.some(p => p[0] === destino) ? abrirPagina({ id: destino }) : abrirAba(destino)),
@@ -405,6 +407,7 @@
   const ICONE_ABA = {
     musica: ['#7ee0a3', '<path d="M9 18V6l10-2v11"/><circle cx="7" cy="18" r="2.2"/><circle cx="17" cy="15" r="2.2"/>'],
     busca: ['#8fc2ff', '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>'],
+    tradutor: ['#c9a6ff', '<path d="M3.5 6h10M8.5 3.5V6M11.5 6c-1 4.5-4 7.5-8 9M5.5 9.5c1.3 2.5 3.5 4.3 6 5.3M13 20.5l4-10 4 10M14.5 17h5"/>'],
     ia: ['#c9a6ff', '<path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"/>'],
     calendario: ['#ffb08c', '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>'],
     notas: ['#ffe08c', '<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8.5 9h7M8.5 13h5"/>'],
@@ -443,11 +446,67 @@
   };
   const GLIFO_PATA = '<circle cx="7" cy="9" r="1.8"/><circle cx="12" cy="7.5" r="1.8"/><circle cx="17" cy="9" r="1.8"/><path d="M12 11.5c-2.8 0-5 2.2-5 4.3 0 1.6 1.3 2.7 3 2.7.9 0 1.6-.4 2-.4s1.1.4 2 .4c1.7 0 3-1.1 3-2.7 0-2.1-2.2-4.3-5-4.3z"/>';
   const GLIFO_CHAVEIRO = '<path d="M14.5 4a4.5 4.5 0 0 0-5.9 5.9L4 14.5V20h5.5l4.6-4.6A4.5 4.5 0 0 0 20 9.5l-3 3-3-3z"/>';
+  // o tom pastel de cada item vira um par vivo, como nos ícones de app
+  function vivo(cor) {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(cor.slice(i, i + 2), 16) / 255);
+    const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+    if (d < .2) return 'linear-gradient(160deg, #8e9bb3, #465068)';
+    const h = 60 * (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4);
+    return `linear-gradient(160deg, hsl(${h} 95% 62%), hsl(${h + 16} 88% 43%))`;
+  }
   function iconeChip(cor, glifo) {
     const ico = el('span', 'hub-ico');
-    ico.style.background = cor + '26'; ico.style.color = cor;
-    ico.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${glifo}</svg>`;
+    ico.style.backgroundImage = vivo(cor);
+    ico.innerHTML = `<svg viewBox="0 0 24 24" fill="rgba(255,255,255,.3)" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${glifo}</svg>`;
     return ico;
+  }
+  const ICONE_FUNCAO = {
+    provedores: () => ICONES.ias, 'atalhos-ia': () => ICONE_ABA.ia, comandos: () => ICONE_ABA.controles,
+    resumo: () => ICONE_ABA.calendario, tela: () => ICONE_ABA.monitor, 'whatsapp-envio': () => ICONE_CHAVE.whatsapp_canal,
+    pet: () => ICONES.bryan, voz: () => ICONE_CHAVE.escuta_jorge,
+  };
+  function iconeFuncao(f) {
+    const [, glifo] = ICONE_FUNCAO[f.id]?.() || ICONE_CHAVE[f.chave] || ICONE_ABA[f.aba || f.inicio] || ICONES.paginas;
+    return iconeChip(f.cor, glifo);
+  }
+
+  /* "Pergunte ao Núcleo": resposta pronta, montada do que o Hub já sabe (sem gastar modelo) */
+  const itemDoCatalogo = (nome, chave) => window.HUB_FUNCOES.find(f => chave
+    ? f.chave === chave || 'aba:' + f.aba === chave : f.nome === nome);
+  function explicar(nome, desc, chave, ligado) {
+    const f = itemDoCatalogo(nome, chave);
+    const lista = itens => itens.map(t => '• ' + t).join('\n');
+    const partes = [`${nome}: ${desc}`];
+    if (f) partes.push('O que dá para fazer\n' + lista(f.fazer), 'Como pedir\n' + lista(f.pedir),
+      ...(f.precisa ? ['O que precisa: ' + f.precisa] : []), ...(f.cuidado ? ['Cuidados: ' + f.cuidado] : []));
+    else partes.push('O que dá para fazer\n' + lista([ligado === undefined
+      ? 'Ajustar aqui no Hub, nesta mesma linha' : 'Ligar e desligar aqui no Hub, nesta mesma linha']));
+    if (ligado !== undefined) partes.push(`Agora está ${ligado ? 'ligada' : 'desligada'}.`);
+    perguntar(`O que é "${nome}"?`, partes.join('\n\n'));
+  }
+  function perguntar(pergunta, resposta) {
+    const ponte = G && G.ponte();
+    if (ponte) ponte.explicar_no_chat(pergunta, resposta);
+  }
+  function perguntarAba() {
+    const g = GRUPOS.find(x => x.id === grupo) || GRUPOS[0];
+    const itens = g.id === 'paginas'
+      ? window.HUB_CATEGORIAS.map(([id, nome]) => `${nome}: ${window.HUB_FUNCOES.filter(f => f.cat === id).map(f => f.nome).join(', ')}`)
+      : [...document.querySelectorAll('#hub-lista .hub-item-titulo')].map(t => (t.querySelector('b') || t).textContent);
+    perguntar(`O que tem na aba ${nomeGrupo(g)} do Hub?`,
+      `${nomeGrupo(g)}: ${g.sub}` + (itens.length ? '\n\nNesta aba:\n' + itens.map(t => '• ' + t).join('\n') : ''));
+  }
+  function botoesDePergunta() {
+    document.querySelectorAll('#hub-lista .hub-item').forEach(linha => {
+      const titulo = linha.querySelector('.hub-item-titulo');
+      if (!titulo || linha.querySelector('.hub-perguntar')) return;
+      const nome = (titulo.querySelector('b') || titulo).textContent;
+      const b = el('button', 'hub-perguntar', '✦ Pergunte ao Núcleo');
+      b.type = 'button';
+      b.addEventListener('click', () => explicar(nome, linha.querySelector('small')?.textContent || titulo.parentElement.textContent,
+        linha.dataset.chave, linha.querySelector('[role="switch"]')?.getAttribute('aria-checked')?.startsWith('t')));
+      titulo.parentElement.append(b);
+    });
   }
   function iconePara(item, g) {
     const base = item.chave && item.chave.startsWith('aba:')
@@ -464,11 +523,7 @@
       const ativas = interruptores.filter(i => i.ligado(estado)).length;
       const b = el('button', grupo === g.id ? 'ativo' : '');
       b.type = 'button';
-      const [cor, glifo] = ICONES[g.id] || ICONES.paginas;
-      const ico = el('span', 'hub-ico');
-      ico.style.background = cor + '26';
-      ico.style.color = cor;
-      ico.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${glifo}</svg>`;
+      const ico = iconeChip(...(ICONES[g.id] || ICONES.paginas));
       const marcador = (g.id === 'nucleo' || g.id === 'historico') ? 'agente' : g.id === 'ias' ? 'chaves'
         : g.id === 'paginas' ? String(window.HUB_FUNCOES.length) : interruptores.length ? `${ativas}/${interruptores.length} ativas` : '';
       b.append(ico, el('b', '', nomeGrupo(g)), el('small', '', marcador));
@@ -544,6 +599,7 @@
         chave.disabled = bloqueada;
         chave.addEventListener('click', () => alternar(item));
         linha.append(iconePara(item, g), texto, chave);
+        linha.dataset.chave = item.chave;
         linhas.push(linha);
       }
     }
@@ -1089,10 +1145,16 @@
     assinaturaHub = assinatura();
     pintarLateral();
     pintarPagina();
+    botoesDePergunta();
+    const pet = grupo === 'bryan' ? estado.pet_escolhido || 'bryan' : grupo === 'jorge' ? estado.pet_mente || 'jorge' : null;
+    window.hubFantasma?.trocarElenco?.(pet);
+    const cta = $('#hub-cta');
+    if (cta) cta.textContent = `Pergunte ao Núcleo sobre ${nomeGrupo(GRUPOS.find(x => x.id === grupo) || GRUPOS[0])} →`;
   }
 
   window.nucleoHub = {
     iniciar(ganchos) { G = ganchos; },
+    perguntarAba,
     conectou: enviarPendentes,
     mostrar() { if (assinatura() !== assinaturaHub || !$('#hub-lateral').childElementCount) pintar(); },
     atualizar(novo) {

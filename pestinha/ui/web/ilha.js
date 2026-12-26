@@ -2786,6 +2786,7 @@
       ponte.chat_voz.connect(s => {
         const m = JSON.parse(s);
         const b = bolha(m.role === 'user' ? 'usuario' : 'assistente', m.texto);
+        if (m.linhas) b.style.whiteSpace = 'pre-line';
         if (m.qr) {   // QR do canal WhatsApp: arte ASCII escaneável no próprio chat
           const pre = document.createElement('pre');
           pre.className = 'msg-qr'; pre.textContent = m.qr; b.appendChild(pre);

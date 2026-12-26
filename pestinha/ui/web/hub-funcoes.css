@@ -114,3 +114,11 @@ body > .pagina-hub .hub-cat { padding-top: 8px; padding-bottom: 2px; }
 .hub-menu { gap: 6px; padding-top: 10px; }
 .hub-menu .hub-logo { padding-bottom: 2px; }
 body > .pagina-hub .hub-cat { padding-top: 6px; }
+.hub-perguntar { display: block; margin-top: 7px; padding: 0; text-align: left; border: 0; background: none; cursor: pointer;
+  color: #8fc2ff; font-size: 11px; font-weight: 600; }
+.hub-perguntar:hover { color: #c4deff; text-decoration: underline; }
+.fn-info .hub-ico, .fn-detalhe h2 .hub-ico { flex: 0 0 36px; width: 36px; height: 36px; border-radius: 10px; }
+.fn-info .hub-ico svg, .fn-detalhe h2 .hub-ico svg { width: 23px; height: 23px; }
+.fn-info > div:not(.hub-ico) { flex: 1; min-width: 0; }
+.fn-info { gap: 10px; }
+.fn-detalhe h2 { align-items: center; gap: 10px; }

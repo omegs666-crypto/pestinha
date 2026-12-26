@@ -147,10 +147,15 @@ body > .pagina-hub .hub-lateral button b { flex: 1; min-width: 0; }
 body > .pagina-hub .hub-lateral button small { flex: 0 0 auto; text-align: right; }
 /* chip quadrado colorido do grupo (estilo Coucou) */
 .hub-ico {
-  flex: 0 0 22px; width: 22px; height: 22px; border-radius: 6.5px;
-  display: flex; align-items: center; justify-content: center;
+  position: relative; flex: 0 0 28px; width: 28px; height: 28px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; overflow: hidden; color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 2px rgba(0,0,0,.25), 0 2px 6px rgba(0,0,0,.45);
 }
-.hub-ico svg { width: 14px; height: 14px; }
+.hub-ico::after {
+  content: ""; position: absolute; inset: 0 0 52% 0; pointer-events: none;
+  background: linear-gradient(rgba(255,255,255,.3), rgba(255,255,255,.04));
+}
+.hub-ico svg { width: 18px; height: 18px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
 body > .pagina-hub .hub-lateral button small { font-size: 10px; color: #686872; font-weight: 400; }
 body > .pagina-hub .hub-lateral button:hover { background: #17171b; color: #ececf0; }
 body > .pagina-hub .hub-lateral button.ativo { background: #202027; color: #fff; }
@@ -167,7 +172,8 @@ body > .pagina-hub .hub-pagina { flex: 1; min-width: 0; overflow-y: auto; paddin
 .hub-hero canvas.hero-back, .hub-hero canvas.hero-troupe {
   position: absolute; inset: 0; width: 100%; height: 100%;
 }
-.hub-hero canvas.hero-troupe { cursor: pointer; }
+.hub-hero canvas.hero-troupe { cursor: grab; touch-action: none; }
+.hub-hero canvas.hero-troupe:active { cursor: grabbing; }
 .hub-hero-txt { position: relative; z-index: 1; pointer-events: none; }
 .hub-hero-txt b { display: block; font-size: 25px; font-weight: 700; }
 .hub-hero-txt small { display: block; margin: 7px 0 14px; color: #9a9aa4; font-size: 12.5px; }
