@@ -196,6 +196,21 @@
           placeholder: 'Ex.: Recife', valor: e => e.clima_cidade || '' },
       ],
     },
+    {
+      id: 'canais', nome: 'Canais', sub: 'O Núcleo conversa com você de longe: Telegram e WhatsApp.',
+      itens: [
+        { chave: 'telegram_ativo', titulo: 'Canal Telegram', ligado: e => !!e.telegram_ativo,
+          desc: 'Um bot seu recebe e responde mensagens — o Núcleo inteiro responde de longe, até por voz.' },
+        { tipo: 'texto', chave: 'telegram_token', titulo: 'Token do bot Telegram', ligado: e => !!e.telegram_token_set,
+          desc: 'O que o @BotFather deu. Fica só em memory/permissions.json; nunca volta para a tela.',
+          placeholder: '123456:ABC-DEF…', valor: () => '' },
+        { tipo: 'texto', chave: 'telegram_chats', titulo: 'Chats autorizados', ligado: e => !!e.telegram_chats,
+          desc: 'IDs de chat que podem falar com o Núcleo, separados por vírgula. Vazio = qualquer um.',
+          placeholder: 'Ex.: 123456789, 987654321', valor: e => e.telegram_chats || '' },
+        { chave: 'whatsapp_canal', titulo: 'Canal WhatsApp', ligado: e => !!e.whatsapp_canal,
+          desc: 'Recebe e responde no seu WhatsApp por uma ponte local. Precisa de Node.js; o QR aparece no chat.' },
+      ],
+    },
     PAGINAS_GRUPO,
   ];
 
@@ -328,6 +343,7 @@
     historico: ['#cfd6e4', '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3.5 2"/>'],
     ias:       ['#86a5ff', '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M9 2.5v2.5M15 2.5v2.5M9 19v2.5M15 19v2.5M2.5 9H5M2.5 15H5M19 9h2.5M19 15h2.5"/>'],
     outras:    ['#b8f0c4', '<path d="M12 5v14M5 12h14"/>'],
+    canais:    ['#8ce6e0', '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>'],
     paginas:   ['#fcf8f2', '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'],
   };
 
@@ -370,6 +386,10 @@
     ia_arquivos: ['#7ee0a3', '<path d="M6 3h8l4 4v14H6z"/><path d="M13 3v5h5M12 11v6M9.5 14.5 12 17l2.5-2.5"/>'],
     offline: ['#ff5a6e', '<path d="M2 2l20 20M10.5 5.4A8.9 8.9 0 0 1 20.9 12M5.6 5.6C3.6 6.9 2.3 8.8 2 12c1.2 3.1 5.2 7 10 7 1.8 0 3.4-.5 4.8-1.3M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'],
     narrador: ['#ffe08c', '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/>'],
+    telegram_ativo: ['#8ce6e0', '<path d="M21 4.5 3.5 11.2l5 2.2 2.2 5.6 3.2-3.8 4.4 3.2z"/><path d="M21 4.5 8.5 13.4"/>'],
+    telegram_token: ['#ffe08c', '<circle cx="8" cy="12" r="4"/><path d="M11 12h10M18 12v3M15 12v2"/>'],
+    telegram_chats: ['#8fc2ff', '<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>'],
+    whatsapp_canal: ['#7ee0a3', '<path d="M12 3.5a8.5 8.5 0 0 0-7.3 12.8L3.5 20.5l4.4-1.1A8.5 8.5 0 1 0 12 3.5z"/><path d="M9 8.5c.5 2.5 3 5.5 6 6l1.5-1.5-2-1.5-1.5 1c-1-.5-2-1.5-2.5-2.5l1-1.5-1-2z"/>'],
   };
   const ICONE_ABA = {
     musica: ['#7ee0a3', '<path d="M9 18V6l10-2v11"/><circle cx="7" cy="18" r="2.2"/><circle cx="17" cy="15" r="2.2"/>'],
@@ -407,7 +427,7 @@
   };
   const SECAO_PADRAO = {
     musica: 'No Spotify', ilha: 'Aparência e comportamento', jorge: 'Chat e escuta',
-    abas: 'Funções na faixa de ícones', outras: 'No seu PC',
+    abas: 'Funções na faixa de ícones', outras: 'No seu PC', canais: 'Fora do PC',
   };
   const GLIFO_PATA = '<circle cx="7" cy="9" r="1.8"/><circle cx="12" cy="7.5" r="1.8"/><circle cx="17" cy="9" r="1.8"/><path d="M12 11.5c-2.8 0-5 2.2-5 4.3 0 1.6 1.3 2.7 3 2.7.9 0 1.6-.4 2-.4s1.1.4 2 .4c1.7 0 3-1.1 3-2.7 0-2.1-2.2-4.3-5-4.3z"/>';
   const GLIFO_CHAVEIRO = '<path d="M14.5 4a4.5 4.5 0 0 0-5.9 5.9L4 14.5V20h5.5l4.6-4.6A4.5 4.5 0 0 0 20 9.5l-3 3-3-3z"/>';

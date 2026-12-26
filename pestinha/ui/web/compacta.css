@@ -303,6 +303,11 @@
 .cp-painel .msg.usuario .msg-bolha { background: color-mix(in srgb, var(--a1) 15%, rgba(255, 255, 255, .05));
   color: var(--texto); }
 
+/* QR do canal WhatsApp: arte ASCII dentro da bolha, escaneável pelo celular */
+.cp-painel .msg-qr { margin: 6px 0 0; padding: 10px; font: 6.5px/1.1 ui-monospace, Consolas, monospace;
+  letter-spacing: -.4px; color: #0b0e14; background: #fff; border-radius: 10px; overflow-x: auto;
+  max-width: 300px; white-space: pre; }
+
 /* ===== aba tradutor ===== */
 .cp-trad { gap: 8px; }
 .cp-trad-entrada { flex: none; min-height: 74px; max-height: 120px; resize: none; font-size: 12px; line-height: 1.5; }

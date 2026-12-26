@@ -1,0 +1,170 @@
+"""Canal WhatsApp (receber e responder) via protocolo Baileys.
+
+Um subprocesso Node.js (`baileys_bridge/`, vendored do OpenUltron com ajuste de QR em
+ASCII) fala o protocolo WhatsApp Web; este módulo troca eventos JSON por stdin/stdout.
+
+Primeiro uso: `npm install` + `npm run build` dentro da pasta de runtime (memory/),
+uma única vez — precisa de Node.js 22+ no PATH. Sem Node, o canal fica desligado e o
+resto do app segue normal.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import threading
+from pathlib import Path
+
+PONTE_FONTE = Path(__file__).resolve().parent / "baileys_bridge"
+TIMEOUT_JOIN_S = 5
+
+
+class WhatsAppCanal:
+    """Subprocesso `node dist/bridge.js --auth-dir <pasta>` com protocolo JSON por linha.
+
+    `ao_mensagem(canal, remetente, alvo, texto, quer_voz)` recebe cada mensagem que
+    chega; `ao_qr(dados, ascii)` dispara quando é preciso parear (o ASCII vai pro chat);
+    `ao_status("connected"/"disconnected")` acompanha a sessão.
+    """
+
+    def __init__(self, pasta, ao_mensagem=None, ao_qr=None, ao_status=None, ao_erro=None,
+                 _spawn=None):
+        self._pasta = Path(pasta)
+        self._ao_mensagem = ao_mensagem or (lambda *a: None)
+        self._ao_qr = ao_qr or (lambda *a: None)
+        self._ao_status = ao_status or (lambda *a: None)
+        self._ao_erro = ao_erro or (lambda m: None)
+        self._spawn = _spawn or subprocess.Popen
+        self._processo = None
+        self._parar = threading.Event()
+        self._leitor = None
+        self._status = "disconnected"
+
+    # -- ciclo de vida ---------------------------------------------------------
+
+    def iniciar(self):
+        if self._processo is not None:
+            return
+        try:
+            ponte_js = self._preparar_bridge()
+        except RuntimeError as erro:
+            self._ao_erro(str(erro))
+            return
+        self._parar.clear()
+        try:
+            self._processo = self._spawn(
+                ["node", str(ponte_js), "--auth-dir", str(self._pasta / "auth")],
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                text=True, bufsize=1)
+        except Exception as erro:
+            self._ao_erro(f"WhatsApp: {type(erro).__name__}")
+            self._processo = None
+            return
+        self._leitor = threading.Thread(target=self._ler, daemon=True, name="canal-whatsapp")
+        self._leitor.start()
+
+    def parar(self):
+        self._parar.set()
+        if self._processo is not None and self._processo.stdin:
+            try:
+                self._processo.stdin.write(json.dumps({"type": "disconnect"}) + "\n")
+                self._processo.stdin.flush()
+            except Exception:
+                pass
+            try:
+                self._processo.terminate()
+                self._processo.wait(timeout=TIMEOUT_JOIN_S)
+            except Exception:
+                pass
+        self._processo = None
+        self._status = "disconnected"
+
+    def status(self):
+        return self._status
+
+    # -- bridge -----------------------------------------------------------------
+
+    def _preparar_bridge(self):
+        """Copia a ponte vendored para a pasta de runtime e instala/compila uma vez."""
+        if shutil.which("node") is None:
+            raise RuntimeError("WhatsApp precisa de Node.js 22+ no PATH.")
+        pasta = self._pasta
+        pasta.mkdir(parents=True, exist_ok=True)
+        for nome in ("package.json", "package-lock.json", "tsconfig.json"):
+            origem, destino = PONTE_FONTE / nome, pasta / nome
+            if not destino.exists() or destino.stat().st_mtime < origem.stat().st_mtime:
+                shutil.copy2(origem, destino)
+        src_dst = pasta / "src"
+        if (PONTE_FONTE / "src").exists():
+            if src_dst.exists():
+                shutil.rmtree(src_dst)
+            shutil.copytree(PONTE_FONTE / "src", src_dst)
+        if not (pasta / "node_modules").exists() or not (pasta / "dist" / "bridge.js").exists():
+            npm = shutil.which("npm.cmd" if os.name == "nt" else "npm") or "npm"
+            subprocess.run([npm, "install"], cwd=str(pasta), check=True, capture_output=True)
+            subprocess.run([npm, "run", "build"], cwd=str(pasta), check=True, capture_output=True)
+        ponte_js = pasta / "dist" / "bridge.js"
+        if not ponte_js.exists():
+            raise RuntimeError("A ponte do WhatsApp não compilou (dist/bridge.js ausente).")
+        return ponte_js
+
+    # -- protocolo --------------------------------------------------------------
+
+    def _ler(self):
+        proc = self._processo
+        if proc is None or proc.stdout is None:
+            return
+        try:
+            for linha in proc.stdout:
+                if self._parar.is_set():
+                    return
+                linha = linha.strip()
+                if not linha:
+                    continue
+                try:
+                    self._tratar_evento(json.loads(linha))
+                except ValueError:
+                    continue
+        except Exception:
+            if not self._parar.is_set():
+                self._status = "disconnected"
+                self._ao_status("disconnected")
+
+    def _tratar_evento(self, evento):
+        tipo = evento.get("type", "")
+        if tipo == "status":
+            self._status = str(evento.get("status", "disconnected"))
+            self._ao_status(self._status)
+        elif tipo == "qr":
+            self._ao_qr(str(evento.get("data", "")), str(evento.get("ascii", "")))
+        elif tipo == "message":
+            jid = str(evento.get("jid", ""))
+            texto = str(evento.get("text", "")).strip()
+            if jid and texto:
+                remetente = str(evento.get("sender", "")) or jid
+                self._ao_mensagem("whatsapp", remetente.split("@")[0][:60], jid, texto[:800], False)
+        elif tipo == "error":
+            self._ao_erro(f"WhatsApp: {evento.get('message', 'erro')[:200]}")
+
+    def enviar(self, jid, texto):
+        if self._processo is None or self._processo.stdin is None or not str(texto or "").strip():
+            return False
+        try:
+            self._processo.stdin.write(
+                json.dumps({"type": "send", "jid": str(jid), "text": str(texto)},
+                           ensure_ascii=False) + "\n")
+            self._processo.stdin.flush()
+            return True
+        except Exception:
+            return False
+
+
+def canal_das_perms(perms, pasta, ao_mensagem, ao_qr=None, ao_status=None, ao_erro=None):
+    """Monta o canal se a perm `whatsapp_canal` estiver ligada; senão None."""
+    if not perms.get("whatsapp_canal"):
+        return None
+    return WhatsAppCanal(pasta, ao_mensagem=ao_mensagem, ao_qr=ao_qr,
+                         ao_status=ao_status, ao_erro=ao_erro)
+
+
+__all__ = ["WhatsAppCanal", "canal_das_perms"]

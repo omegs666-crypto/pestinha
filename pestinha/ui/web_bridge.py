@@ -57,6 +57,7 @@ APARENCIA_ILHA = {"ilha_mascote", "ilha_relogio", "ilha_midia", "ilha_ocultar_so
                   "letras_online", "clipboard_historico"}
 ESTILOS_ILHA = {"classica", "compacta"}
 LIMITE_BALAO = 160   # respostas maiores que isso vão para o chat; o balão só avisa
+CANCELA_REMOTA = {"nao", "cancela", "cancelar", "deixa", "esquece", "nao enviar"}
 PERGUNTA_TELA = ("Analise com calma esta captura de tela e descreva em português do Brasil: qual janela ou "
                  "programa está em foco, o que a pessoa parece estar fazendo, os textos escritos (inclusive "
                  "o conteúdo de editores e bloco de notas) e os botões ou campos importantes. "
@@ -70,7 +71,8 @@ HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_his
               "voz", "voz_modo", "ilha_solo", "modo_teste", "mostrar_emocao",
               "provedor_llm", "glm_api_key", "glm_modelo", "glm_visao", "clima_cidade",
               "openrouter_key", "openrouter_modelo", "openrouter_visao", "whatsapp_transporte",
-              "whatsapp_voz_confirma",
+              "whatsapp_voz_confirma", "whatsapp_canal",
+              "telegram_ativo", "telegram_token", "telegram_chats",
               "dock_ativo", "dock_posicao", "dock_esconder_taskbar", "dock_zoom",
               "dock_widgets", "dock_fixados"}
 ABAS_COMPACTA = ("musica", "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
@@ -157,6 +159,10 @@ class Ponte(QObject):
     whatsapp_envio_pronto = Signal(str)       # resultado do envio confirmado, em JSON
     whatsapp_web_conectar = Signal()
     chat_voz = Signal(str)          # cada fala da conversa por voz vai para o chat, como se fosse digitada
+    canal_mensagem = Signal(str, str, str, str, bool)  # (canal, remetente, alvo, texto, quer_voz)
+    canal_qr = Signal(str, str)     # (dados, arte ascii) — QR de pareamento do WhatsApp
+    canal_status = Signal(str)      # status da sessão do canal (connected/disconnected)
+    canal_erro = Signal(str)        # falha do canal (sem Node, rede, bridge quebrada)
     mostrar_chat = Signal()         # abre o chat quando uma escolha interativa precisa ser mostrada
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
     voz_download = Signal(int)
@@ -331,6 +337,20 @@ class Ponte(QObject):
         self._timer_midia = QTimer(self)
         self._timer_midia.setInterval(MIDIA_MS)
         self._timer_midia.timeout.connect(self._pedir_midia)
+        # canais remotos (Telegram/WhatsApp): mensagens de fora viram turnos da mente.
+        # Os callbacks chegam de threads do canal; canal_mensagem empilha na thread da UI.
+        self._canais = {}
+        self._canais_cfg = {}
+        self._remoto = None            # turno remoto: canal, alvo, partes, aviso, ate, entregue
+        self._ultimo_alvo_remoto = {}  # canal → último chat que falou (alvo padrão do envio)
+        self.canal_mensagem.connect(self._canal_mensagem)
+        self.canal_qr.connect(self._canal_qr)
+        self.canal_status.connect(lambda _s: self._emitir_estado())
+        self.canal_erro.connect(lambda s: self.erro.emit(str(s)[:200]))
+        self.token.connect(self._remoto_token)
+        self.chat_voz.connect(self._remoto_chat_voz)
+        self.chat_fim.connect(self._remoto_fim)
+        self.erro.connect(self._remoto_erro)
 
     # ----- ciclo de vida -----
     def iniciar(self):
@@ -338,6 +358,7 @@ class Ponte(QObject):
         self._timer_midia.start()
         self._pedir_midia()
         self._sincronizar_escuta()
+        self._sincronizar_canais()
         self._timer_modo_jorge.start()
         self._emitir_estado()
 
@@ -351,6 +372,12 @@ class Ponte(QObject):
     def shutdown(self):
         """Encerra workers de rede, voz e áudio ao fechar a ilha."""
         self._fechando = True
+        for canal in tuple(self._canais.values()):
+            try:
+                canal.parar()
+            except Exception:
+                pass
+        self._canais.clear()
         self._timer_modo_jorge.stop()
         self._timer_whatsapp.stop()
         self._whatsapp_pendente = None
@@ -1059,6 +1086,11 @@ class Ponte(QObject):
                              if self.app.perms.get("provedor_llm") in {"glm", "openrouter", "ollama"} else "glm"),
             "whatsapp_transporte": ("web" if self.app.perms.get("whatsapp_transporte") == "web" else "desktop"),
             "whatsapp_voz_confirma": bool(self.app.perms.get("whatsapp_voz_confirma")),
+            "whatsapp_canal": bool(self.app.perms.get("whatsapp_canal")),
+            "telegram_ativo": bool(self.app.perms.get("telegram_ativo")),
+            "telegram_token_set": bool(str(self.app.perms.get("telegram_token") or "").strip()),
+            "telegram_chats": str(self.app.perms.get("telegram_chats") or "")[:200],
+            "canais_online": sorted(self._canais),
             "dock_ativo": bool(self.app.perms.get("dock_ativo")),
             "dock_posicao": (self.app.perms.get("dock_posicao")
                              if self.app.perms.get("dock_posicao") in DOCK_POSICOES_HUB else "rodape"),
@@ -1283,6 +1315,8 @@ class Ponte(QObject):
                 self.app.apply_perms({"openrouter_modelo": "openrouter/free"})
         elif chave == "clima_cidade":
             self.app.apply_perms({"clima_cidade": str(valor).strip()[:80]})
+        elif chave in {"telegram_token", "telegram_chats"}:
+            self.app.apply_perms({chave: str(valor).strip()[:300]})
         elif chave == "ilha_estilo":
             self.app.apply_perms({"ilha_estilo": "compacta"})   # estilo único: sempre compacta
         elif chave == "pet":
@@ -1317,6 +1351,7 @@ class Ponte(QObject):
         else:
             self.app.apply_perms({chave: str(valor).lower() in {"1", "true", "sim"}})
         self._sincronizar_escuta()
+        self._sincronizar_canais()
         self._emitir_estado()
 
     @Slot(str)
@@ -2234,6 +2269,10 @@ class Ponte(QObject):
             texto = self._clipboard_agente()
             self._registrar_auditoria(cfg, texto)
             return texto
+        if cfg.get("acao") == "telegram_enviar":
+            texto = self._telegram_agente(cfg)
+            self._registrar_auditoria(cfg, texto)
+            return texto
         if cfg.get("acao") == "tarefa_encerrar":
             texto = self._tarefa_agente(cfg)
             self._registrar_auditoria(cfg, texto)
@@ -2337,6 +2376,12 @@ class Ponte(QObject):
         self._audio_imagem_tocou = False
 
     def _aviso_jorge(self, texto, tom="calmo", confirmar=False, *, voz_local=False, falar=True):
+        remoto = self._remoto
+        if remoto is not None and time.monotonic() < remoto["ate"]:
+            if not remoto["entregue"]:
+                remoto["aviso"] = texto              # resposta do turno remoto em andamento
+            else:
+                self._canal_enviar(remoto, texto)    # aviso tardio (ex.: "Mensagem enviada" do WhatsApp)
         self._falando_ate = time.monotonic() + min(20.0, 1.5 + len(texto) * 0.08)
         if falar:
             self._ultimo_aviso_txt = texto
@@ -2646,6 +2691,151 @@ class Ponte(QObject):
         self._voz.cancel()
         # a resposta remota tardia é descartada sem chat_fim; sem isto a ilha ficava "pensando" para sempre
         self.chat_fim.emit()
+
+    # ----- canais remotos: Telegram e WhatsApp chegam de fora -----
+
+    def _novo_canal_telegram(self):
+        from ..sense.telegram import canal_das_perms
+        return canal_das_perms(self.app.perms, self.canal_mensagem.emit, self.canal_erro.emit)
+
+    def _novo_canal_whatsapp(self):
+        from ..sense.whatsapp_canal import canal_das_perms
+        return canal_das_perms(self.app.perms, Path(self.app.paths.memory) / "whatsapp_canal",
+                               self.canal_mensagem.emit, self.canal_qr.emit,
+                               self.canal_status.emit, self.canal_erro.emit)
+
+    def _sincronizar_canais(self):
+        """Liga/desliga/reinicia os canais conforme as perms; no início e a cada hub_definir."""
+        quer = {"telegram": bool(self.app.perms.get("telegram_ativo")
+                                 and str(self.app.perms.get("telegram_token") or "").strip()),
+                "whatsapp": bool(self.app.perms.get("whatsapp_canal"))}
+        cfg = {"telegram": (str(self.app.perms.get("telegram_token")),
+                          str(self.app.perms.get("telegram_chats"))),
+               "whatsapp": ("baileys",)}
+        for nome, fabrica in (("telegram", self._novo_canal_telegram),
+                              ("whatsapp", self._novo_canal_whatsapp)):
+            atual = self._canais.get(nome)
+            if not quer[nome]:
+                if atual is not None:
+                    atual.parar()
+                    self._canais.pop(nome, None)
+                    self._canais_cfg.pop(nome, None)
+                continue
+            if atual is not None and self._canais_cfg.get(nome) == cfg[nome]:
+                continue
+            if atual is not None:
+                atual.parar()
+            novo = fabrica()
+            if novo is None:
+                continue
+            self._canais[nome] = novo
+            self._canais_cfg[nome] = cfg[nome]
+            novo.iniciar()
+
+    def _canal_qr(self, dados, arte):
+        """QR do WhatsApp: vai para o chat como arte ASCII escaneável pelo celular."""
+        self.chat_voz.emit(json.dumps(
+            {"role": "assistant", "qr": arte,
+             "texto": "Pareie o WhatsApp: no celular, Aparelhos conectados → Conectar aparelho, "
+                      "e escaneie o QR abaixo."}, ensure_ascii=False))
+        self.chat_fim.emit()
+        self.mostrar_chat.emit()
+
+    def _canal_mensagem(self, canal, remetente, alvo, texto, quer_voz=False):
+        """Mensagem chegando de fora: vira turno da mente e a resposta volta ao canal."""
+        texto, alvo = str(texto or "").strip()[:800], str(alvo or "").strip()
+        if not texto or not alvo or canal not in self._canais or self._fechando:
+            return
+        remetente = str(remetente or canal).split("@")[0][:60]
+        self._ultimo_alvo_remoto[canal] = alvo
+        self._remoto = {"canal": canal, "alvo": alvo, "quer_voz": bool(quer_voz),
+                        "partes": [], "aviso": "", "ate": time.monotonic() + 120, "entregue": False}
+        self.chat_voz.emit(json.dumps({"role": "user", "texto": f"[{canal} · {remetente}] {texto}"},
+                                      ensure_ascii=False))
+        norm = normalizado(texto)
+        if eh_confirmacao(norm) or norm in CANCELA_REMOTA:
+            pendente = self._whatsapp_pendente or self._plano_pendente or self._pendente_voz
+            if pendente:
+                self.confirmar_voz(eh_confirmacao(norm))
+            else:
+                self._remoto["aviso"] = ("Não há nada para confirmar." if eh_confirmacao(norm)
+                                         else "Não há nada para cancelar.")
+            return self._canal_flush()
+        self.enviar_chat("", json.dumps([{"role": "user", "content": texto}], ensure_ascii=False))
+        QTimer.singleShot(90_000, self._remoto_expirar)
+
+    def _remoto_token(self, texto):
+        if self._remoto is not None and not self._remoto["entregue"]:
+            self._remoto["partes"].append(str(texto))
+
+    def _remoto_chat_voz(self, s):
+        if self._remoto is None or self._remoto["entregue"]:
+            return
+        try:
+            m = json.loads(s)
+        except ValueError:
+            return
+        if m.get("role") == "assistant" and m.get("texto"):
+            self._remoto["partes"].append(str(m["texto"]))
+
+    def _remoto_erro(self, mensagem):
+        if self._remoto is not None and not self._remoto["entregue"]:
+            self._remoto["aviso"] = str(mensagem)
+
+    def _remoto_fim(self):
+        if self._remoto is not None and not self._remoto["entregue"]:
+            self._canal_flush()
+
+    def _remoto_expirar(self):
+        """Rede de segurança: se nenhum chat_fim chegou, entrega o que foi coletado."""
+        if self._remoto is not None and not self._remoto["entregue"]:
+            self._canal_flush()
+
+    def _canal_flush(self):
+        remoto = self._remoto
+        if remoto is None:
+            return
+        texto = "".join(remoto["partes"]).strip() or str(remoto["aviso"]).strip()
+        remoto["entregue"] = True
+        remoto["partes"].clear()
+        if texto:
+            self._canal_enviar(remoto, texto)
+
+    def _canal_enviar(self, remoto, texto):
+        canal = self._canais.get(remoto["canal"])
+        texto = str(texto).strip()[:3500]
+        if canal is None or not texto:
+            return
+        alvo, quer_voz, nome = remoto["alvo"], remoto.get("quer_voz"), remoto["canal"]
+
+        def trabalhar():
+            if quer_voz and nome == "telegram":
+                try:
+                    from ..sense import falar
+                    if falar.disponivel() and falar.pronto() and \
+                            canal.enviar_voz(alvo, falar.sintetizar(texto[:600])):
+                        return
+                except Exception:
+                    pass
+            canal.enviar(alvo, texto)
+
+        threading.Thread(target=trabalhar, daemon=True, name="canal-envio").start()
+
+    def _alvo_telegram(self):
+        chats = [c.strip() for c in str(self.app.perms.get("telegram_chats") or "").split(",") if c.strip()]
+        return self._ultimo_alvo_remoto.get("telegram") or (chats[0] if chats else "")
+
+    def _telegram_agente(self, cfg):
+        canal = self._canais.get("telegram")
+        if canal is None:
+            return "Canal Telegram desligado: ligue no Hub (aba Canais) com o token do bot."
+        alvo = str(cfg.get("chat", "")).strip() or self._alvo_telegram()
+        if not alvo:
+            return "Não sei para quem mandar: fale comigo no Telegram uma vez ou liste o chat no Hub."
+        texto = str(cfg.get("texto", "")).strip()[:3500]
+        if not texto:
+            return "Mandar o quê no Telegram?"
+        return "Mandei no Telegram." if canal.enviar(alvo, texto) else "O Telegram não aceitou a mensagem."
 
     @Slot(str, str)
     def falar_resposta(self, modelo, texto):

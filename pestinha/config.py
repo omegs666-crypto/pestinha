@@ -70,6 +70,10 @@ DEFAULT_PERMISSIONS = {
     "openrouter_modelo": "openrouter/free",  # rota grátis; outros IDs precisam terminar em :free
     "openrouter_visao": "",          # modelo da nuvem com visão; vazio = tenta o local (qwen3-vl)
     "whatsapp_transporte": "desktop",  # "desktop" (UIA visível) ou "web" experimental com sessão persistente
+    "whatsapp_canal": False,       # recebe e responde WhatsApp via ponte Baileys local (precisa de Node.js)
+    "telegram_ativo": False,       # bot do Telegram ouvindo e respondendo (token do @BotFather)
+    "telegram_token": "",          # token do bot; fica só em memory/permissions.json
+    "telegram_chats": "",          # ids de chat autorizados, separados por vírgula; vazio = todos
     "dock_ativo": False,         # faixa de apps estilo macOS/Linux (fixados + janelas abertas)
     "dock_posicao": "rodape",    # "rodape" centralizado, "rodape-cheio" largura total, "lateral" direita
     "dock_zoom": True,           # ícones crescem sob o cursor (efeito macOS)
