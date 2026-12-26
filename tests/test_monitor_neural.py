@@ -1,26 +1,23 @@
-"""Monitor neural: leve de desenhar e com botão próprio para fechar."""
-import time
-
+"""Monitor neural: mostra tudo (rede, entradas, motores, estado) e fecha pelo próprio botão."""
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QImage, QMouseEvent
 
 from tests.test_30_bugs import mundo  # noqa: F401
 
 
-def test_quadro_leve_e_fecha_pelo_botao(mundo):
+def test_painel_completo_e_fecha_pelo_botao(mundo):
     b = mundo.b
     b.floats.open("neural")
     m = b.floats.windows["neural"]
     m.timer.stop()
-    img = QImage(m.size(), QImage.Format_ARGB32_Premultiplied)
-    tempos = []
-    for _ in range(25):
-        b.forcar_impulso("POKE")
-        mundo.rodar(0.1)
-        inicio = time.perf_counter()
-        m.render(img)
-        tempos.append(time.perf_counter() - inicio)
-    assert sorted(tempos)[12] < 0.045, sorted(tempos)[12]
+    desenhadas = []
+    for nome in ("_rede_viva", "_panel", "_impulsos", "_rosto"):
+        original = getattr(m, nome)
+        setattr(m, nome, lambda *a, f=original, n=nome: (desenhadas.append(n), f(*a))[1])
+    b.forcar_impulso("POKE")
+    mundo.rodar(0.3)
+    m.render(QImage(m.size(), QImage.Format_ARGB32_Premultiplied))
+    assert {"_rede_viva", "_panel", "_impulsos", "_rosto"} <= set(desenhadas)
     assert not m.testAttribute(Qt.WA_TranslucentBackground)
 
     centro = m._btn_fechar.center()

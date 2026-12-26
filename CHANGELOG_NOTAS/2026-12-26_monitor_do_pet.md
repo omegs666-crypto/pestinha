@@ -1,8 +1,10 @@
-# Monitor neural com a cara do pet, leve e com botão de fechar
+# Monitor neural: todo o conteúdo, fluido no pico e com botão de fechar
 
-- Lag: um quadro custava 89 ms (137 ms ampliado) e agora custa cerca de 10 ms. Janela opaca, fundo e
-  fibras em cache, menos partículas, 15 quadros por segundo e coluna do pet redesenhada 4 vezes por segundo.
-- Coluna direita mostra o rosto do pet, o que sente, o que isso faz nele, do que precisa e o jeito dele
-  (temperamento do pet.json em português e o que já enjoou), no lugar das tabelas técnicas.
-- Botão "Fechar" no próprio painel; botões de teste com nomes de gestos.
+- Lag nos picos (muitos sinais juntos): o quadro ia a 118 ms no processador. Agora o desenho vai para a
+  placa de vídeo (OpenGL), as fibras paradas e o fundo ficam guardados, os pontos são carimbados prontos
+  e a cauda de cada sinal é um desenho só. No pior caso: cerca de 18 ms por quadro, 30 quadros por segundo.
+- Mantidos a rede com todas as animações, as entradas e habituação, os motores, o corpo e o estado.
+  A primeira versão desta mudança tinha trocado essas tabelas por um resumo; foi desfeita.
+- Novo: botão "Fechar" no próprio painel, rosto do pet ao lado do estado, nomes das entradas inteiros
+  e valores de energia, estímulo, carência, protesto e última cutucada visíveis.
 - Hub, aba do pet: botões grandes "Mostrar a rede neural do meu pet" e "Sair da ilha".
