@@ -737,9 +737,12 @@
       chave: 'glm_api_key', setFlag: 'glm_api_key_set', sub: 'Chave em z.ai — os dois modelos da lista são gratuitos.' }));
     card.append(linhaApi({ cor: '#a78bfa', nome: 'OpenRouter', placeholder: 'sk-or-…',
       chave: 'openrouter_key', setFlag: 'openrouter_key_set', sub: 'Chave em openrouter.ai/keys — limitado a modelos :free.' }));
+    card.append(linhaApi({ cor: '#76b900', nome: 'NVIDIA NIM', placeholder: 'nvapi-…',
+      chave: 'nvidia_key', setFlag: 'nvidia_key_set', sub: 'Chave em build.nvidia.com — catálogo gratuito com limite de requisições.' }));
     card.append(linhaProvedor());
     if (estado.provedor_llm === 'glm') card.append(linhaModeloGlm(), linhaVisaoGlm());
     else if (estado.provedor_llm === 'openrouter') card.append(linhaModeloNuvem(), linhaVisaoNuvem());
+    else if (estado.provedor_llm === 'nvidia') card.append(linhaModeloNvidia());
     return card;
   }
   function cardLocais(ponte) {
@@ -826,10 +829,11 @@
     const linha = el('div', 'hub-item ligado');
     const texto = el('div', 'hub-item-texto');
     texto.append(el('div', 'hub-item-titulo', 'Cérebro do Núcleo'),
-                 el('small', '', 'GLM Free usa Z.ai; OpenRouter é opcional e limitado a modelos grátis; Ollama é local.'));
+                 el('small', '', 'GLM Free usa Z.ai; OpenRouter e NVIDIA são opcionais e gratuitos; Ollama é local.'));
     const menu = escolhaMenu({
       itens: [{ valor: 'glm', rotulo: 'GLM Free (Z.ai)' },
               { valor: 'openrouter', rotulo: 'OpenRouter (grátis)' },
+              { valor: 'nvidia', rotulo: 'NVIDIA NIM (grátis)' },
               { valor: 'ollama', rotulo: 'Ollama (local)' }],
       valor: estado.provedor_llm,
       rotulo: 'Cérebro do Núcleo',
@@ -879,6 +883,22 @@
     caixa.addEventListener('change', () => {
       estado = { ...estado, openrouter_modelo: caixa.value.trim() };
       enviarDefinicao('openrouter_modelo', caixa.value.trim());
+    });
+    linha.append(texto, caixa);
+    return linha;
+  }
+  function linhaModeloNvidia() {
+    const linha = el('div', 'hub-item ligado');
+    const texto = el('div', 'hub-item-texto');
+    texto.append(el('div', 'hub-item-titulo', 'Modelo NVIDIA NIM'),
+                 el('small', '', 'Qualquer ID do catálogo build.nvidia.com — o nemotron padrão é o que o Ultron usa de cérebro.'));
+    const caixa = el('input', 'hub-nivel');
+    caixa.type = 'text';
+    caixa.value = estado.nvidia_modelo || '';
+    caixa.placeholder = 'nvidia/nemotron-3.5-lightning-30b-a3b';
+    caixa.addEventListener('change', () => {
+      estado = { ...estado, nvidia_modelo: caixa.value.trim() };
+      enviarDefinicao('nvidia_modelo', caixa.value.trim());
     });
     linha.append(texto, caixa);
     return linha;

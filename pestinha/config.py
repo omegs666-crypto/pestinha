@@ -69,6 +69,8 @@ DEFAULT_PERMISSIONS = {
     "openrouter_key": "",            # chave do OpenRouter; fica só em memory/permissions.json
     "openrouter_modelo": "openrouter/free",  # rota grátis; outros IDs precisam terminar em :free
     "openrouter_visao": "",          # modelo da nuvem com visão; vazio = tenta o local (qwen3-vl)
+    "nvidia_key": "",                # chave do build.nvidia.com; fica só em memory/permissions.json
+    "nvidia_modelo": "nvidia/nemotron-3.5-lightning-30b-a3b",  # cérebro NIM gratuito
     "whatsapp_transporte": "desktop",  # "desktop" (UIA visível) ou "web" experimental com sessão persistente
     "whatsapp_canal": False,       # recebe e responde WhatsApp via ponte Baileys local (precisa de Node.js)
     "whatsapp_chats": "",          # jids/números autorizados além do chat "Você" (vazio = só você)

@@ -72,7 +72,8 @@ HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_his
               "bolinha", "fogos", "tela_cheia", "rotina", "segundo_celebro",
               "voz", "voz_modo", "ilha_solo", "modo_teste", "mostrar_emocao",
               "provedor_llm", "glm_api_key", "glm_modelo", "glm_visao", "clima_cidade",
-              "openrouter_key", "openrouter_modelo", "openrouter_visao", "whatsapp_transporte",
+              "openrouter_key", "openrouter_modelo", "openrouter_visao", "nvidia_key", "nvidia_modelo",
+              "whatsapp_transporte",
               "whatsapp_voz_confirma", "whatsapp_canal", "whatsapp_chats",
               "telegram_ativo", "telegram_token", "telegram_chats", "piloto", "vozid",
               "dock_ativo", "dock_posicao", "dock_esconder_taskbar", "dock_zoom",
@@ -1091,7 +1092,8 @@ class Ponte(QObject):
             "ativo": bool(self.app.perms.get("ativo", True)),
             "agente_niveis": str(self.app.perms.get("agente_niveis", "") or "")[:4000],
             "provedor_llm": (self.app.perms.get("provedor_llm")
-                             if self.app.perms.get("provedor_llm") in {"glm", "openrouter", "ollama"} else "glm"),
+                             if self.app.perms.get("provedor_llm") in {"glm", "openrouter", "ollama", "nvidia"}
+                             else "glm"),
             "whatsapp_transporte": ("web" if self.app.perms.get("whatsapp_transporte") == "web" else "desktop"),
             "whatsapp_voz_confirma": bool(self.app.perms.get("whatsapp_voz_confirma")),
             "whatsapp_canal": bool(self.app.perms.get("whatsapp_canal")),
@@ -1118,6 +1120,8 @@ class Ponte(QObject):
             "openrouter_key_set": bool(str(self.app.perms.get("openrouter_key") or "").strip()),
             "openrouter_modelo": str(self.app.perms.get("openrouter_modelo") or "")[:120],
             "openrouter_visao": str(self.app.perms.get("openrouter_visao") or "")[:120],
+            "nvidia_key_set": bool(str(self.app.perms.get("nvidia_key") or "").strip()),
+            "nvidia_modelo": str(self.app.perms.get("nvidia_modelo") or "")[:120],
             "clima_cidade": str(self.app.perms.get("clima_cidade") or "")[:80],
             "inicio_windows": self._inicio_windows(),
             "pet_escolhido": str(self.app.perms.get("pet", "bryan"))[:40],
@@ -1292,7 +1296,7 @@ class Ponte(QObject):
             limpos = {k: v for k, v in dados.items() if k in validos and v in NIVEIS_AGENTE} if isinstance(dados, dict) else {}
             self.app.apply_perms({"agente_niveis": json.dumps(limpos, ensure_ascii=False)})
         elif chave == "provedor_llm":
-            provedor = str(valor) if str(valor) in {"glm", "openrouter", "ollama"} else "glm"
+            provedor = str(valor) if str(valor) in {"glm", "openrouter", "ollama", "nvidia"} else "glm"
             self.app.apply_perms({"provedor_llm": provedor})
         elif chave == "whatsapp_transporte":
             transporte = str(valor) if str(valor) in {"desktop", "web"} else "desktop"
@@ -1316,8 +1320,12 @@ class Ponte(QObject):
             from ..mind.glm import MODELO_VISAO
             if str(valor).strip().casefold() == MODELO_VISAO:
                 self.app.apply_perms({"glm_visao": MODELO_VISAO})
-        elif chave in {"glm_api_key", "openrouter_key"}:
+        elif chave in {"glm_api_key", "openrouter_key", "nvidia_key"}:
             self.app.apply_perms({chave: str(valor)[:300]})
+        elif chave == "nvidia_modelo":
+            modelo = str(valor).strip()[:200]
+            if modelo:
+                self.app.apply_perms({"nvidia_modelo": modelo})
         elif chave in {"openrouter_modelo", "openrouter_visao"}:
             from ..mind.nuvem import modelo_gratuito
             modelo = str(valor).strip()[:200]
@@ -1983,7 +1991,7 @@ class Ponte(QObject):
         self._consultar_modelo(prompt_plano(comando, registro), self.plano_pronto, comando)
 
     def _consultar_modelo(self, mensagens, sinal, comando):
-        from ..mind import glm, nuvem
+        from ..mind import glm, nuvem, nvidia
         provedor = "ollama" if self.offline else str(self.app.perms.get("provedor_llm", "glm"))
         if provedor == "glm":
             chave_api = glm.chave(self.app.perms)
@@ -1994,11 +2002,14 @@ class Ponte(QObject):
             if chave_api and not nuvem.modelo_gratuito(modelo):
                 self.erro.emit("OpenRouter bloqueado: escolha openrouter/free ou um modelo gratuito terminado em :free.")
                 return sinal.emit(comando, "")
+        elif provedor == "nvidia":
+            chave_api = nvidia.chave(self.app.perms)
+            modelo = nvidia.modelo(self.app.perms)
         else:
             chave_api = ""
             modelo = escolher_modelo(self._modelos, self._modelo_preferido)
-        if provedor in {"glm", "openrouter"} and not chave_api:
-            nome = "Z.ai" if provedor == "glm" else "OpenRouter"
+        if provedor in {"glm", "openrouter", "nvidia"} and not chave_api:
+            nome = {"glm": "Z.ai", "openrouter": "OpenRouter", "nvidia": "NVIDIA"}[provedor]
             self.erro.emit(f"Chave {nome} ausente; usando Ollama local gratuito.")
             provedor = "ollama"
             modelo = escolher_modelo(self._modelos, self._modelo_preferido)
@@ -2013,6 +2024,8 @@ class Ponte(QObject):
                 if chave_api:
                     if provedor == "glm":
                         texto = glm.chat(mensagens, modelo, chave_api)
+                    elif provedor == "nvidia":
+                        texto = nvidia.chat(mensagens, modelo, chave_api)
                     else:
                         texto = nuvem.chat(mensagens, modelo, chave_api)
                 else:
@@ -2478,7 +2491,7 @@ class Ponte(QObject):
                 self.falar_resposta(self._modelo_voz, texto)
 
     def _perguntar_jorge(self, pergunta, exibido=None):
-        from ..mind import glm, nuvem
+        from ..mind import glm, nuvem, nvidia
         self._dormindo = False
         provedor = "ollama" if self.offline else str(self.app.perms.get("provedor_llm", "glm"))
         if provedor == "glm":
@@ -2491,11 +2504,14 @@ class Ponte(QObject):
                 return self._aviso_jorge(
                     "OpenRouter bloqueado: escolha openrouter/free ou um modelo gratuito terminado em :free.",
                     tom="alerta")
+        elif provedor == "nvidia":
+            chave_api = nvidia.chave(self.app.perms)
+            modelo = nvidia.modelo(self.app.perms)
         else:
             chave_api = ""
             modelo = escolher_modelo(self._modelos, self._modelo_preferido)
-        if provedor in {"glm", "openrouter"} and not chave_api:
-            nome = "Z.ai" if provedor == "glm" else "OpenRouter"
+        if provedor in {"glm", "openrouter", "nvidia"} and not chave_api:
+            nome = {"glm": "Z.ai", "openrouter": "OpenRouter", "nvidia": "NVIDIA"}[provedor]
             self.erro.emit(f"Chave {nome} ausente; usando Ollama local gratuito.")
             provedor = "ollama"
             modelo = escolher_modelo(self._modelos, self._modelo_preferido)
@@ -2516,6 +2532,8 @@ class Ponte(QObject):
                 try:
                     if provedor == "glm":
                         texto = glm.chat(mensagens, modelo, chave_api, timeout=90)
+                    elif provedor == "nvidia":
+                        texto = nvidia.chat(mensagens, modelo, chave_api, timeout=90)
                     else:
                         texto = nuvem.chat(mensagens, modelo, chave_api, timeout=90)
                 except Exception as erro:
@@ -2711,6 +2729,24 @@ class Ponte(QObject):
                 self.erro.emit(str(erro))
                 self.chat_fim.emit()
                 return
+        elif provedor == "nvidia":
+            from ..mind import nvidia
+            chave_api = nvidia.chave(self.app.perms)
+            if not chave_api:
+                self.erro.emit("Chave NVIDIA ausente; usando Ollama local gratuito.")
+                modelo_local = modelo or escolher_modelo(self._modelos, self._modelo_preferido)
+                if not modelo_local:
+                    self.erro.emit("Nenhuma chave NVIDIA ou modelo Ollama local está disponível.")
+                    self.chat_fim.emit()
+                    return
+                self._ollama.chat_stream_async(modelo_local, lista)
+                return
+            if imagens:
+                self.erro.emit("NVIDIA ainda não tem visão configurada — anexe imagens com GLM Free ou Ollama.")
+                self.chat_fim.emit()
+                return
+            modelo = nvidia.modelo(self.app.perms)
+            mensagens_remotas = lista
         else:
             self._ollama.chat_stream_async(modelo, lista)
             return
@@ -2720,7 +2756,7 @@ class Ponte(QObject):
         self._enviar_chat_remoto(provedor, modelo, chave_api, mensagens_remotas)
 
     def _enviar_chat_remoto(self, provedor, modelo, chave_api, mensagens):
-        from ..mind import glm, nuvem
+        from ..mind import glm, nuvem, nvidia
         self._chat_nuvem_id += 1
         operacao = self._chat_nuvem_id
 
@@ -2728,6 +2764,8 @@ class Ponte(QObject):
             try:
                 if provedor == "glm":
                     texto = glm.chat(mensagens, modelo, chave_api)
+                elif provedor == "nvidia":
+                    texto = nvidia.chat(mensagens, modelo, chave_api)
                 else:
                     texto = nuvem.chat(mensagens, modelo, chave_api)
                 erro = ""
@@ -2983,13 +3021,16 @@ class Ponte(QObject):
         """Chamada síncrona ao provedor do chat (o Piloto roda numa thread própria); '' se falhar."""
         import json as _json
         import urllib.request
-        from ..mind import glm, nuvem
+        from ..mind import glm, nuvem, nvidia
         from ..mind.ollama_local import OLLAMA_HOST
         provedor = "ollama" if self.offline else str(self.app.perms.get("provedor_llm", "glm"))
         try:
             if provedor == "glm" and glm.chave(self.app.perms):
                 return glm.chat(mensagens, glm.modelo_texto(self.app.perms),
                                 glm.chave(self.app.perms)) or ""
+            if provedor == "nvidia" and nvidia.chave(self.app.perms):
+                return nvidia.chat(mensagens, nvidia.modelo(self.app.perms),
+                                   nvidia.chave(self.app.perms)) or ""
             if provedor == "openrouter" and nuvem.chave(self.app.perms):
                 modelo = str(self.app.perms.get("openrouter_modelo") or "openrouter/free")
                 return nuvem.chat(mensagens, modelo, nuvem.chave(self.app.perms)) or ""

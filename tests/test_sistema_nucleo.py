@@ -237,6 +237,7 @@ def test_limpar_esconde_chaves_e_senhas():
     assert "[segredo removido]" in segredos.limpar("usa sk-abc123XYZ_maisOito")
     assert "[segredo removido]" in segredos.limpar("OPENAI_API_KEY=sk-muito-secreta-mesmo\noutra linha")
     assert "[segredo removido]" in segredos.limpar("token=abcdef12345")
+    assert "[segredo removido]" in segredos.limpar("minha chave é nvapi-xdXSfPDiCHttt1KuHE14vCFu_123")
     assert segredos.limpar("que horas são agora?") == "que horas são agora?"
 
 
@@ -275,6 +276,54 @@ def test_chat_glm_e_openrouter_limpam_antes_de_enviar(monkeypatch):
     nuvem.chat([{"role": "user", "content": "token=abc987654"}], "openrouter/free", "chave-y")
     assert b"supersecreta" not in corpos[0] and b"segredo removido" in corpos[0]
     assert b"abc987654" not in corpos[1]
+
+
+def test_chat_nvidia_limpa_segredos_e_usa_endpoint_nim(monkeypatch):
+    from pestinha.mind import nvidia
+    pedidos = []
+
+    class FakeResp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b'{"choices":[{"message":{"content":"ok"}}]}'
+
+    monkeypatch.setattr("urllib.request.urlopen",
+                        lambda req, timeout=0: (pedidos.append(req), FakeResp())[1])
+    texto = nvidia.chat([{"role": "user", "content": "a chave é nvapi-segredo123456789"}],
+                        "nvidia/nemotron-3.5-lightning-30b-a3b", "nvapi-real123")
+    assert texto == "ok"
+    req = pedidos[0]
+    assert req.full_url == "https://integrate.api.nvidia.com/v1/chat/completions"
+    assert req.headers["Authorization"] == "Bearer nvapi-real123"
+    assert b"nvapi-segredo123456789" not in req.data
+    assert b"nemotron" in req.data
+
+
+def test_nvidia_chave_e_modelo_defaults():
+    from pestinha.mind import nvidia
+    assert nvidia.chave({}) == ""
+    assert nvidia.chave({"nvidia_key": " nvapi-x "}) == "nvapi-x"
+    assert nvidia.modelo({}) == "nvidia/nemotron-3.5-lightning-30b-a3b"
+    assert nvidia.modelo({"nvidia_modelo": "nvidia/outro"}) == "nvidia/outro"
+
+
+def test_hub_definir_provedor_nvidia_e_campos(tmp_path):
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    ponte.hub_definir("provedor_llm", "nvidia")
+    assert app.perms["provedor_llm"] == "nvidia"
+    ponte.hub_definir("nvidia_key", "nvapi-teste123")
+    assert app.perms["nvidia_key"] == "nvapi-teste123"
+    ponte.hub_definir("nvidia_modelo", "nvidia/nemotron-nano")
+    assert app.perms["nvidia_modelo"] == "nvidia/nemotron-nano"
+    snap = ponte.snapshot()
+    assert snap["nvidia_key_set"] is True
+    assert snap["nvidia_modelo"] == "nvidia/nemotron-nano"
+    assert snap["provedor_llm"] == "nvidia"
 
 
 # ---------- clima_cidade (Hub -> perm -> resumo do dia) ----------

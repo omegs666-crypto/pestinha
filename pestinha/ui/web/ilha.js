@@ -2081,6 +2081,7 @@
     const total = historico.filter(m => m.role !== 'system').length;
     const remoto = estado.provedor_llm !== 'ollama';
     const nomeModelo = remoto ? (estado.provedor_llm === 'openrouter' ? (estado.openrouter_modelo || 'openrouter/free')
+      : estado.provedor_llm === 'nvidia' ? (estado.nvidia_modelo || 'nvidia/nemotron-3.5-lightning-30b-a3b')
       : (estado.glm_modelo || 'glm-4.7-flash')) : ($('#modelo').value || 'sem modelo');
     $('#chat-modelo').textContent = nomeModelo;
     const el = $('#chat-msg-count'); if (el) el.textContent = `${total} ${total === 1 ? 'mensagem' : 'mensagens'}`;
@@ -2144,7 +2145,8 @@
     }
     const modelo = $('#modelo').value;
     if (!ponte || respondendo) return;
-    const provedorRemoto = estado.provedor_llm === 'glm' || estado.provedor_llm === 'openrouter';
+    const provedorRemoto = estado.provedor_llm === 'glm' || estado.provedor_llm === 'openrouter'
+      || estado.provedor_llm === 'nvidia';
     if (!modelo && !provedorRemoto) { mostrarErro('Nenhum modelo selecionado. Abra o Ollama e clique em Atualizar.'); return; }
     const imagens = anexos.filter(a => a.tipo !== 'texto').map(a => a.b64);
     const arquivos = anexos.filter(a => a.tipo === 'texto');
@@ -2294,6 +2296,7 @@
   const PROVEDORES = [
     { valor: 'glm', rotulo: 'Nuvem · GLM Free (Z.ai)', dica: 'glm-4.7-flash para texto e glm-4.6v-flash para imagens. Gratuito, sujeito aos limites da conta Z.ai.' },
     { valor: 'openrouter', rotulo: 'Nuvem · OpenRouter (só :free)', dica: 'Somente openrouter/free ou modelos terminados em :free; configure no Hub.' },
+    { valor: 'nvidia', rotulo: 'Nuvem · NVIDIA NIM', dica: 'Nemotron e outros do catálogo build.nvidia.com, gratuito com limite; configure no Hub.' },
     { valor: 'ollama', rotulo: 'Local · Ollama', dica: 'Roda no seu PC, sem nuvem e sem cota.' },
   ];
   const provedorBotao = $('#provedor-atual'), provedorLista = $('#provedor-lista');
