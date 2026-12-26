@@ -71,6 +71,7 @@ DEFAULT_PERMISSIONS = {
     "openrouter_visao": "",          # modelo da nuvem com visão; vazio = tenta o local (qwen3-vl)
     "whatsapp_transporte": "desktop",  # "desktop" (UIA visível) ou "web" experimental com sessão persistente
     "whatsapp_canal": False,       # recebe e responde WhatsApp via ponte Baileys local (precisa de Node.js)
+    "whatsapp_chats": "",          # jids/números autorizados além do chat "Você" (vazio = só você)
     "telegram_ativo": False,       # bot do Telegram ouvindo e respondendo (token do @BotFather)
     "telegram_token": "",          # token do bot; fica só em memory/permissions.json
     "telegram_chats": "",          # ids de chat autorizados, separados por vírgula; vazio = todos

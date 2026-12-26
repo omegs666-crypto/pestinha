@@ -123,13 +123,32 @@ def test_telegram_ogg_para_amostras_16k():
 def test_whatsapp_eventos_disparam_callbacks():
     from pestinha.sense.whatsapp_canal import WhatsAppCanal
     msgs, qrs, status = [], [], []
-    c = WhatsAppCanal(pasta="x", ao_mensagem=lambda *a: msgs.append(a),
+    c = WhatsAppCanal(pasta="x", chats="55", ao_mensagem=lambda *a: msgs.append(a),
                       ao_qr=lambda *a: qrs.append(a), ao_status=status.append)
     c._tratar_evento({"type": "qr", "data": "QRD", "ascii": "███"})
     c._tratar_evento({"type": "status", "status": "connected"})
     c._tratar_evento({"type": "message", "jid": "55@s.whatsapp.net", "sender": "João", "text": "eae"})
     assert qrs == [("QRD", "███")] and status == ["connected"]
     assert msgs == [("whatsapp", "João", "55@s.whatsapp.net", "eae", False)]
+
+
+def test_whatsapp_self_chat_sempre_responde():
+    """Sem lista, só o chat "Você" passa: o dono comanda, ninguém mais."""
+    from pestinha.sense.whatsapp_canal import WhatsAppCanal
+    msgs = []
+    c = WhatsAppCanal(pasta="x", ao_mensagem=lambda *a: msgs.append(a))
+    c._tratar_evento({"type": "me", "jid": "55@s.whatsapp.net"})
+    c._tratar_evento({"type": "message", "jid": "55@s.whatsapp.net", "self": True,
+                      "sender": "", "text": "que horas são"})
+    assert msgs == [("whatsapp", "Você", "55@s.whatsapp.net", "que horas são", False)]
+
+
+def test_whatsapp_estranho_bloqueado_sem_lista():
+    from pestinha.sense.whatsapp_canal import WhatsAppCanal
+    msgs = []
+    c = WhatsAppCanal(pasta="x", ao_mensagem=lambda *a: msgs.append(a))
+    c._tratar_evento({"type": "message", "jid": "99@s.whatsapp.net", "sender": "Golpe", "text": "oi"})
+    assert msgs == []
 
 
 def test_whatsapp_enviar_escreve_linha_json():

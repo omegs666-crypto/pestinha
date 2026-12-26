@@ -27,9 +27,11 @@ class WhatsAppCanal:
     `ao_status("connected"/"disconnected")` acompanha a sessão.
     """
 
-    def __init__(self, pasta, ao_mensagem=None, ao_qr=None, ao_status=None, ao_erro=None,
-                 _spawn=None):
+    def __init__(self, pasta, chats="", ao_mensagem=None, ao_qr=None, ao_status=None,
+                 ao_erro=None, _spawn=None):
         self._pasta = Path(pasta)
+        self._chats = {c.strip() for c in str(chats or "").split(",") if c.strip()}
+        self._meu_jid = ""
         self._ao_mensagem = ao_mensagem or (lambda *a: None)
         self._ao_qr = ao_qr or (lambda *a: None)
         self._ao_status = ao_status or (lambda *a: None)
@@ -130,19 +132,30 @@ class WhatsAppCanal:
                 self._status = "disconnected"
                 self._ao_status("disconnected")
 
+    def _permitido(self, jid, self_chat):
+        """Quem pode dar comandos: o chat "Você" sempre; a lista só amplia."""
+        if self_chat:
+            return True
+        numero = str(jid).split("@")[0]
+        return bool(self._chats) and (str(jid) in self._chats or numero in self._chats)
+
     def _tratar_evento(self, evento):
         tipo = evento.get("type", "")
         if tipo == "status":
             self._status = str(evento.get("status", "disconnected"))
             self._ao_status(self._status)
+        elif tipo == "me":
+            self._meu_jid = str(evento.get("jid", ""))
         elif tipo == "qr":
             self._ao_qr(str(evento.get("data", "")), str(evento.get("ascii", "")))
         elif tipo == "message":
             jid = str(evento.get("jid", ""))
             texto = str(evento.get("text", "")).strip()
-            if jid and texto:
-                remetente = str(evento.get("sender", "")) or jid
-                self._ao_mensagem("whatsapp", remetente.split("@")[0][:60], jid, texto[:800], False)
+            self_chat = bool(evento.get("self")) or (self._meu_jid and jid == self._meu_jid)
+            if not jid or not texto or not self._permitido(jid, self_chat):
+                return
+            remetente = "Você" if self_chat else str(evento.get("sender", "")).split("@")[0] or jid
+            self._ao_mensagem("whatsapp", remetente[:60], jid, texto[:800], False)
         elif tipo == "error":
             self._ao_erro(f"WhatsApp: {evento.get('message', 'erro')[:200]}")
 
@@ -163,7 +176,8 @@ def canal_das_perms(perms, pasta, ao_mensagem, ao_qr=None, ao_status=None, ao_er
     """Monta o canal se a perm `whatsapp_canal` estiver ligada; senão None."""
     if not perms.get("whatsapp_canal"):
         return None
-    return WhatsAppCanal(pasta, ao_mensagem=ao_mensagem, ao_qr=ao_qr,
+    return WhatsAppCanal(pasta, chats=str(perms.get("whatsapp_chats") or ""),
+                         ao_mensagem=ao_mensagem, ao_qr=ao_qr,
                          ao_status=ao_status, ao_erro=ao_erro)
 
 

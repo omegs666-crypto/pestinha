@@ -88,12 +88,20 @@ async function main(): Promise<void> {
         }
       } else if (connection === "open") {
         emit({ type: "status", status: "connected" });
+        // O número próprio identifica o chat "Você": mensagens para si mesmo
+        // chegam com fromMe=true, mas no self-chat elas são comandos do dono.
+        const meuNum = ((sock && sock.user && sock.user.id) || "").split("@")[0].split(":")[0];
+        emit({ type: "me", jid: meuNum ? meuNum + "@s.whatsapp.net" : "" });
       }
     });
 
     sock.ev.on("messages.upsert", (m) => {
+      // user.id vem "5511:12@s.whatsapp.net"; remoteJid do self-chat é "5511@s.whatsapp.net"
+      const meuNum = ((sock && sock.user && sock.user.id) || "").split("@")[0].split(":")[0];
       for (const msg of m.messages) {
-        if (!msg.message || msg.key.fromMe) continue;
+        if (!msg.message) continue;
+        const self_chat = !!meuNum && (msg.key.remoteJid || "").split("@")[0] === meuNum;
+        if (msg.key.fromMe && !self_chat) continue;
         const text =
           msg.message.conversation ||
           msg.message.extendedTextMessage?.text ||
@@ -104,6 +112,7 @@ async function main(): Promise<void> {
           type: "message",
           jid: msg.key.remoteJid || "",
           sender: msg.key.participant || msg.key.remoteJid || "",
+          self: self_chat,
           text,
           message_id: msg.key.id || "",
         });

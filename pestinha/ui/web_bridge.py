@@ -71,7 +71,7 @@ HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_his
               "voz", "voz_modo", "ilha_solo", "modo_teste", "mostrar_emocao",
               "provedor_llm", "glm_api_key", "glm_modelo", "glm_visao", "clima_cidade",
               "openrouter_key", "openrouter_modelo", "openrouter_visao", "whatsapp_transporte",
-              "whatsapp_voz_confirma", "whatsapp_canal",
+              "whatsapp_voz_confirma", "whatsapp_canal", "whatsapp_chats",
               "telegram_ativo", "telegram_token", "telegram_chats",
               "dock_ativo", "dock_posicao", "dock_esconder_taskbar", "dock_zoom",
               "dock_widgets", "dock_fixados"}
@@ -1087,6 +1087,7 @@ class Ponte(QObject):
             "whatsapp_transporte": ("web" if self.app.perms.get("whatsapp_transporte") == "web" else "desktop"),
             "whatsapp_voz_confirma": bool(self.app.perms.get("whatsapp_voz_confirma")),
             "whatsapp_canal": bool(self.app.perms.get("whatsapp_canal")),
+            "whatsapp_chats": str(self.app.perms.get("whatsapp_chats") or "")[:200],
             "telegram_ativo": bool(self.app.perms.get("telegram_ativo")),
             "telegram_token_set": bool(str(self.app.perms.get("telegram_token") or "").strip()),
             "telegram_chats": str(self.app.perms.get("telegram_chats") or "")[:200],
@@ -1315,7 +1316,7 @@ class Ponte(QObject):
                 self.app.apply_perms({"openrouter_modelo": "openrouter/free"})
         elif chave == "clima_cidade":
             self.app.apply_perms({"clima_cidade": str(valor).strip()[:80]})
-        elif chave in {"telegram_token", "telegram_chats"}:
+        elif chave in {"telegram_token", "telegram_chats", "whatsapp_chats"}:
             self.app.apply_perms({chave: str(valor).strip()[:300]})
         elif chave == "ilha_estilo":
             self.app.apply_perms({"ilha_estilo": "compacta"})   # estilo único: sempre compacta
@@ -2711,7 +2712,7 @@ class Ponte(QObject):
                 "whatsapp": bool(self.app.perms.get("whatsapp_canal"))}
         cfg = {"telegram": (str(self.app.perms.get("telegram_token")),
                           str(self.app.perms.get("telegram_chats"))),
-               "whatsapp": ("baileys",)}
+               "whatsapp": ("baileys", str(self.app.perms.get("whatsapp_chats") or ""))}
         for nome, fabrica in (("telegram", self._novo_canal_telegram),
                               ("whatsapp", self._novo_canal_whatsapp)):
             atual = self._canais.get(nome)
