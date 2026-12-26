@@ -222,3 +222,5 @@ body > .pagina-hub .hub-lista { display: flex; flex-direction: column; gap: 12px
 /* ícone + texto na linha de configuração */
 .hub-item > .hub-ico { flex: none; }
 .hub-item > .hub-ico ~ .hub-item-texto { flex: 1; }
+
+.hub-pessoa-botoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 320px; }

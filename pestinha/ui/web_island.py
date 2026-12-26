@@ -134,6 +134,11 @@ class WebIlha(QWidget):
         janela.raise_()
         janela.activateWindow()
 
+    def tocar_abertura(self):
+        """Animação de início; a página pode ainda estar carregando, por isso tenta até ela existir."""
+        self.view.page().runJavaScript(
+            "(function t(){window.nucleoIlha?window.nucleoIlha.abertura():setTimeout(t,200)})()")
+
     def abrir_hub(self):
         """O Hub é uma janela própria (como no Coucou), ligada à mesma ponte da ilha."""
         janela = self._janelas.get("hub")

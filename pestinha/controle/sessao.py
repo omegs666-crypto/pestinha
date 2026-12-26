@@ -104,7 +104,8 @@ class SessaoMixin:
             and (not self.fullscreen or self.perms["tela_cheia"])
         )
         # modo um-persona-só: descansando na ilha = o pet some (só o mascote fica)
-        visible = base and not (self._ilha_solo_ativa() and not self._solo_livre)
+        visible = (base and self.perms.get("pet_na_tela", True)
+                   and not (self._ilha_solo_ativa() and not self._solo_livre))
         if visible != self.pet.isVisible():
             self.pet.setVisible(visible)
             if not visible:

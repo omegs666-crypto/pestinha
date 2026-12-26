@@ -41,7 +41,8 @@ from ..automacao.ferramentas_agente import (construir_registro_completo, executa
                                             prompt_plano, parar_agente, validar_cfg, executar_plano, NIVEIS as NIVEIS_AGENTE)
 from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
 from ..sense.comando_voz import acao_para, eh_acordar, eh_confirmacao, eh_descanso, eh_pergunta, eh_piloto_parar, eh_ruido, eh_tarefa, extrair_comando, nome_arquivo_pedido, objetivo_piloto, passos_voz, pedido_vozid, pergunta_acao, resposta_acao, tirar_endereco, eh_consulta_ferramenta, eh_pedido_de_acao, normalizado, PERGUNTA_ACOES
-from ..sense import vozid as vozid_mod
+from ..sense import senses, vozid as vozid_mod
+from ..compacta.bem_estar import Pausas
 from ..automacao import sistema as sistema_mod
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
 
@@ -70,7 +71,8 @@ HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_his
               "cutucar", "carinho", "arrastar", "pousar_janelas", "escuta_jorge", "agente_niveis",
               "pet_mente", "mente_llm", "ia_arquivos", "pausado", "offline", "narrador",
               "bolinha", "fogos", "tela_cheia", "rotina", "segundo_celebro",
-              "voz", "voz_modo", "ilha_solo", "modo_teste", "mostrar_emocao",
+              "voz", "voz_modo", "ilha_solo", "pet_na_tela", "lembrete_agua",
+              "lembrete_pausa", "lembrete_olhos", "modo_teste", "mostrar_emocao",
               "provedor_llm", "glm_api_key", "glm_modelo", "glm_visao", "clima_cidade",
               "openrouter_key", "openrouter_modelo", "openrouter_visao", "nvidia_key", "nvidia_modelo",
               "whatsapp_transporte",
@@ -267,6 +269,10 @@ class Ponte(QObject):
         self._piloto = None              # thread do Modo Piloto quando está dirigindo a tela
         self._vozid_capturando = None    # lista enquanto "aprende minha voz" recolhe amostras
         self._vozid_amostras = None      # amostras da última fala, consumidas pelo comando seguinte
+        self._pausas = Pausas()
+        self._timer_bem_estar = QTimer(self)
+        self._timer_bem_estar.timeout.connect(self._tick_bem_estar)
+        self._timer_bem_estar.start(30_000)
         self._vozid_avisou = 0.0
         self._ouvindo_ate = 0.0
         self._escuta = None
@@ -1142,6 +1148,11 @@ class Ponte(QObject):
             "voz_modo": (self.app.perms.get("voz_modo")
                          if self.app.perms.get("voz_modo") in {"sistema", "tts", "llm"} else "sistema"),
             "ilha_solo": bool(self.app.perms.get("ilha_solo")),
+            "pet_na_tela": bool(self.app.perms.get("pet_na_tela", True)),
+            "lembrete_agua": bool(self.app.perms.get("lembrete_agua")),
+            "lembrete_pausa": bool(self.app.perms.get("lembrete_pausa")),
+            "lembrete_olhos": bool(self.app.perms.get("lembrete_olhos")),
+            "segundo_celebro_pasta": str(self.app.perms.get("segundo_celebro_pasta") or ""),
             "bolinha": bool(self.app.perms.get("bolinha", True)),
             "fogos": bool(self.app.perms.get("fogos", True)),
             "tela_cheia": bool(self.app.perms.get("tela_cheia")),
@@ -1467,6 +1478,26 @@ class Ponte(QObject):
         if janela is not None and hasattr(janela, "view"):
             janela.view.page().runJavaScript(
                 f"window.nucleoIlha && window.nucleoIlha.abrirVista({json.dumps(str(vista)[:20])})")
+
+    @Slot()
+    def escolher_vault(self):
+        """Pasta do vault do Obsidian escolhida no Hub; já grava as primeiras notas nela."""
+        from PySide6.QtWidgets import QFileDialog
+        pasta = QFileDialog.getExistingDirectory(
+            None, "Pasta do vault do Obsidian", str(self.app.perms.get("segundo_celebro_pasta") or ""))
+        if not pasta:
+            return
+        self.app.apply_perms({"segundo_celebro_pasta": pasta, "segundo_celebro": True})
+        gravar = getattr(self.app, "_salvar_segundo_cerebro", None)
+        if gravar:
+            self.app.cerebro2.registrar("o segundo cérebro foi ligado")
+            gravar()
+        self._aviso_jorge("Segundo cérebro ligado nessa pasta.", tom="calmo", falar=False)
+
+    def _tick_bem_estar(self):
+        ocioso = senses.get_idle_seconds()
+        for texto in self._pausas.tick(time.monotonic(), ocioso, self.app.perms):
+            self._aviso_jorge(texto, tom="calmo", falar=False)
 
     @Slot(str, str)
     def explicar_no_chat(self, pergunta, resposta):

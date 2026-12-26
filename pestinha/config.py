@@ -87,6 +87,10 @@ DEFAULT_PERMISSIONS = {
     "dock_fixados": "[]",        # JSON: [{"caminho","nome"}] — apps fixados no dock
     "ilha": False,             # ilha interativa no topo da tela (estilo Coucou): espreita e expande em pills
     "ilha_web": True,          # usa a ilha em WebEngine (ui/web); False ou sem WebEngine = ilha nativa Qt
+    "pet_na_tela": True,       # False: o pet sai da tela, a ilha e o resto continuam
+    "lembrete_agua": False,
+    "lembrete_pausa": False,
+    "lembrete_olhos": False,
     "ilha_solo": False,        # um persona só: dorme na ilha até ser puxado para fora; cansado, ele volta
     "ilha_mascote": True,      # aparência da ilha: rosto do pet na barra
     "ilha_relogio": True,      # aparência da ilha: data e hora

@@ -225,6 +225,7 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
                     "dormindo": False, "fugas": self.castigo.vitorias["fugir"],
                     "emocao": None}
         self.ilha = criar_ilha(self)                # ilha no topo: WebEngine (Coucou) ou nativa como fallback
+        getattr(self.ilha, "tocar_abertura", lambda: None)()
         self.lag_watchdog = LagWatchdog()           # registra no log o que trava a interface (ver [lag])
         self.lag_watchdog.iniciar()
         self.dock = None                            # faixa de apps (H) — criada quando dock_ativo liga

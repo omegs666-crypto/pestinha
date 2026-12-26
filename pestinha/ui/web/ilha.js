@@ -19,6 +19,7 @@
   const nucleo = $('#nucleo');
 
   const TAM = {
+    abertura: { w: 440, h: 170, r: 30 },
     compacta: { w: 280, h: 40, r: 20 },      // fechada: a mesma mini-faixa do rodapé, em cima ou solta
     repouso: { w: 64, h: 40, r: 20 },        // parada e fechada: só o orbe (personas e ondas somem)
     rodape: { w: 280, h: 40, r: 20 },        // modo escondido: mini-faixa no rodapé (como o Coucou)
@@ -142,7 +143,7 @@
       direita = Math.max(direita, a.right + folga); base = Math.max(base, a.bottom + folga);
     }
     const balao = $('#balao');
-    if (balao && balao.classList.contains('ativo')) {
+    if (balao && balao.classList.contains('ativo') && getComputedStyle(balao).visibility !== 'hidden') {
       posicionarBalao();                                  // mede o card já no lugar certo
       const b = balao.getBoundingClientRect();
       x = Math.min(x, b.left - folga); y = Math.min(y, b.top - folga);
@@ -204,8 +205,19 @@
         { transform: `translateX(${(sinal * d1).toFixed(1)}px)`, offset: 1 },
       ], { ...opc, pseudoElement: pe })));
     }
+    let soltarConteudo = () => {};
+    if (aberta) {
+      const barra = $('#barra'), corpo = $('.corpo'), dx = (S.w - alvo.w) / 2, dy = S.h - alvo.h;
+      const de0 = getComputedStyle(corpo);
+      const esq = parseFloat(de0.left) || 0, dir = parseFloat(de0.right) || 0, baixo = parseFloat(de0.bottom) || 0;
+      barra.style.marginInline = dx + 'px';
+      Object.assign(corpo.style, { left: esq + dx + 'px', right: dir + dx + 'px', bottom: baixo + (modoRodape ? 0 : dy) + 'px' });
+      soltarConteudo = () => { barra.style.marginInline = ''; corpo.style.left = corpo.style.right = corpo.style.bottom = ''; };
+      [barra, corpo].forEach(n => extras.push(n.animate(
+        [{ opacity: 0, offset: 0 }, { opacity: 0, offset: .3 }, { opacity: 1, offset: 1 }], { duration: opc.duration, easing: 'ease-out' })));
+    }
     const todas = [anim, ...extras];
-    animaForma = { cancel: () => todas.forEach((a) => a.cancel()) };
+    animaForma = { cancel: () => { soltarConteudo(); todas.forEach((a) => a.cancel()); } };
     const handle = animaForma;
     anim.onfinish = () => {
       if (animaForma !== handle) return;
@@ -216,7 +228,44 @@
     };
   }
 
+  let abrindo = false;
+  function abertura() {
+    if (abrindo || aberta) return;
+    abrindo = true;
+    const caixa = $('#abertura'), tela = caixa.querySelector('canvas'), c = tela.getContext('2d');
+    const elenco = [window.criarPet('bryan'), window.criarFantasma(), window.criarPet('jorge')];
+    const inicio = performance.now();
+    caixa.hidden = false;
+    nucleo.classList.add('abrindo');
+    sairRepouso();
+    moverPara(tamanhoAtual());
+    nucleo.animate([{ translate: '0 -110%' }, { translate: '0 8%', offset: .65 }, { translate: '0 0' }],
+      { duration: 620, easing: 'cubic-bezier(.3, .7, .3, 1)' });
+    const quadro = agora => {
+      const t = (agora - inicio) / 1000;
+      c.clearRect(0, 0, tela.width, tela.height);
+      elenco.forEach((ator, i) => {
+        const entrada = lim((t - .35 - i * .18) / .45, 0, 1);
+        const volta = entrada - 1, salto = 1 + 2.7 * volta ** 3 + 1.7 * volta ** 2;
+        const tam = i === 1 ? 130 : 150;
+        c.save();
+        c.translate(120 + i * 180 - tam / 2, 180 - tam * .82 + (1 - salto) * 190 - Math.abs(Math.sin((t - i * .2) * 6)) * 10 * entrada);
+        ator.desenhar(c, agora, { w: tam, h: tam, estado: t > 1.5 ? 'brincando' : 'idle', sono: 0,
+          lookX: (1 - i) * .6, lookY: 0, cor: '#fcf8f2' });
+        c.restore();
+      });
+      if (t < 2.8) { requestAnimationFrame(quadro); return; }
+      abrindo = false;
+      caixa.hidden = true;
+      nucleo.classList.remove('abrindo');
+      moverPara(tamanhoAtual());
+      agendarRepouso();
+    };
+    requestAnimationFrame(quadro);
+  }
+
   function tamanhoAtual() {
+    if (abrindo && !aberta) return TAM.abertura;
     if (!aberta && musicaTocandoFlag && estado.ilha_musica_auto !== false) return TAM.mini_musica;
     if (aberta && vista === 'musica') return musicaLetraAberta ? TAM.musicaLetra : TAM.musica;
     if (aberta && vista === 'compacto') {
@@ -238,7 +287,7 @@
 
   function entrarRepouso() {
     if (estado.ilha_repouso === false) return;
-    if (aberta || modoRodape || balaoOcupado || musicaTocandoFlag || ouvindoNucleo
+    if (abrindo || aberta || modoRodape || balaoOcupado || musicaTocandoFlag || ouvindoNucleo
         || $('#balao').classList.contains('ativo')) return;
     emRepouso = true;
     nucleo.classList.add('repouso');
@@ -256,6 +305,7 @@
     aberta = valor;
     agendarRepouso();
     nucleo.classList.toggle('aberto', valor);
+    pintarFaixaMusica();
     if (!valor) cancelarContagem();
     if (valor) ajustarVistaAoEstilo();
     moverPara(tamanhoAtual());
@@ -1018,7 +1068,17 @@
     sincronizarPersonasMusica(!!(musicaNoBalao && musicaNoBalao.tocando));
     musicaTocandoFlag = !!(musicaNoBalao && musicaNoBalao.tocando) && estado.ilha_midia !== false;
     sincronizarModoMusica();
+    pintarFaixaMusica();
     if (!balaoOcupado) mostrarMidiaNoBalao();
+  }
+
+  // fechada e tocando, a própria cápsula mostra título e letra (sem card solto ao lado de uma cápsula vazia)
+  function pintarFaixaMusica() {
+    const ativa = !aberta && musicaTocandoFlag && estado.ilha_musica_auto !== false;
+    nucleo.classList.toggle('faixa-ativa', ativa);
+    if (!musicaNoBalao) return;
+    $('#faixa-musica b').textContent = musicaNoBalao.texto;
+    $('#faixa-musica em').textContent = musicaNoBalao.letra;
   }
 
   function mostrarMidiaNoBalao() {
@@ -1626,16 +1686,20 @@
   }
   atualizarBotoesSom();
 
+  let tetoVibra = .05;
   function aoReceberNiveis(d) {
     bandas = Array.isArray(d.bandas) ? d.bandas : bandas;
     rms = Number(d.rms) || 0;
     pico = Number(d.pico) || 0;
     if (musicaNoBalao && musicaNoBalao.tocando) {
-      [...$('#balao-vibra').children].forEach((barra, i) => {
+      tetoVibra = Math.max(.05, tetoVibra * .97, ...bandas);
+      const media = bandas.reduce((s, v) => s + v, 0) / (bandas.length || 1);
+      $$('.balao-vibra').forEach(grupo => [...grupo.children].forEach((barra, i) => {
         const banda = Number(bandas[(i * 3) % bandas.length]) || 0;
-        const nivel = lim(Math.max(banda, rms * 18), .12, 1);
-        barra.style.setProperty('--nivel', nivel.toFixed(2));
-      });
+        const relativo = lim((banda - media * .8) / Math.max(.05, tetoVibra - media * .8), 0, 1);
+        const onda = .12 * Math.sin(performance.now() / 110 + i * 1.7);
+        barra.style.setProperty('--nivel', (rms < .004 ? .12 : lim(.16 + .74 * relativo + onda, .12, 1)).toFixed(2));
+      }));
     }
     historicoOnda.push(rms); historicoOnda.shift();
     const acesos = Math.round(lim(pico * 1.4, 0, 1) * 16);
@@ -3104,6 +3168,9 @@
     capa.hidden = !m.capa;
     if (m.capa && capa.getAttribute('src') !== m.capa) capa.src = m.capa;
     $('#mus-play').classList.toggle('tocando', !!m.tocando);
+    const vol = $('#mus-volume');
+    vol.disabled = m.volume == null;
+    if (document.activeElement !== vol && m.volume != null) vol.value = String(Math.round(m.volume * 100));
     const cc = $('#mus-cc');
     cc.classList.toggle('ligada', !!m.letras_online);
     cc.setAttribute('aria-pressed', String(!!m.letras_online));
@@ -3132,6 +3199,10 @@
     const atual = lista.children[idx];
     if (atual) atual.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
+  $('#mus-volume').addEventListener('change', e => {
+    if (ponte) ponte.midia_volume('Spotify', Number(e.target.value) / 100, `mus-${Date.now()}`);
+    e.target.blur();
+  });
   $('#mus-seek').addEventListener('input', () => { musSeekArrastando = true; });
   $('#mus-seek').addEventListener('change', e => {
     musSeekArrastando = false;
@@ -3223,7 +3294,7 @@
 
   mostrarFluxo('persona');
   // porta de entrada para a janela do Hub (e outros): abrir uma vista por fora da página
-  window.nucleoIlha = { abrirVista(nome) { abrir(true); if (nome && nome !== 'hub') mostrarVista(nome); } };
+  window.nucleoIlha = { abertura, abrirVista(nome) { abrir(true); if (nome && nome !== 'hub') mostrarVista(nome); } };
   if (window.nucleoHub) window.nucleoHub.iniciar({
     vista: () => vista, ponte: () => ponte, abrir,
     mostrarVista, compacta: estiloCompacta,

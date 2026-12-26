@@ -333,3 +333,7 @@
   background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--fio);
   font-size: 12.5px; line-height: 1.55; color: var(--texto); white-space: pre-wrap; word-wrap: break-word; }
 .cp-trad-saida:has(.cp-dica) { color: var(--apagado); }
+
+.cp-painel:not([data-aba="chat"], [data-aba="grade"], [data-aba="fluxos"], [data-aba="cerebro"], [data-aba="som"]) { zoom: 1.28; }
+.cp-painel:not([hidden]) { animation: cp-surgir .24s ease-out; }
+@keyframes cp-surgir { from { opacity: 0; transform: translateY(8px); } }

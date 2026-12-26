@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pestinha · Núcleo</title>
-<link rel="stylesheet" href="ilha.css?v=2026-12-24-ombros-seguem">
-<link rel="stylesheet" href="compacta.css?v=2026-12-26-hub2">
+<link rel="stylesheet" href="ilha.css?v=2026-12-26-ajustes">
+<link rel="stylesheet" href="compacta.css?v=2026-12-26-ajustes">
 <link rel="stylesheet" href="hub.css?v=2026-12-26-hub2">
 <link rel="stylesheet" href="hub-funcoes.css?v=2026-12-26-hub2">
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
@@ -17,12 +17,14 @@
     <i class="aura" aria-hidden="true"></i>
 
     <!-- Barra sempre visível: data, orbe neural + balão do narrador, hora -->
+    <div class="abertura" id="abertura" hidden><canvas width="600" height="180" aria-hidden="true"></canvas><b>Oi! Cheguei.</b><small>Núcleo online</small></div>
     <header class="barra" id="barra">
       <span class="data" id="data">—</span>
       <div class="meio">
         <canvas id="mascote" aria-label="Pet: rosto" title="Clique: cutucar · Esfregue: carinho · 2 cliques: carinho"></canvas>
         <canvas id="orbe" aria-label="Núcleo: estado do sistema"></canvas>
         <span class="nucleo-ondas" id="nucleo-ondas" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="faixa-musica" id="faixa-musica"><b></b><em></em><span class="balao-vibra" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
         <span class="slot-jorge" id="jorge-slot-ilha"><canvas id="jorge-ilha" aria-label="Jorge: a mente" title="Jorge dorme aqui — clique para chamar"></canvas></span>
       </div>
       <span class="hora" id="hora">--:--</span>
@@ -136,6 +138,7 @@
               <button type="button" class="principal" id="mus-play" data-midia="tocar_pausar" aria-label="Tocar ou pausar"><svg class="icone-tocar" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z" fill="currentColor"/></svg><svg class="icone-pausar" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M11 3v10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
               <button type="button" data-midia="proxima" aria-label="Próxima faixa"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12 3v10M3 4v8l6-4z" fill="currentColor"/></svg></button>
             </div>
+            <label class="mus-vol" title="Volume do Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4zm12-1a5 5 0 0 1 0 6"/></svg><input type="range" id="mus-volume" min="0" max="100" value="100" aria-label="Volume do Spotify"></label>
           </div>
           <div class="mus-letra" id="mus-letra-painel">
             <div class="mus-letra-lista" id="mus-letra-lista"></div>
@@ -625,6 +628,7 @@
 <script src="hub-funcoes.js?v=2026-12-26-hub2"></script>
 <script src="hub.js?v=2026-12-26-hub2"></script>
 <script src="fantasma.js?v=2026-12-24-ghost2"></script>
-<script src="ilha.js?v=2026-12-26-pets"></script>
+<script src="hub-pets.js?v=2026-12-26-pets"></script>
+<script src="ilha.js?v=2026-12-26-ajustes"></script>
 </body>
 </html>

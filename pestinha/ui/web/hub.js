@@ -70,7 +70,14 @@
         { tipo: 'pessoa', secao: '', chave: 'pet', titulo: () => nomePet(), ligado: () => true,
           desc: 'O pet que vive na sua tela. Cutuque ou faça carinho daqui, sem precisar caçar ele.',
           botoes: [{ rotulo: 'Cutucar', acao: () => { const p = G && G.ponte(); if (p) p.mascote_interacao('cutucada'); } },
-                   { rotulo: 'Carinho', acao: () => { const p = G && G.ponte(); if (p) p.mascote_interacao('carinho'); } }] },
+                   { rotulo: 'Carinho', acao: () => { const p = G && G.ponte(); if (p) p.mascote_interacao('carinho'); } },
+                   { rotulo: 'Sair da ilha', acao: () => { const p = G && G.ponte(); if (!p) return;
+                     if (estado.pet_na_tela === false) enviarDefinicao('pet_na_tela', 'true'); p.mascote_liberar(); } },
+                   { rotulo: 'Rede neural', acao: () => { const p = G && G.ponte(); if (p) p.painel('neural'); } },
+                   { rotulo: 'Emoções e fluxos', acao: () => { if (G) G.mostrarVista('fluxos'); } },
+                   { rotulo: 'Memória', acao: () => { if (G) G.mostrarVista('cerebro'); } }] },
+        { chave: 'pet_na_tela', titulo: 'Bryan na tela', ligado: e => e.pet_na_tela !== false,
+          desc: 'Desligado, ele sai da tela e a ilha continua funcionando. Com "Um persona só", ele fica na ilha até você usar "Sair da ilha" ou puxar o rostinho dele para baixo.' },
         { tipo: 'pet', secao: '', chave: 'pet', titulo: 'Personagem', ligado: () => true,
           desc: 'Escolhe o pet. Ele troca na próxima vez que o Pestinha abrir; cada um tem a própria memória.' },
         { chave: 'ativo', titulo: 'Pestinha ligado', ligado: e => e.ativo !== false,
@@ -107,6 +114,7 @@
           valor: e => e.voz_modo || 'sistema' },
         { chave: 'segundo_celebro', titulo: 'Segundo cérebro (Obsidian)', ligado: e => !!e.segundo_celebro,
           desc: 'Escreve o diário do dia e o que ele aprendeu em Markdown no seu vault. Ele só escreve, nunca lê.' },
+        { tipo: 'vault', chave: 'segundo_celebro_pasta', titulo: 'Pasta do vault', ligado: () => true },
         { chave: 'modo_teste', titulo: 'Modo teste', ligado: e => !!e.modo_teste,
           desc: 'Tempos curtos: travessuras e emoções acontecem em segundos. Só para desenvolvimento.' },
         { chave: 'mostrar_emocao', titulo: 'Mostrar nome da emoção', ligado: e => !!e.mostrar_emocao, depende: 'modo_teste',
@@ -215,6 +223,12 @@
     {
       id: 'bemestar', nome: 'Bem-estar e rotina', sub: 'O seu dia: rotina, tempo de tela, lembretes e clima.',
       itens: [
+        { chave: 'lembrete_agua', titulo: 'Lembrar de beber água', ligado: e => !!e.lembrete_agua,
+          desc: 'Um aviso a cada 45 minutos de uso. Se você sair da mesa por 5 minutos, a contagem recomeça.' },
+        { chave: 'lembrete_pausa', titulo: 'Lembrar de fazer pausa', ligado: e => !!e.lembrete_pausa,
+          desc: 'Depois de uma hora seguida no PC, ele sugere levantar e se esticar.' },
+        { chave: 'lembrete_olhos', titulo: 'Descanso dos olhos (20-20-20)', ligado: e => !!e.lembrete_olhos,
+          desc: 'A cada 20 minutos, olhar para longe por 20 segundos.' },
         { chave: 'rotina', titulo: 'Registrar minha rotina', ligado: e => !!e.rotina,
           desc: 'Grava 1 linha por minuto em timeline.csv: hora, categoria e trocas de programa. Nunca títulos, sites ou conteúdo.' },
         { tipo: 'texto', chave: 'clima_cidade', titulo: 'Cidade do clima', ligado: e => !!e.clima_cidade,
@@ -380,6 +394,10 @@
     jorge_visao: ['#8fc2ff', '<path d="M2.5 12C3.8 8.7 7.6 5.5 12 5.5s8.2 3.2 9.5 6.5c-1.3 3.3-5.1 6.5-9.5 6.5S3.8 15.3 2.5 12z"/><circle cx="12" cy="12" r="3"/>'],
     clipboard_historico: ['#b8f0c4', '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4a3 3 0 0 1 6 0M9 11h6M9 15h4"/>'],
     clima_cidade: ['#8ce6e0', '<path d="M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0 1 13 0c0 5.3-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>'],
+    pet_na_tela: ['#7ee0a3', '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><circle cx="10" cy="10" r="1"/><circle cx="14" cy="10" r="1"/>'],
+    lembrete_agua: ['#8fc2ff', '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>'],
+    lembrete_pausa: ['#ffb08c', '<path d="M5 8h11v6a5 5 0 0 1-11 0zM16 9h2a2.5 2.5 0 0 1 0 5h-2M8 2.5v3M12 2.5v3"/>'],
+    lembrete_olhos: ['#c9a6ff', '<path d="M2.5 12C3.8 8.7 7.6 5.5 12 5.5s8.2 3.2 9.5 6.5c-1.3 3.3-5.1 6.5-9.5 6.5S3.8 15.3 2.5 12z"/><circle cx="12" cy="12" r="3"/>'],
     pausado: ['#cfd6e4', '<path d="M9 5v14M15 5v14"/>'],
     ilha_solo: ['#8ce6e0', '<circle cx="12" cy="9" r="3.5"/><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"/><path d="M9 9h.01M15 9h.01"/>'],
     bolinha: ['#ffb08c', '<circle cx="12" cy="12" r="8"/><path d="M12 4c3 2 5 5 5 8s-2 6-5 8M12 4c-3 2-5 5-5 8s2 6 5 8"/>'],
@@ -433,7 +451,8 @@
     travessuras: 'Travessuras', memes: 'Travessuras', fotos: 'Travessuras', bilhetes: 'Travessuras',
     cutucar: 'Interação', carinho: 'Interação', arrastar: 'Interação', pousar_janelas: 'Interação',
     bolinha: 'Brincadeira', fogos: 'Brincadeira',
-    tela_cheia: 'Na tela', rotina: 'Rotina',
+    tela_cheia: 'Na tela', pet_na_tela: 'Sessão', rotina: 'Rotina',
+    lembrete_agua: 'Saúde', lembrete_pausa: 'Saúde', lembrete_olhos: 'Saúde',
     piloto: 'Autonomia', clipboard_historico: 'No seu PC',
     voz: 'Voz', voz_modo: 'Voz', narrador: 'Voz',
     segundo_celebro: 'Segundo cérebro',
@@ -584,6 +603,7 @@
         if (item.tipo === 'pessoa') { linhas.push(linhaPessoa(item)); continue; }
         if (item.tipo === 'escolha') { linhas.push(linhaOpcao(item, g)); continue; }
         if (item.tipo === 'texto') { linhas.push(linhaTexto(item, g)); continue; }
+        if (item.tipo === 'vault') { linhas.push(linhaVault(item, g)); continue; }
         const ligado = item.ligado(estado);
         const bloqueada = !!item.depende && !estado[item.depende];
         const linha = el('div', 'hub-item' + (ligado ? ' ligado' : '') + (bloqueada ? ' bloqueado' : ''));
@@ -663,6 +683,18 @@
       abrir.addEventListener('click', () => abrirPagina({ id: item.destino }));
       linha.append(abrir);
     }
+    return linha;
+  }
+  function linhaVault(item, g) {
+    const pasta = estado.segundo_celebro_pasta;
+    const linha = el('div', 'hub-item' + (pasta ? ' ligado' : ''));
+    const texto = el('div', 'hub-item-texto');
+    texto.append(el('div', 'hub-item-titulo', item.titulo),
+      el('small', '', pasta || 'Nenhuma pasta escolhida: sem ela o segundo cérebro não grava nada.'));
+    const botao = el('button', 'hub-acao principal', 'Escolher pasta…');
+    botao.type = 'button';
+    botao.addEventListener('click', () => { const p = G && G.ponte(); if (p) p.escolher_vault(); });
+    linha.append(iconeChip('#c9a6ff', ICONE_CHAVE.segundo_celebro[1]), texto, botao);
     return linha;
   }
   function linhaTexto(item, g) {
@@ -1138,7 +1170,7 @@
     return GRUPOS.flatMap(g => g.itens.map(i => (i.ligado(estado) ? 1 : 0))).join('')
       + '|' + [estado.provedor_llm, estado.glm_api_key_set, estado.openrouter_key_set, estado.glm_modelo].join(',')
       + '|' + (estado.home_atalhos || []).join(',') + '|' + (estado.pet_escolhido || '') + '|' + (estado.pets || []).length
-      + '|' + (estado.pet_mente || '') + '|' + (estado.voz_modo || '') + '|' + window.hubFuncoes.assinatura(estado);
+      + '|' + (estado.segundo_celebro_pasta || '') + '|' + (estado.pet_mente || '') + '|' + (estado.voz_modo || '') + '|' + window.hubFuncoes.assinatura(estado);
   }
 
   function pintar() {
