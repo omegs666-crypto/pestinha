@@ -15,6 +15,7 @@ Sem PySide6-WebEngine instalado, `criar_ilha` devolve a ilha nativa (`ui/ilha.py
 """
 
 import json
+import time
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPoint, QRect, Qt, QTimer, QUrl
@@ -24,6 +25,7 @@ from PySide6.QtWidgets import QMainWindow, QVBoxLayout, QWidget
 from .ilha import Ilha
 from .compacta_bridge import Compacta
 from .web_bridge import Ponte
+from .. import log as log_module
 from ..sense.whatsapp_web import WhatsAppWebSession
 
 try:
@@ -101,6 +103,20 @@ class WebIlha(QWidget):
         canal.registerObject("compacta", self.compacta)
         self.compacta.iniciar()
         self.view.page().setWebChannel(canal)
+        # Vigia do canal Qt→página: o WebEngine pode perder o transporte (já aconteceu após a
+        # interface congelar 1,3 s num comando de voz) e aí nenhum sinal chega mais — a ilha
+        # fica presa no último estado. Só recarregar recria o contexto e o transporte; o ping
+        # prova que a página recebe sinais (ela marca window.__hb_vivo a cada um).
+        self._pagina_ok = False
+        self._ultimo_js_vivo = time.monotonic()
+        self._canal_surdo_desde = None
+        self._canal_reloads = 0
+        self.view.loadStarted.connect(self._marca_carga)
+        self.view.loadFinished.connect(lambda _ok: setattr(self, "_pagina_ok", True))
+        self._timer_canal = QTimer(self)
+        self._timer_canal.setInterval(5_000)
+        self._timer_canal.timeout.connect(self._vigiar_canal)
+        self._timer_canal.start()
         self._filtro_soltar = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -138,6 +154,48 @@ class WebIlha(QWidget):
         """Animação de início; a página pode ainda estar carregando, por isso tenta até ela existir."""
         self.view.page().runJavaScript(
             "(function t(){window.nucleoIlha?window.nucleoIlha.abertura():setTimeout(t,200)})()")
+
+    def _marca_carga(self):
+        self._pagina_ok = False
+        self._ultimo_js_vivo = time.monotonic()   # o tempo de carga não conta como renderer travado
+        self._canal_surdo_desde = None
+
+    def _vigiar_canal(self):
+        """Batimento Qt→página: se a página para de receber sinais (ou trava de vez), recarrega."""
+        if not self._pagina_ok:
+            return
+        self.ponte.ping_web.emit()
+        self.view.page().runJavaScript(
+            "window.__hb_vivo ? Math.round(Date.now() - window.__hb_vivo) : -1", self._canal_resposta)
+        if time.monotonic() - self._ultimo_js_vivo > 45:
+            self._ultimo_js_vivo = time.monotonic()
+            self._recarregar_canal("a página não responde nem JavaScript")
+
+    def _canal_resposta(self, atraso):
+        if atraso is None:
+            return                            # sem retorno: o guarda de JavaScript vivo cobre
+        self._ultimo_js_vivo = time.monotonic()
+        if 0 <= atraso <= 30_000:
+            self._canal_surdo_desde = None
+            self._canal_reloads = 0
+            return
+        # -1 (nunca chegou um ping) ou velho: deixa um ciclo passar antes de mexer na página
+        if self._canal_surdo_desde is None:
+            self._canal_surdo_desde = time.monotonic()
+        elif time.monotonic() - self._canal_surdo_desde > 15:
+            self._canal_surdo_desde = None
+            motivo = (f"página sem sinal da ponte há {atraso / 1000:.0f} s" if atraso > 0
+                      else "página nunca recebeu sinal da ponte")
+            self._recarregar_canal(motivo)
+
+    def _recarregar_canal(self, motivo):
+        self._canal_reloads += 1
+        if self._canal_reloads > 3:
+            if self._canal_reloads == 4:
+                log_module.log(f"[ilha] canal continua morto após 3 recargas ({motivo}); parando de tentar")
+            return                            # evita laço de reloads se a causa for mais funda
+        log_module.log(f"[ilha] canal Qt↔página morto ({motivo}); recarregando")
+        self.view.reload()
 
     def abrir_hub(self):
         """O Hub é uma janela própria (como no Coucou), ligada à mesma ponte da ilha."""

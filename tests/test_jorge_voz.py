@@ -27,6 +27,18 @@ def test_comandos_viram_acoes_do_catalogo():
     assert acao_para("bom dia") is None
 
 
+def esperar_ate(condicao, s=3.0):
+    """Abrir/fechar app rodam numa thread e a resposta volta por sinal: bombeia a fila até ela chegar."""
+    from PySide6.QtCore import QCoreApplication, QEventLoop
+    fim = time.monotonic() + s
+    while time.monotonic() < fim:
+        QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 100)
+        if condicao():
+            return True
+        time.sleep(0.02)
+    return condicao()
+
+
 def _ponte_com_fluxo(tmp_path):
     from PySide6.QtWidgets import QApplication
     from pestinha.ui.web_bridge import Ponte
@@ -65,7 +77,8 @@ def test_acao_sensivel_pede_confirmacao_por_voz(tmp_path):
     assert any(a.get("confirmar") for a in avisos)
     ponte._voz_para_automacao("Ok Nucleo, confirma")
     # app fora do catálogo: executa o encerramento pelo nome, sem criar nó no Fluxos
-    assert "bloco de notas" in avisos[-1]["texto"]
+    # (o encerramento roda numa thread — a resposta chega por sinal)
+    assert esperar_ate(lambda: "bloco de notas" in avisos[-1]["texto"])
     ponte.shutdown()
 
 
@@ -324,7 +337,8 @@ def test_confirmacao_por_botao_executa_ou_cancela_a_acao_sensivel(tmp_path, monk
     ponte._ouvir_fala("Ok Nucleo, fecha o bloco de notas")
     assert avisos[-1]["confirmar"] is True and _nos_comando(app, "fecha o bloco de notas") == []
     ponte.confirmar_voz(True)
-    assert "bloco de notas" in avisos[-1]["texto"]
+    # o encerramento pelo nome roda numa thread: a resposta chega por sinal
+    assert esperar_ate(lambda: "bloco de notas" in avisos[-1]["texto"])
     ponte._ouvir_fala("Ok Nucleo, fecha a calculadora")
     ponte.confirmar_voz(False)
     assert _nos_comando(app, "fecha a calculadora") == [] and ponte._pendente_voz is None
@@ -379,7 +393,8 @@ def test_comando_com_dois_passos_vira_duas_acoes(tmp_path, monkeypatch):
     app, ponte, _avisos, _enviados = _conversa_com_stub(tmp_path, monkeypatch)
     ponte._ouvir_fala("Ok Nucleo, pausa a música e abre o calendário")
     assert len(_nos_comando(app, "pausa a música")) == 1
-    assert len(_nos_comando(app, "abre o calendário")) == 1
+    # a busca no PC do passo "abre" roda numa thread: o nó aparece quando a resposta volta
+    assert esperar_ate(lambda: len(_nos_comando(app, "abre o calendário")) == 1)
     ponte.shutdown()
 
 

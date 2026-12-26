@@ -221,11 +221,13 @@ def test_fechar_app_desconhecido_cai_no_encerrar_por_nome(tmp_path):
 
 
 def test_voz_fechar_app_desconhecido_tenta_processo(tmp_path):
+    from tests.test_jorge_voz import esperar_ate
     app, ponte, avisos = _ponte_com_fluxo(tmp_path)
     ponte._voz_para_automacao("Ok Nucleo, fecha o appfantasma123")
     assert avisos[-1].get("confirmar")
     ponte._voz_para_automacao("Ok Nucleo, confirma")
-    assert "appfantasma123" in avisos[-1]["texto"]
+    # o encerramento pelo nome roda numa thread: a resposta chega por sinal
+    assert esperar_ate(lambda: "appfantasma123" in avisos[-1]["texto"])
     ponte.shutdown()
 
 

@@ -190,6 +190,8 @@ class Ponte(QObject):
     midia_seek_resultado = Signal(str, bool)
     midia_volume_resultado = Signal(str, bool)
     ocultar = Signal()              # "limpar tela": a ilha vira a faixa do rodapé (a janela decide)
+    ping_web = Signal()             # batimento da ilha: a página marca que o sinal chegou
+    _pc_acao_pronta = Signal(object, str, str)   # interno: (cfg, comando, texto) do worker de abrir/fechar
 
     def __init__(self, app, parent=None):
         super().__init__(parent)
@@ -285,6 +287,7 @@ class Ponte(QObject):
         self.intencao_pronta.connect(self._intencao_recebida)
         self.plano_pronto.connect(self._plano_recebido)
         self.visao_pronta.connect(self._visao_recebida)
+        self._pc_acao_pronta.connect(self._pc_acao_concluida)
         self.nuvem_voz_pronta.connect(self._voz_nuvem_recebida)
         self.voz_nuvem_erro.connect(self._voz_provedor_erro)
         self.chat_nuvem_pronto.connect(self._chat_nuvem_recebido)
@@ -2002,19 +2005,40 @@ class Ponte(QObject):
             # comandos instantâneos do PC: resposta direta, sem criar nó no Fluxos nem depender do diagrama ligado
             self._ultima_resposta_acao = self._executar_cfg_plano(cfg)
             return self._aviso_jorge(self._ultima_resposta_acao)
-        if cfg.get("acao") == "abrir_app" and self.app.automacao_apps._item(cfg["app"]) is None:
-            # não é um app cadastrado nos Fluxos: procura no PC (Menu Iniciar, atalhos, pastas e arquivos)
-            texto = pc.abrir(cfg["app"])
-            if texto:
-                self._ultima_resposta_acao = texto
-                self._registrar_auditoria(cfg, texto)
-                return self._aviso_jorge(texto)
-        if cfg.get("acao") == "fechar_app" and self.app.automacao_apps._item(cfg["app"]) is None:
-            # não cadastrado: encerra o processo pelo nome (respeitando os protegidos)
-            texto = self._tarefa_agente({"nome": cfg["app"]})
-            self._ultima_resposta_acao = texto
-            self._registrar_auditoria(cfg, texto)
-            return self._aviso_jorge(texto)
+        if cfg.get("acao") in {"abrir_app", "fechar_app"} and self.app.automacao_apps._item(cfg["app"]) is None:
+            # não cadastrado nos Fluxos: procura no PC (Menu Iniciar, atalhos, pastas e arquivos)
+            # ou encerra o processo pelo nome. Get-StartApps/os.walk/psutil podem levar segundos e
+            # congelar a thread de interface já matou o canal Qt↔página da ilha — vai para uma thread.
+            self._pc_acao_em_thread(cfg, comando)
+            return
+        return self._agir_voz_fluxo(cfg, comando)
+
+    def _pc_acao_em_thread(self, cfg, comando):
+        cfg = dict(cfg)
+
+        def trabalhar():
+            try:
+                if cfg["acao"] == "abrir_app":
+                    texto = pc.abrir(cfg["app"]) or ""
+                else:
+                    texto = self._tarefa_agente({"nome": cfg["app"]})   # encerra pelo nome (protegidos respeitados)
+            except Exception:
+                texto = ""
+            if not self._fechando:
+                self._pc_acao_pronta.emit(cfg, comando, texto)
+
+        threading.Thread(target=trabalhar, daemon=True, name="pc-acao").start()
+
+    @Slot(object, str, str)
+    def _pc_acao_concluida(self, cfg, comando, texto):
+        if not texto:
+            # nada encontrado/aberto: o pedido segue o caminho normal (nó do Fluxos ou modelo)
+            return self._agir_voz_fluxo(cfg, comando)
+        self._ultima_resposta_acao = texto
+        self._registrar_auditoria(cfg, texto)
+        self._aviso_jorge(texto)
+
+    def _agir_voz_fluxo(self, cfg, comando):
         if self._no_voz_existente(cfg) and self.app.automacao.grafo.get("ativo"):
             # mesma intenção, outra frase: reaproveita o nó que já existe (não cria fluxo novo)
             self.app._executar_acao_automacao(cfg, {})

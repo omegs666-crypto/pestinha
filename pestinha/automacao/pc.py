@@ -5,12 +5,14 @@ import json
 import os
 import re
 import subprocess
+import threading
 import time
 import unicodedata
 from pathlib import Path
 from urllib.parse import quote
 
 _CACHE = {"quando": 0.0, "itens": []}
+_CACHE_LOCK = threading.Lock()   # duas buscas ao mesmo tempo não disparam dois Get-StartApps
 CACHE_S = 300.0
 MAX_ARQUIVOS = 30000
 IGNORAR = ("uninstall", "desinstalar", "remover", "readme", "leiame", "ajuda", "help", "manual")
@@ -58,18 +60,25 @@ def _apps_do_iniciar():
 
 def catalogo():
     """Lista (nome, alvo) de tudo que dá para abrir pelo nome; refeita a cada 5 minutos."""
-    agora = time.monotonic()
-    if _CACHE["itens"] and agora - _CACHE["quando"] < CACHE_S:
+    if _CACHE["itens"] and time.monotonic() - _CACHE["quando"] < CACHE_S:
         return _CACHE["itens"]
+    with _CACHE_LOCK:
+        agora = time.monotonic()
+        if _CACHE["itens"] and agora - _CACHE["quando"] < CACHE_S:
+            return _CACHE["itens"]
+        itens = _montar_catalogo()
+        _CACHE.update(quando=agora, itens=itens)
+        return itens
+
+
+def _montar_catalogo():
     itens = []
     for pasta in _desktops():                      # atalhos da Área de Trabalho primeiro: é onde ficam os jogos
         for arq in pasta.iterdir():
             if arq.suffix.lower() in (".lnk", ".url", ".exe"):
                 itens.append((arq.stem, str(arq)))
     itens.extend(_apps_do_iniciar())
-    itens = [(n, a) for n, a in itens if n and not any(p in _chave(n) for p in IGNORAR)]
-    _CACHE.update(quando=agora, itens=itens)
-    return itens
+    return [(n, a) for n, a in itens if n and not any(p in _chave(n) for p in IGNORAR)]
 
 
 def limpar_pedido(nome):

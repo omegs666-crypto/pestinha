@@ -56,6 +56,7 @@
 
   let ponte = null;
   let ouvindoNucleo = false;   // "Ok Núcleo" ouvido: o orbe vira o modo escuta
+  let limiteOuvindo = 0;       // teto do modo escuta: se os sinais morrem, a faixa não fica presa
   const DIAGRAMAS = ['persona', 'automacao', 'automacao_apps'];
   let modoTopo = true;                    // encostada no topo da tela (false: livre, arrastável)
   let modoRodape = false;                 // encostada no rodapé: mini-faixa, desgruda puxando para cima
@@ -2872,8 +2873,13 @@
       ponte.jorge_humor.connect(h => {
         jorgeIlha.humor(h);
         ouvindoNucleo = h === 'escutando';
+        clearTimeout(limiteOuvindo);
+        if (ouvindoNucleo) limiteOuvindo = setTimeout(() => {   // humor 'escutando' dura segundos; se o canal
+          ouvindoNucleo = false; atualizarOuvindo();            // morreu nenhum sinal volta — não fica preso para sempre
+        }, 60000);
         atualizarOuvindo();
       });
+      ponte.ping_web.connect(() => { window.__hb_vivo = Date.now(); });   // batimento: o vigia da janela lê isso
       $('#confirma-sim').addEventListener('click', e => { e.stopPropagation(); if (ponte) ponte.confirmar_voz(true); proximoBalao(); });
       $('#confirma-nao').addEventListener('click', e => { e.stopPropagation(); if (ponte) ponte.confirmar_voz(false); proximoBalao(); });
       ponte.narrador_estado.connect(s => { pensandoNarrador = s === 'pensando'; });

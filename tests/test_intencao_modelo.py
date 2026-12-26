@@ -31,10 +31,11 @@ def test_prompt_traz_o_catalogo_e_o_pedido():
 
 
 def test_ponte_executa_a_acao_escolhida_pelo_modelo_e_recusa_o_resto(tmp_path, monkeypatch):
-    from tests.test_jorge_voz import _ponte_com_fluxo, _nos_comando
+    from tests.test_jorge_voz import _ponte_com_fluxo, _nos_comando, esperar_ate
     app, ponte, avisos = _ponte_com_fluxo(tmp_path)
     ponte._intencao_recebida("abre o calendário", '{"acao": "abrir_app", "app": "calendario"}')
-    assert any(n["config"].get("acao") == "abrir_app" for n in app.automacao.grafo["nos"])
+    # abrir_app procura no PC numa thread; sem resultado, o pedido cria o nó do Fluxos
+    assert esperar_ate(lambda: any(n["config"].get("acao") == "abrir_app" for n in app.automacao.grafo["nos"]))
     ponte._intencao_recebida("faz outra coisa", '{"acao": "apagar_tudo"}')
     assert ponte._pedidos_nao_atendidos == ["faz outra coisa"]
     ponte.shutdown()
