@@ -29,8 +29,8 @@
 /* a música segue a altura fixa: capa grande no centro, sem o dock lateral */
 .nucleo[data-vista="musica"] .dock { display: none; }
 .nucleo[data-vista="musica"] .corpo { left: 12px; right: 12px; bottom: 12px; }
-.nucleo[data-vista="musica"] .mus-topo { flex-direction: column; text-align: center; gap: 14px; }
-.nucleo[data-vista="musica"] .mus-capa { width: 190px; height: 190px; border-radius: 20px; }
+.nucleo[data-vista="musica"] .mus-topo { flex-direction: column; text-align: center; gap: 10px; }
+.nucleo[data-vista="musica"] .mus-capa { width: 142px; height: 142px; border-radius: 20px; }
 .nucleo[data-vista="musica"] .mus-texto { flex: none; width: 100%; }
 
 .cp-painel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }

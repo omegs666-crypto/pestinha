@@ -18,8 +18,13 @@ import sys
 # GPU ligada é o padrão: medido na janela real, abrir o Hub roda ~50 fps com GPU e ~15 fps em
 # raster por software (23-25 quadros lentos, pior 167 ms). PESTINHA_SOFTWARE=1 força o modo
 # software para quem tem driver gráfico problemático.
+# A ilha é uma janela sempre por cima: se o Chromium a julgar "encoberta", ele para de desenhar e ela
+# fica vazia e sem abrir. Estas opções desligam essa economia.
+_flags = ("--disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows "
+          "--disable-renderer-backgrounding")
 if os.environ.get("PESTINHA_SOFTWARE") == "1":
-    os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu")
+    _flags += " --disable-gpu"
+os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", _flags)
 
 import psutil
 from PySide6.QtCore import QDir, QFile, QLockFile, QTimer

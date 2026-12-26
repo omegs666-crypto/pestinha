@@ -155,6 +155,8 @@ class InteracaoMixin:
         item("Guardar a bolinha", self.menu_store_ball, perms["bolinha"] and not self.ball_stored)
         menu.addSeparator()
         item("Pedir para dormir", self.menu_sleep, not self.asleep)
+        if self._ilha_solo_ativa() and self._solo_livre:
+            item("Voltar a dormir na ilha", self.voltar_a_dormir_na_ilha)
         item("Pedir para trabalhar", self.menu_pedir_trabalho)
         item("Mostrar o notebook" if self.mesa.escondido else "Esconder o notebook",
              self.menu_alternar_notebook)

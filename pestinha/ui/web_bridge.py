@@ -518,6 +518,12 @@ class Ponte(QObject):
         log_module.log(f"[ilha-js] {str(texto)[:200]}")
 
     @Slot()
+    def mascote_recolher(self):
+        fn = getattr(self.app, "voltar_a_dormir_na_ilha", None)
+        if fn:
+            fn()
+
+    @Slot()
     def mascote_liberar(self):
         """Você puxou o mascote para fora da ilha (modo um-persona-só): ele aparece na tela."""
         fn = getattr(self.app, "liberar_da_ilha", None)

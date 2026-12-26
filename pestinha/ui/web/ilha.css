@@ -898,5 +898,11 @@ select { background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 
 .abertura small { font-size: 11px; color: var(--suave); animation: entrar .4s 1.1s both; }
 .nucleo.abrindo .barra { visibility: hidden; }
 /* a ilha cresceu: o conteúdo cresce junto */
-.nucleo.aberto .vista[data-vista="musica"] .mus { zoom: 1.25; }
+.nucleo[data-vista="musica"] .mus-painel { gap: 9px; }
+.nucleo[data-vista="musica"] .mus-texto b { font-size: 19px; }
+.nucleo[data-vista="musica"] .mus-texto span { font-size: 14px; }
+.nucleo[data-vista="musica"] .mus-tempos { font-size: 12px; }
+.nucleo[data-vista="musica"] .mus-ctl .principal { width: 52px; height: 52px; }
+.nucleo[data-vista="musica"] .mus-ctl button svg { width: 20px; height: 20px; }
+.nucleo[data-vista="musica"] .mus-letra p { font-size: 15px; }
 .nucleo.aberto .data, .nucleo.aberto .hora { font-size: 13px; }

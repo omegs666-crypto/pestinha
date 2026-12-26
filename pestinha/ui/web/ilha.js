@@ -421,6 +421,10 @@
   document.addEventListener('pointerup', soltar);
   document.addEventListener('pointercancel', soltar);
   $('#orbe').addEventListener('click', () => { if (arrastou) return; orbe.explodir(); abrir(!aberta); });
+  // fechada, qualquer ponto vazio da cápsula abre: não depende de acertar o orbe
+  nucleo.addEventListener('click', e => {
+    if (!aberta && !arrastou && !e.target.closest(SEM_ARRASTE + ', #orbe')) abrir(true);
+  });
   // encostar no orbe em repouso já devolve a mini-faixa; o repouso volta a ser armado
   nucleo.addEventListener('pointerenter', () => { clearTimeout(repousoTimer); sairRepouso(); });   // mouse em cima: mini-faixa fica
   nucleo.addEventListener('pointerleave', () => agendarRepouso());

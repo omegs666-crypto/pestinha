@@ -748,11 +748,15 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
         self.update_visibility()
         self._emitir_solo()
 
-    def _voltar_pra_ilha(self):
+    def voltar_a_dormir_na_ilha(self):
+        """Menu e Hub: ele volta voando para a ilha, mesmo dormindo ou com a ilha fechada."""
+        self._voltar_pra_ilha("vou dormir na ilha")
+
+    def _voltar_pra_ilha(self, fala="tô cansado… vou descansar na ilha"):
         """Cansado (ou o modo ligou com ele na tela): ele avisa e voa de volta para a ilha."""
         if self._voltando or not self._ilha_solo_ativa():
             return
-        self.falar_pet("tô cansado… vou descansar na ilha", tom="calmo", voz=True, forcar=True)
+        self.falar_pet(fala, tom="calmo", voz=True, forcar=True)
         self.pet.cancel_interaction()
         self._voltando = True
         body = self.pet.body

@@ -700,9 +700,12 @@
     caixa.append(
       cartao('rede', '#c9a6ff', ICONE_CHAVE.segundo_celebro[1], 'Mostrar a rede neural do meu pet',
         `Veja o que ${nome} está sentindo. Feche no botão do próprio painel.`, p => p.painel('neural')),
-      cartao('sair', '#7ee0a3', ICONE_CHAVE.pet_na_tela[1], 'Sair da ilha',
-        estado.ilha_solo ? `Solta ${nome} na tela para andar e brincar.` : `${nome} já vive solto na tela; isto o traz de volta se você o tirou.`,
-        p => { if (estado.pet_na_tela === false) enviarDefinicao('pet_na_tela', 'true'); p.mascote_liberar(); }));
+      estado.solo_livre
+        ? cartao('voltar', '#8fc2ff', ICONE_CHAVE.ilha_solo[1], 'Voltar a dormir na ilha',
+          `${nome} está solto na tela; ele volta voando para descansar.`, p => p.mascote_recolher())
+        : cartao('sair', '#7ee0a3', ICONE_CHAVE.pet_na_tela[1], 'Sair da ilha',
+          estado.ilha_solo ? `Solta ${nome} na tela para andar e brincar.` : `${nome} já vive solto na tela; isto o traz de volta se você o tirou.`,
+          p => { if (estado.pet_na_tela === false) enviarDefinicao('pet_na_tela', 'true'); p.mascote_liberar(); }));
     return caixa;
   }
   function linhaVault(item, g) {
@@ -1190,7 +1193,7 @@
     return GRUPOS.flatMap(g => g.itens.map(i => (i.ligado(estado) ? 1 : 0))).join('')
       + '|' + [estado.provedor_llm, estado.glm_api_key_set, estado.openrouter_key_set, estado.glm_modelo].join(',')
       + '|' + (estado.home_atalhos || []).join(',') + '|' + (estado.pet_escolhido || '') + '|' + (estado.pets || []).length
-      + '|' + (estado.segundo_celebro_pasta || '') + '|' + (estado.pet_mente || '') + '|' + (estado.voz_modo || '') + '|' + window.hubFuncoes.assinatura(estado);
+      + '|' + !!estado.solo_livre + '|' + (estado.segundo_celebro_pasta || '') + '|' + (estado.pet_mente || '') + '|' + (estado.voz_modo || '') + '|' + window.hubFuncoes.assinatura(estado);
   }
 
   function pintar() {
