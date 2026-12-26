@@ -55,7 +55,7 @@ from .body.pet import PetWindow, cursor_pos
 from .body.pet_state import PetState
 from .body.toy import ToyTracker, bounce_off, push_from_cursor
 from .controle.interacao import InteracaoMixin
-from .automacao import midia
+from .automacao import midia, sistema
 from .automacao.apps import Apps
 from .automacao.catalogo import criar_automacao
 from .controle.sessao import SessaoMixin
@@ -860,6 +860,15 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
             self.automacao_apps.abrir(cfg["app"])
         elif acao == "fechar_app":
             self.automacao_apps.fechar(cfg["app"])
+        elif acao == "resumo_dia":
+            texto = sistema.resumo_dia(self.paths.memory, self.perms.get("clima_cidade", ""))
+            self.falar_pet(texto, "calmo", voz=bool(self.perms.get("voz")), forcar=True)
+        elif acao == "volume":
+            sistema.volume(cfg.get("comando", "ver"), cfg.get("nivel") or None)
+        elif acao == "brilho":
+            sistema.brilho(cfg.get("comando", "ver"), cfg.get("nivel") or None)
+        elif acao == "bloquear":
+            sistema.bloquear()
 
     def _salvar_print_da_tela(self):
         """Print da tela principal salvo em Imagens/Pestinha (ação "Tirar print da tela" das Automações)."""

@@ -4,8 +4,12 @@ import json
 
 from ..automacao.funcoes import FUNCOES
 
-ACOES_PERMITIDAS = {"musica", "abrir_app", "fechar_app", "capturar_tela", "hub_alternar"}
+ACOES_PERMITIDAS = {"musica", "abrir_app", "fechar_app", "capturar_tela", "hub_alternar",
+                    "hora", "resumo_dia", "status_pc", "volume", "brilho", "bloquear", "energia"}
 COMANDOS_MUSICA = {"tocar_pausar", "proxima", "anterior"}
+COMANDOS_ENERGIA = {"desligar", "reiniciar", "cancelar"}
+COMANDOS_VOLUME = {"subir", "descer", "definir", "mudo", "desmudo", "ver"}
+COMANDOS_BRILHO = {"subir", "descer", "definir", "ver"}
 FUNCOES_HUB = {"travessuras", "letras_online", "escuta_jorge", "ilha_midia"}
 
 
@@ -15,7 +19,11 @@ def prompt_intencao(pedido):
                "Ações possíveis: "
                '{"acao": "musica", "comando": "tocar_pausar|proxima|anterior"}, '
                '{"acao": "abrir_app", "app": "nome"}, {"acao": "fechar_app", "app": "nome"}, '
-               '{"acao": "capturar_tela"}, {"acao": "hub_alternar", "funcao": "travessuras|letras_online|escuta_jorge|ilha_midia", "valor": "true|false"}. '
+               '{"acao": "capturar_tela"}, {"acao": "hub_alternar", "funcao": "travessuras|letras_online|escuta_jorge|ilha_midia", "valor": "true|false"}, '
+               '{"acao": "hora"}, {"acao": "resumo_dia"}, {"acao": "status_pc"}, {"acao": "bloquear"}, '
+               '{"acao": "volume", "comando": "subir|descer|definir|mudo|desmudo|ver", "nivel": "0-100"}, '
+               '{"acao": "brilho", "comando": "subir|descer|definir|ver", "nivel": "0-100"}, '
+               '{"acao": "energia", "comando": "desligar|reiniciar|cancelar"}. '
                'Se nenhuma ação serve, responda {"acao": null}.\nFunções do projeto:\n' + catalogo)
     return [{"role": "system", "content": sistema}, {"role": "user", "content": pedido}]
 
@@ -37,4 +45,13 @@ def interpretar_resposta(texto):
         return {"acao": acao}
     if acao == "hub_alternar" and dados.get("funcao") in FUNCOES_HUB and dados.get("valor") in {"true", "false"}:
         return {"acao": acao, "funcao": dados["funcao"], "valor": dados["valor"]}
+    if acao in {"hora", "resumo_dia", "status_pc", "bloquear"}:
+        return {"acao": acao}
+    if acao == "energia" and dados.get("comando") in COMANDOS_ENERGIA:
+        return {"acao": "energia", "comando": dados["comando"], "sensivel": dados["comando"] != "cancelar"}
+    if acao in {"volume", "brilho"} and dados.get("comando") in (COMANDOS_VOLUME if acao == "volume" else COMANDOS_BRILHO):
+        saida = {"acao": acao, "comando": dados["comando"]}
+        if isinstance(dados.get("nivel"), (int, float)):
+            saida["nivel"] = max(0, min(100, int(dados["nivel"])))
+        return saida
     return None

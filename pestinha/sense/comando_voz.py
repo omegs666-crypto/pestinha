@@ -59,13 +59,67 @@ def _nome_do_app(palavras):
     return " ".join(palavras)
 
 
+APARELHOS = {"pc", "computador", "notebook", "maquina", "windows", "sistema"}
+_SOBE = {"aumenta", "aumentar", "aumente", "sobe", "subir", "alto", "alta"}
+_DESCE = {"diminui", "diminuir", "abaixa", "abaixar", "baixo", "baixa"}
+
+
+def _nivel_dito(palavras):
+    for palavra in palavras:
+        if palavra.isdigit():
+            return int(palavra)
+    return {"maximo": 100, "metade": 50, "minimo": 0}.get(next(
+        (p for p in palavras if p in {"maximo", "metade", "minimo"}), ""))
+
+
+def _acao_controle(palavras, nome):
+    """'volume 50', 'aumenta o brilho', 'tira o som' → {"acao": nome, "comando": ...}."""
+    conjunto = set(palavras)
+    if conjunto & {"desmuta", "desmute"}:
+        return {"acao": nome, "comando": "desmudo"}
+    if nome == "volume" and (conjunto & {"mudo"} or
+                             (conjunto & {"som", "volume"} and conjunto & {"tira", "tirar", "corta", "cortar",
+                                                                          "desliga", "desligar", "sem"})):
+        return {"acao": "volume", "comando": "mudo"}
+    nivel = _nivel_dito(palavras)
+    if nivel is not None:
+        return {"acao": nome, "comando": "definir", "nivel": nivel}
+    if conjunto & _SOBE:
+        return {"acao": nome, "comando": "subir"}
+    if conjunto & _DESCE:
+        return {"acao": nome, "comando": "descer"}
+    return {"acao": nome, "comando": "ver"}
+
+
 def acao_para(comando):
     """O comando vira uma ação do catálogo (música, abrir ou fechar app); None se não reconhece."""
     palavras = normalizado(comando).split()
     if not palavras:
         return None
+    conjunto = set(palavras)
     if "print" in palavras or ("captura" in palavras and "tela" in palavras):
         return {"acao": "capturar_tela"}
+    # comandos instantâneos do PC (respondem na hora, sem passar pelo modelo nem pelos Fluxos)
+    if conjunto & {"resumo", "resuma"} and conjunto & {"dia", "manha", "tarde"}:
+        return {"acao": "resumo_dia"}
+    if "horas" in conjunto or (conjunto & {"hora", "dia", "data"} and conjunto & {"que", "qual", "hoje", "agora"}):
+        return {"acao": "hora"}
+    if conjunto & {"desligamento"} and conjunto & {"cancela", "cancelar", "aborta", "abortar"}:
+        return {"acao": "energia", "comando": "cancelar"}
+    if palavras[0] in {"desliga", "desligar", "reinicia", "reiniciar"} and conjunto & APARELHOS:
+        return {"acao": "energia", "comando": "reiniciar" if palavras[0].startswith("re") else "desligar",
+                "sensivel": True}
+    if palavras[0] in {"bloqueia", "bloquear", "trava", "travar", "tranca", "trancar"} and \
+            conjunto & (APARELHOS | {"tela"}):
+        return {"acao": "bloquear"}
+    if "volume" in conjunto or conjunto & {"mudo", "desmuta", "desmute"} or \
+            ("som" in conjunto and conjunto & {"tira", "tirar", "corta", "cortar", "sem"}):
+        return _acao_controle(palavras, "volume")
+    if "brilho" in conjunto:
+        return _acao_controle(palavras, "brilho")
+    if conjunto & {"status", "desempenho", "uso", "saude", "consumo"} and conjunto & APARELHOS or \
+            {"como", "ta", "o", "pc"}.issubset(conjunto) or {"como", "esta", "computador"}.issubset(conjunto):
+        return {"acao": "status_pc"}
     if palavras[0] in {"liga", "ligar", "desliga", "desligar"}:
         funcao = next((f for p, f in FUNCOES_VOZ.items() if p in palavras), None)
         if funcao:
@@ -153,6 +207,20 @@ def tirar_endereco(texto):
 
 NOMES_FUNCOES = {"travessuras": "as travessuras", "letras_online": "as letras online",
                  "escuta_jorge": "a escuta", "ilha_midia": "o cartão de música"}
+
+# Ações instantâneas que podem responder uma pergunta (fura a fila antes do modelo).
+PERGUNTA_ACOES = {"hora", "resumo_dia", "status_pc"}
+
+
+def pergunta_acao(acao):
+    """Pergunta falada na confirmação de uma ação sensível (fechar app, desligar o PC)."""
+    if acao.get("acao") == "energia":
+        return {"desligar": "Quer que eu desligue o computador?",
+                "reiniciar": "Quer que eu reinicie o computador?",
+                "cancelar": "Quer que eu cancele o desligamento?"}.get(acao.get("comando"), "Posso confirmar?")
+    if acao.get("acao") == "bloquear":
+        return "Quer que eu bloqueie a tela?"
+    return f"Quer que eu feche {acao.get('app', 'isso')}?"
 
 
 def resposta_acao(acao, criou=False):

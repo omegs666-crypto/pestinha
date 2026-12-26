@@ -39,7 +39,8 @@ from ..compacta.lembretes import Lembretes
 from ..automacao.ferramentas_agente import (construir_registro_completo, executar_plano_com_pausa, ferramenta_direta, plano_do_modelo,
                                             prompt_plano, parar_agente, validar_cfg, executar_plano, NIVEIS as NIVEIS_AGENTE)
 from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
-from ..sense.comando_voz import acao_para, eh_acordar, eh_confirmacao, eh_descanso, eh_pergunta, eh_ruido, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz, resposta_acao, tirar_endereco, eh_consulta_ferramenta, eh_pedido_de_acao, normalizado
+from ..sense.comando_voz import acao_para, eh_acordar, eh_confirmacao, eh_descanso, eh_pergunta, eh_ruido, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz, pergunta_acao, resposta_acao, tirar_endereco, eh_consulta_ferramenta, eh_pedido_de_acao, normalizado, PERGUNTA_ACOES
+from ..automacao import sistema as sistema_mod
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
 
 PERSISTIVEIS = {"layout", "voz"}
@@ -1584,23 +1585,25 @@ class Ponte(QObject):
         zap = pc.pedido_whatsapp(comando)
         if zap is not None:
             return self._pedir_whatsapp(zap)
-        if (eh_consulta_ferramenta(comando) or ferramenta_direta(comando)) and acao_para(comando) is None:
+        acao = acao_para(comando)
+        if (eh_consulta_ferramenta(comando) or ferramenta_direta(comando)) and acao is None:
             return self._pedir_plano(comando, de_pergunta=True)
-        if eh_pergunta(comando):
+        if eh_pergunta(comando) and (acao is None or acao["acao"] not in PERGUNTA_ACOES):
             return self._perguntar_jorge(comando)
+        if acao is not None and acao["acao"] in PERGUNTA_ACOES:
+            return self._agir_voz(acao, comando)
         passos = passos_voz(comando)
         if len(passos) > 1:
             for passo in passos:
                 self._executar_comando_voz(passo)
             return
-        acao = acao_para(comando)
         if acao is None and eh_pedido_de_acao(comando):
             return self._pedir_intencao(comando)
         if acao is None:
             return self._perguntar_jorge(comando)
         if acao.get("sensivel"):
             self._pendente_voz = (acao, comando)
-            return self._aviso_jorge(f"Quer que eu feche {acao['app']}?", confirmar=True)
+            return self._aviso_jorge(pergunta_acao(acao), confirmar=True)
         self._agir_voz(acao, comando)
 
     @Slot()
@@ -1818,6 +1821,10 @@ class Ponte(QObject):
 
     def _agir_voz(self, acao, comando):
         cfg = {k: v for k, v in acao.items() if k != "sensivel"}
+        if cfg.get("acao") in sistema_mod.ACOES:
+            # comandos instantâneos do PC: resposta direta, sem criar nó no Fluxos nem depender do diagrama ligado
+            self._ultima_resposta_acao = self._executar_cfg_plano(cfg)
+            return self._aviso_jorge(self._ultima_resposta_acao)
         if cfg.get("acao") == "abrir_app" and self.app.automacao_apps._item(cfg["app"]) is None:
             # não é um app cadastrado nos Fluxos: procura no PC (Menu Iniciar, atalhos, pastas e arquivos)
             texto = pc.abrir(cfg["app"])
@@ -2144,7 +2151,35 @@ class Ponte(QObject):
             log_module.log(f"[nucleo] api externa {acao} falhou: {type(erro).__name__}")
             return "Sem internet ou o serviço não respondeu agora."
 
+    def _sistema_agente(self, cfg):
+        """Ações do PC (hora, volume, brilho, bloqueio, energia, status, resumo do dia): resposta direta."""
+        acao = cfg.get("acao")
+        if acao == "hora":
+            return sistema_mod.hora_agora()
+        if acao == "resumo_dia":
+            cidade = str(cfg.get("cidade") or self.app.perms.get("clima_cidade") or "")
+            return sistema_mod.resumo_dia(Path(self.app.paths.memory), cidade)
+        if acao == "status_pc":
+            return sistema_mod.status_pc()
+        if acao in {"volume", "brilho"}:
+            nivel = cfg.get("nivel")
+            try:
+                nivel = int(nivel) if str(nivel or "").strip() != "" else None
+            except (TypeError, ValueError):
+                nivel = None
+            func = sistema_mod.volume if acao == "volume" else sistema_mod.brilho
+            return func(cfg.get("comando", "ver"), nivel)
+        if acao == "bloquear":
+            return sistema_mod.bloquear()
+        if acao == "energia":
+            return sistema_mod.energia(cfg.get("comando", "desligar"))
+        return "Não sei fazer isso ainda."
+
     def _executar_cfg_plano(self, cfg):
+        if cfg.get("acao") in sistema_mod.ACOES:
+            texto = self._sistema_agente(cfg)
+            self._registrar_auditoria(cfg, texto)
+            return texto
         if cfg.get("acao") in ("clima", "cotacao", "noticias", "web_pesquisar", "http_pedir"):
             texto = self._apis_agente(cfg)
             self._registrar_auditoria(cfg, texto)

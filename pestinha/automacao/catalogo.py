@@ -31,6 +31,16 @@ ACOES = {
     "hub_alternar": {"nome": "Ligar ou desligar uma função", "campos": [
         {"chave": "funcao", "rotulo": "Função", "tipo": "opcao", "opcoes": HUB_VOZ, "padrao": "travessuras"},
         {"chave": "valor", "rotulo": "Valor", "tipo": "opcao", "opcoes": ["true", "false"], "padrao": "true"}]},
+    "resumo_dia": {"nome": "Resumo do dia falado", "campos": []},
+    "volume": {"nome": "Mudar o volume do PC", "campos": [
+        {"chave": "comando", "rotulo": "Comando", "tipo": "opcao",
+         "opcoes": ["subir", "descer", "definir", "mudo", "desmudo"], "padrao": "subir"},
+        {"chave": "nivel", "rotulo": "Nível (0-100, só para definir)", "tipo": "texto", "padrao": ""}]},
+    "brilho": {"nome": "Mudar o brilho da tela", "campos": [
+        {"chave": "comando", "rotulo": "Comando", "tipo": "opcao",
+         "opcoes": ["subir", "descer", "definir"], "padrao": "subir"},
+        {"chave": "nivel", "rotulo": "Nível (0-100, só para definir)", "tipo": "texto", "padrao": ""}]},
+    "bloquear": {"nome": "Bloquear a tela do PC", "campos": []},
 }
 EXEMPLO = {
     "versao": 2, "ativo": False,
