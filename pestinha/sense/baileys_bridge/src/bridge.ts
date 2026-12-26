@@ -52,6 +52,8 @@ async function main(): Promise<void> {
   const { state, saveCreds } = await useMultiFileAuthState(authDir);
 
   let sock: WASocket | null = null;
+  // ids do que o próprio Núcleo enviou: no chat "Você" eles voltam como mensagem do dono
+  const enviados = new Set<string>();
 
   function startSocket(): void {
     sock = makeWASocket({
@@ -97,10 +99,15 @@ async function main(): Promise<void> {
 
     sock.ev.on("messages.upsert", (m) => {
       // user.id vem "5511:12@s.whatsapp.net"; remoteJid do self-chat é "5511@s.whatsapp.net"
-      const meuNum = ((sock && sock.user && sock.user.id) || "").split("@")[0].split(":")[0];
+      // o chat "Você" pode vir pelo número ou pelo LID da conta
+      const meus = [sock?.user?.id, (sock?.user as any)?.lid]
+        .filter(Boolean)
+        .map((id) => String(id).split("@")[0].split(":")[0]);
+      // "append" é histórico atrasado e eco dos próprios envios — nunca é comando
+      if (m.type !== "notify") return;
       for (const msg of m.messages) {
-        if (!msg.message) continue;
-        const self_chat = !!meuNum && (msg.key.remoteJid || "").split("@")[0] === meuNum;
+        if (!msg.message || enviados.has(msg.key.id || "")) continue;
+        const self_chat = meus.includes((msg.key.remoteJid || "").split("@")[0]);
         if (msg.key.fromMe && !self_chat) continue;
         const text =
           msg.message.conversation ||
@@ -139,7 +146,8 @@ async function main(): Promise<void> {
 
     if (cmd.type === "send" && sock) {
       try {
-        await sock.sendMessage(cmd.jid as string, { text: cmd.text as string });
+        const enviada = await sock.sendMessage(cmd.jid as string, { text: cmd.text as string });
+        if (enviada?.key?.id) enviados.add(enviada.key.id);
       } catch (err: any) {
         emit({ type: "error", message: `Send failed: ${err.message}` });
       }

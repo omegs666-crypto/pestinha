@@ -19,7 +19,7 @@ PADROES = (
                r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})"),
     re.compile(r"(?i)\b(api[-_ ]?key|access[-_ ]?key|secret|token|senha|password|passwd|pwd|"
                r"bearer|authorization)\s*[:=]\s*['\"]?[^\s'\"]{4,}"),
-    re.compile(r"(?im)^\s*[A-Z][A-Z0-9_]{2,}\s*=\s*\S{4,}\s*$"),
+    re.compile(r"(?m)^\s*[A-Z][A-Z0-9_]{2,}\s*=\s*\S{4,}\s*$"),
 )
 
 

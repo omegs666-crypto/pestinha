@@ -172,7 +172,7 @@ def _vk(tecla):
 def teclas(sequencia, _pressionar=None):
     """Pressiona "enter", "ctrl+c", "alt+tab" na janela em foco. Só a whitelist passa."""
     partes = [p.strip().lower() for p in str(sequencia or "").split("+") if p.strip()]
-    if not partes or "+".join(partes) in TECLAS_PROIBIDAS:
+    if not partes or any(set(c.split("+")) <= set(partes) for c in TECLAS_PROIBIDAS):
         return False
     vks = [_vk(p) for p in partes]
     if None in vks:
@@ -238,6 +238,8 @@ def apontar(hwnd, nome, _mouse=None):
         if elemento is None:
             return False
         ret = elemento.CurrentBoundingRectangle
+        if ret.right <= ret.left or ret.bottom <= ret.top:
+            return False          # fora da tela: o centro cairia em (0, 0)
         (_mouse or _clicar_mouse)((ret.left + ret.right) // 2, (ret.top + ret.bottom) // 2)
         return True
     except Exception:

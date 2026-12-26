@@ -17,6 +17,7 @@ from pathlib import Path
 
 PONTE_FONTE = Path(__file__).resolve().parent / "baileys_bridge"
 TIMEOUT_JOIN_S = 5
+SEM_JANELA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 class WhatsAppCanal:
@@ -45,25 +46,27 @@ class WhatsAppCanal:
     # -- ciclo de vida ---------------------------------------------------------
 
     def iniciar(self):
-        if self._processo is not None:
-            return
-        try:
-            ponte_js = self._preparar_bridge()
-        except RuntimeError as erro:
-            self._ao_erro(str(erro))
+        if self._processo is not None or (self._leitor is not None and self._leitor.is_alive()):
             return
         self._parar.clear()
+        # npm install/build leva minutos na primeira vez: nunca na thread da interface
+        self._leitor = threading.Thread(target=self._subir, daemon=True, name="canal-whatsapp")
+        self._leitor.start()
+
+    def _subir(self):
         try:
+            ponte_js = self._preparar_bridge()
+            if self._parar.is_set():
+                return
             self._processo = self._spawn(
                 ["node", str(ponte_js), "--auth-dir", str(self._pasta / "auth")],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                text=True, bufsize=1)
+                text=True, encoding="utf-8", errors="replace", bufsize=1, creationflags=SEM_JANELA)
+        except RuntimeError as erro:
+            return self._ao_erro(str(erro))
         except Exception as erro:
-            self._ao_erro(f"WhatsApp: {type(erro).__name__}")
-            self._processo = None
-            return
-        self._leitor = threading.Thread(target=self._ler, daemon=True, name="canal-whatsapp")
-        self._leitor.start()
+            return self._ao_erro(f"WhatsApp: {type(erro).__name__}")
+        self._ler()
 
     def parar(self):
         self._parar.set()
@@ -101,10 +104,13 @@ class WhatsAppCanal:
             if src_dst.exists():
                 shutil.rmtree(src_dst)
             shutil.copytree(PONTE_FONTE / "src", src_dst)
-        if not (pasta / "node_modules").exists() or not (pasta / "dist" / "bridge.js").exists():
+        compilado = pasta / "dist" / "bridge.js"
+        fontes = [*PONTE_FONTE.glob("src/*.ts"), PONTE_FONTE / "package.json"]
+        velho = not compilado.exists() or compilado.stat().st_mtime < max(f.stat().st_mtime for f in fontes)
+        if velho or not (pasta / "node_modules").exists():
             npm = shutil.which("npm.cmd" if os.name == "nt" else "npm") or "npm"
-            subprocess.run([npm, "install"], cwd=str(pasta), check=True, capture_output=True)
-            subprocess.run([npm, "run", "build"], cwd=str(pasta), check=True, capture_output=True)
+            subprocess.run([npm, "install"], cwd=str(pasta), check=True, capture_output=True, creationflags=SEM_JANELA)
+            subprocess.run([npm, "run", "build"], cwd=str(pasta), check=True, capture_output=True, creationflags=SEM_JANELA)
         ponte_js = pasta / "dist" / "bridge.js"
         if not ponte_js.exists():
             raise RuntimeError("A ponte do WhatsApp não compilou (dist/bridge.js ausente).")

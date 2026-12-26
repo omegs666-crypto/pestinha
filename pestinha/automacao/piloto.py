@@ -110,6 +110,8 @@ class Piloto(threading.Thread):
                 estado = self._observar()
                 passo = passo_do_modelo(self._perguntar(prompt_passo(
                     self.objetivo, estado, historico, self._registro)))
+                if self._interrompido():          # pararam enquanto o modelo pensava
+                    return self._ao_fim("Piloto interrompido.")
                 if passo is None:
                     invalidas += 1
                     historico.append("o modelo respondeu algo que não era um passo válido")

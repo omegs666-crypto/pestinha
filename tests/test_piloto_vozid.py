@@ -195,8 +195,11 @@ def test_piloto_roda_um_objetivo_e_termina(tmp_path):
     ponte._chamar_llm = lambda msgs: next(respostas, '{"fim": "fim"}')
     ponte._piloto_observar = lambda: "relógio na tela"
     ponte._iniciar_piloto("diz as horas")
-    if ponte._piloto is not None:          # pode já ter terminado — thread rápida
-        ponte._piloto.join(10)
+    import time
+    from PySide6.QtWidgets import QApplication
+    fim = time.monotonic() + 10           # as ferramentas rodam na interface: bombeia os eventos
+    while ponte._piloto is not None and time.monotonic() < fim:
+        QApplication.processEvents()
     assert any(r["acao"] == "hora" for r in ponte._auditoria)
     ponte.shutdown()
 

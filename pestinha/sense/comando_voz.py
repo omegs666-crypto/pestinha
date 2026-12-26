@@ -247,7 +247,6 @@ PILOTO_PARAR = {"para o piloto", "para piloto", "parar piloto", "parar o piloto"
                 "cancela piloto", "cancelar piloto", "cancela o piloto", "cancelar o piloto",
                 "encerra o piloto", "encerrar piloto", "sai do piloto", "sair do piloto",
                 "desliga o piloto", "desligar piloto"}
-PILOTO_INICIO = ("modo piloto", "piloto")
 
 
 def objetivo_piloto(comando):
@@ -259,12 +258,9 @@ def objetivo_piloto(comando):
     texto = normalizado(comando)
     if texto in PILOTO_PARAR:
         return None
-    for pre in PILOTO_INICIO:
-        if texto == pre:
-            return ""
-        if texto.startswith(pre + " "):
-            return texto[len(pre):].strip()
-    return None
+    # o objetivo sai do texto original: acentos, maiúsculas e endereços são o que será digitado
+    achado = re.match(r"\W*(?:modo\s+)?piloto(?![A-Za-z0-9_])[\s,.:;!\-–—]*", str(comando), re.I)
+    return str(comando)[achado.end():].strip() if achado else None
 
 
 def eh_piloto_parar(comando):

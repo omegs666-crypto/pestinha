@@ -194,9 +194,9 @@
         { tipo: 'texto', chave: 'clima_cidade', titulo: 'Cidade do clima', ligado: e => !!e.clima_cidade,
           desc: 'Cidade usada no resumo do dia e quando você pergunta o tempo sem dizer onde.',
           placeholder: 'Ex.: Recife', valor: e => e.clima_cidade || '' },
-        { chave: 'piloto', titulo: 'Modo Piloto', ligado: e => !!e.piloto_ativo,
+        { chave: 'piloto', titulo: 'Modo Piloto', ligado: e => !!e.piloto,
           desc: 'O Núcleo dirige a tela sozinho: "piloto, abre o bloco de notas e escreve oi" por voz ou mensagem. Esc duas vezes ou "para o piloto" encerra.' },
-        { chave: 'vozid', titulo: 'Só a sua voz (Voice ID)', ligado: e => !!e.vozid_enrolado,
+        { chave: 'vozid', titulo: 'Só a sua voz (Voice ID)', ligado: e => !!e.vozid,
           desc: 'Ignora outras pessoas falando "Ok Núcleo". Diga "aprende minha voz" e fale 3 frases para ele gravar seu timbre; "esquece minha voz" apaga.' },
       ],
     },
@@ -209,7 +209,7 @@
           desc: 'O que o @BotFather deu. Fica só em memory/permissions.json; nunca volta para a tela.',
           placeholder: '123456:ABC-DEF…', valor: () => '' },
         { tipo: 'texto', chave: 'telegram_chats', titulo: 'Chats autorizados', ligado: e => !!e.telegram_chats,
-          desc: 'IDs de chat que podem falar com o Núcleo, separados por vírgula. Vazio = qualquer um.',
+          desc: 'IDs de chat que podem falar com o Núcleo, separados por vírgula. Vazio = ninguém: mande um oi ao bot e ele responde seu ID.',
           placeholder: 'Ex.: 123456789, 987654321', valor: e => e.telegram_chats || '' },
         { chave: 'whatsapp_canal', titulo: 'Canal WhatsApp', ligado: e => !!e.whatsapp_canal,
           desc: 'Recebe e responde no seu WhatsApp por uma ponte local. Precisa de Node.js; o QR aparece no chat.' },
@@ -591,7 +591,7 @@
     texto.append(el('div', 'hub-item-titulo', item.titulo), el('small', '', item.desc));
     const caixa = el('input', 'hub-nivel');
     caixa.type = 'text';
-    caixa.maxLength = 80;
+    caixa.maxLength = 300;
     caixa.value = item.valor(estado);
     caixa.placeholder = item.placeholder || '';
     caixa.setAttribute('aria-label', item.titulo);

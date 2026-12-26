@@ -166,6 +166,7 @@ class Ponte(QObject):
     canal_qr = Signal(str, str)     # (dados, arte ascii) — QR de pareamento do WhatsApp
     canal_status = Signal(str)      # status da sessão do canal (connected/disconnected)
     canal_erro = Signal(str)        # falha do canal (sem Node, rede, bridge quebrada)
+    na_ui = Signal(object)          # função que uma thread (Piloto) precisa rodar na interface
     mostrar_chat = Signal()         # abre o chat quando uma escolha interativa precisa ser mostrada
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
     voz_download = Signal(int)
@@ -350,6 +351,8 @@ class Ponte(QObject):
         self._canais_cfg = {}
         self._remoto = None            # turno remoto: canal, alvo, partes, aviso, ate, entregue
         self._ultimo_alvo_remoto = {}  # canal → último chat que falou (alvo padrão do envio)
+        self._turno_do_canal = False
+        self.na_ui.connect(self._rodar_na_ui)
         self.canal_mensagem.connect(self._canal_mensagem)
         self.canal_qr.connect(self._canal_qr)
         self.canal_status.connect(lambda _s: self._emitir_estado())
@@ -1526,6 +1529,7 @@ class Ponte(QObject):
         self.app.disparar_automacao("voz", texto)
         comando = extrair_comando(texto)
         if comando:
+            self._remoto = None          # você falou no PC: a resposta não vai para o canal remoto
             self._executar_comando_voz(comando)
 
     def _modo_jorge_ativo(self, agora=None):
@@ -1599,12 +1603,15 @@ class Ponte(QObject):
                 return None            # janela estimada/cauda: só descarta o que repete a fala dele
             if agora < self._armado_ate:
                 self._armado_ate = 0.0
+                self._remoto = None
                 self.app.disparar_automacao("voz", texto)
                 return self._executar_comando_voz(texto)
             if self._sessao_tarefa or agora < self._conversa_ate:
+                self._remoto = None
                 return self._perguntar_jorge(texto)
             return None
         self._armado_ate = 0.0
+        self._remoto = None
         self._ouvindo_ate = agora + 3.0   # "Ok Núcleo" ouvido: o Núcleo entra em modo escuta
         self.app.disparar_automacao("voz", texto)
         if self._turno_voz or self._jorge_audivel(agora):
@@ -1983,6 +1990,7 @@ class Ponte(QObject):
 
     def _pedir_plano(self, comando, de_pergunta=False, para_chat=False):
         """Pedido que não é uma ação única: o modelo monta um plano com as ferramentas do agente."""
+        liberar_agente()                 # um Esc Esc antigo não pode travar os pedidos seguintes
         self._plano_origem[comando] = {"pergunta": de_pergunta, "chat": para_chat}
         direta = ferramenta_direta(comando)
         if direta:
@@ -2162,7 +2170,8 @@ class Ponte(QObject):
         terminou = 0
         for proc in psutil.process_iter(["pid", "name"]):
             alvo = str(proc.info["name"] or "").lower()
-            if proc.pid != os.getpid() and nome in alvo:
+            # nome exato: "r" ou "note" não podem derrubar tudo que só contém o trecho
+            if proc.pid != os.getpid() and alvo in {nome, nome + ".exe"} and alvo not in PROTEGIDOS:
                 try:
                     proc.terminate()
                     terminou += 1
@@ -2622,6 +2631,8 @@ class Ponte(QObject):
 
     @Slot(str, str)
     def enviar_chat(self, modelo, mensagens):
+        if not self._turno_do_canal:
+            self._remoto = None          # conversa digitada no PC não vai para o canal remoto
         if self.offline:
             self.erro.emit("Modo avião ativo: o chat local está desligado.")
             self.chat_fim.emit()
@@ -2642,6 +2653,19 @@ class Ponte(QObject):
             self.chat_fim.emit()
             return
         texto_chat = tirar_endereco(str(ultima.get("content", ""))) if ultima else ""
+        objetivo = objetivo_piloto(texto_chat) if texto_chat and not eh_pergunta(texto_chat) else None
+        pedido_voz = pedido_vozid(texto_chat) if texto_chat else None
+        if texto_chat and (objetivo is not None or pedido_voz or eh_piloto_parar(texto_chat)):
+            if objetivo is not None:
+                resposta = self._iniciar_piloto(objetivo)
+            elif pedido_voz:
+                self._vozid_comecar() if pedido_voz == "aprender" else self._vozid_esquecer()
+                resposta = "Certo."
+            else:
+                resposta = self._piloto_parar()
+            self.chat_voz.emit(json.dumps({"role": "assistant", "texto": resposta}, ensure_ascii=False))
+            self.chat_fim.emit()
+            return
         if ultima and 0 < len(texto_chat) <= 200 and (eh_consulta_ferramenta(texto_chat) or ferramenta_direta(texto_chat)) \
                 and acao_para(texto_chat) is None:
             # pergunta sobre tela, notas, notificações etc.: consulta a ferramenta, não o modelo
@@ -2748,7 +2772,8 @@ class Ponte(QObject):
             modelo = nvidia.modelo(self.app.perms)
             mensagens_remotas = lista
         else:
-            self._ollama.chat_stream_async(modelo, lista)
+            self._ollama.chat_stream_async(
+                modelo or escolher_modelo(self._modelos, self._modelo_preferido), lista)
             return
         if imagens:
             self._aviso_jorge(self._agendar_audio_espera_imagem(), falar=False)
@@ -2879,7 +2904,7 @@ class Ponte(QObject):
             self._remoto["aviso"] = self._piloto_parar()
             return self._canal_flush()
         objetivo = objetivo_piloto(texto)
-        if objetivo:
+        if objetivo is not None:
             self._remoto["aviso"] = self._iniciar_piloto(objetivo)
             return self._canal_flush()
         if eh_confirmacao(norm) or norm in CANCELA_REMOTA:
@@ -2890,7 +2915,11 @@ class Ponte(QObject):
                 self._remoto["aviso"] = ("Não há nada para confirmar." if eh_confirmacao(norm)
                                          else "Não há nada para cancelar.")
             return self._canal_flush()
-        self.enviar_chat("", json.dumps([{"role": "user", "content": texto}], ensure_ascii=False))
+        self._turno_do_canal = True
+        try:
+            self.enviar_chat("", json.dumps([{"role": "user", "content": texto}], ensure_ascii=False))
+        finally:
+            self._turno_do_canal = False
         QTimer.singleShot(90_000, self._remoto_expirar)
 
     def _remoto_token(self, texto):
@@ -2978,13 +3007,18 @@ class Ponte(QObject):
         if self._piloto is not None and self._piloto.is_alive():
             return "O piloto já está rodando. 'Para o piloto' encerra ele."
         liberar_agente()               # limpa um Esc Esc antigo para não matar o laço no nascer
-        registro = construir_registro_completo(self, executor=self._executar_cfg_plano,
-                                             niveis=self._niveis_agente())
-        self._piloto = piloto_mod.Piloto(
+        # ferramentas e avisos mexem em objetos Qt: a thread do piloto os entrega à interface
+        registro = construir_registro_completo(
+            self, executor=lambda cfg: self._na_ui(lambda: self._executar_cfg_plano(cfg)),
+            niveis=self._niveis_agente())
+        origem = self._remoto if self._remoto and not self._remoto["entregue"] else None
+        piloto = piloto_mod.Piloto(
             objetivo, registro,
             observar=self._piloto_observar, perguntar=self._chamar_llm,
-            ao_passo=self._piloto_passo, ao_fim=self._piloto_fim)
-        self._piloto.start()
+            ao_passo=lambda *a: self.na_ui.emit(lambda: self._piloto_passo(*a)),
+            ao_fim=lambda r: self.na_ui.emit(lambda: self._piloto_fim(r, piloto, origem)))
+        self._piloto = piloto
+        piloto.start()
         return (f"Piloto assumindo a tela: {objetivo}. "
                 "Eu aviso a cada passo; 'para o piloto' ou Esc duas vezes encerra.")
 
@@ -2994,6 +3028,32 @@ class Ponte(QObject):
             piloto.parar()
             return "Piloto parado."
         return "Não tem piloto rodando."
+
+    @Slot(object)
+    def _rodar_na_ui(self, funcao):
+        if not self._fechando:
+            funcao()
+
+    def _na_ui(self, funcao, prazo=60):
+        """Roda `funcao` na thread da interface e espera o resultado."""
+        if threading.current_thread() is threading.main_thread():
+            return funcao()
+        feito, saida = threading.Event(), []
+
+        def rodar():
+            try:
+                saida.append(funcao())
+            except Exception as erro:
+                saida.append(f"Falhou: {type(erro).__name__}")
+            finally:
+                feito.set()
+
+        self.na_ui.emit(rodar)
+        limite = time.monotonic() + prazo
+        while not feito.wait(0.1):
+            if self._fechando or time.monotonic() > limite:
+                break
+        return saida[0] if saida else "A interface não respondeu."
 
     def _piloto_observar(self):
         try:
@@ -3010,8 +3070,14 @@ class Ponte(QObject):
             {"role": "assistant", "texto": f"piloto › {nome}({resumo_args}) → {str(resultado)[:140]}"},
             ensure_ascii=False))
 
-    def _piloto_fim(self, resumo):
+    def _piloto_fim(self, resumo, piloto, origem=None):
+        if self._piloto is not piloto:
+            return                     # parado ou substituído: não mexe no piloto novo
         self._piloto = None
+        if origem is not None:         # quem pediu de fora recebe o fim uma vez, mesmo demorando
+            if self._remoto is origem:
+                self._remoto = None
+            self._canal_enviar(origem, f"piloto › {resumo}")
         self.chat_voz.emit(json.dumps({"role": "assistant", "texto": f"piloto › {resumo}"},
                                       ensure_ascii=False))
         self.chat_fim.emit()           # dispara o flush do canal remoto que pediu o piloto

@@ -5,6 +5,7 @@ para os testes não saírem para a internet de verdade.
 """
 
 import json
+import re
 import urllib.parse
 import urllib.request
 
@@ -89,15 +90,33 @@ def traduzir(texto, destino, origem="Autodetect", _buscar=buscar):
     destino = str(destino or "").strip().lower()
     if destino not in IDIOMAS:
         return f"Não conheço o idioma {destino or '?'}."
+    partes = []
     try:
-        dados = json.loads(_buscar("https://api.mymemory.translated.net/get?" + urllib.parse.urlencode(
-            {"q": limpo[:4000], "langpair": f"{origem}|{destino}"}), timeout=15))
-    except OSError:
+        for pedaco in _em_partes(limpo[:4000]):
+            dados = json.loads(_buscar("https://api.mymemory.translated.net/get?" + urllib.parse.urlencode(
+                {"q": pedaco.strip(), "langpair": f"{origem}|{destino}"}), timeout=15))
+            saida = (dados.get("responseData") or {}).get("translatedText") or ""
+            if "QUERY LENGTH LIMIT" in saida.upper():
+                return "O texto é longo demais para a tradução rápida."
+            if not saida or str(dados.get("responseStatus", 200)) != "200":
+                return "A tradução rápida está indisponível agora (limite diário?)."
+            partes.append(saida + pedaco[len(pedaco.rstrip()):])     # mantém as quebras de linha
+    except (OSError, ValueError):
         return "Sem internet agora — tente de novo."
-    saida = (dados.get("responseData") or {}).get("translatedText") or ""
-    if not saida or "QUERY LENGTH LIMIT" in saida.upper():
-        return "O texto é longo demais para a tradução rápida."
-    return saida
+    return "".join(partes).strip()
+
+
+def _em_partes(texto, limite=480):
+    """A MyMemory aceita 500 bytes por pedido: corta no fim de frase, ou entre palavras."""
+    atual = ""
+    for frase in re.findall(r"[^.!?\n]*[.!?\n]+\s*|[^.!?\n]+$", texto):
+        for trecho in [frase] if len(frase.encode()) <= limite else re.findall(r"\S{1,120}\s*", frase):
+            if atual and len((atual + trecho).encode()) > limite:
+                yield atual
+                atual = ""
+            atual += trecho
+    if atual:
+        yield atual
 
 
 def http_pedir(url, metodo="GET", corpo="", _buscar=buscar):

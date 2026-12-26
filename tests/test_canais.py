@@ -55,7 +55,7 @@ def _update(mid, chat, texto=None, nome="Ana", voz=None):
 
 
 def test_telegram_texto_vira_mensagem_e_offset_avanca():
-    canal, recebidas = _canal(fila_get=[{"ok": True, "result": [_update(41, 7, "oi núcleo")]}])
+    canal, recebidas = _canal(chats="7", fila_get=[{"ok": True, "result": [_update(41, 7, "oi núcleo")]}])
     offset = canal._uma_rodada(0)
     assert recebidas == [("telegram", "Ana", "7", "oi núcleo", False)]
     assert offset == 42
@@ -67,14 +67,8 @@ def test_telegram_allow_list_ignora_chat_estranho():
     assert recebidas == []
 
 
-def test_telegram_allow_list_vazia_aceita_todos():
-    canal, recebidas = _canal(fila_get=[{"ok": True, "result": [_update(1, 8, "oi")]}])
-    canal._uma_rodada(0)
-    assert recebidas[0][2] == "8"
-
-
 def test_telegram_voz_transcreve_e_marca_quer_voz():
-    canal, recebidas = _canal(fila_get=[{"ok": True, "result": [_update(5, 7, voz="F1")]}])
+    canal, recebidas = _canal(chats="7", fila_get=[{"ok": True, "result": [_update(5, 7, voz="F1")]}])
     canal._baixar_voz = lambda fid: b"OGG"
     canal._para_amostras = lambda audio: audio        # dublê: devolve algo não-None
     canal._transcrever = lambda audio: "que horas são"
@@ -83,7 +77,7 @@ def test_telegram_voz_transcreve_e_marca_quer_voz():
 
 
 def test_telegram_voz_sem_stt_avisa_em_texto():
-    canal, recebidas = _canal(fila_get=[{"ok": True, "result": [_update(5, 7, voz="F1")]}])
+    canal, recebidas = _canal(chats="7", fila_get=[{"ok": True, "result": [_update(5, 7, voz="F1")]}])
     canal._baixar_voz = lambda fid: b"OGG"
     canal._transcrever = None          # STT indisponível: responde pedindo texto
     canal._uma_rodada(0)

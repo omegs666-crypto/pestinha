@@ -81,10 +81,8 @@ class TelegramCanal:
         self._thread.start()
 
     def parar(self):
-        self._parar.set()
-        if self._thread:
-            self._thread.join(timeout=5)
-            self._thread = None
+        self._parar.set()      # sem join: o long poll segura até 35 s e travaria a interface
+        self._thread = None
 
     # -- API -------------------------------------------------------------------
 
@@ -97,10 +95,15 @@ class TelegramCanal:
             resp = self._sessao.get(self._url("getUpdates"),
                                     params={"offset": offset, "timeout": POLL_TIMEOUT_S},
                                     timeout=POLL_TIMEOUT_S + 10)
-            dados = resp.json() if resp.status_code == 200 else {}
+            dados = resp.json() if resp.status_code == 200 else None
         except Exception:
-            dados = {}
-        for upd in dados.get("result", []) if isinstance(dados, dict) else []:
+            dados = None
+        if not isinstance(dados, dict):
+            self._parar.wait(ESPERA_ERRO_S)     # sem rede ou token ruim: não martela a API
+            return offset
+        if self._parar.is_set():
+            return offset
+        for upd in dados.get("result", []):
             offset = max(offset, int(upd.get("update_id", 0)) + 1)
             self._processar(upd.get("message") or {})
         return offset
@@ -115,12 +118,17 @@ class TelegramCanal:
                 self._parar.wait(ESPERA_ERRO_S)
 
     def _permitido(self, chat_id):
-        return not self._chats or str(chat_id) in self._chats
+        return str(chat_id) in self._chats
 
     def _processar(self, msg):
         chat = msg.get("chat") or {}
         chat_id = str(chat.get("id", ""))
-        if not chat_id or not self._permitido(chat_id):
+        if not chat_id:
+            return
+        if not self._permitido(chat_id):
+            if not self._chats:      # sem lista ninguém comanda o PC; o dono descobre o próprio id aqui
+                self.enviar(chat_id, f"Ainda não obedeço este chat. Para autorizar, cole o ID {chat_id} "
+                                     "no Hub → Canais → Chats autorizados.")
             return
         remetente = str((msg.get("from") or {}).get("first_name")
                         or (msg.get("from") or {}).get("username") or chat_id)[:60]
