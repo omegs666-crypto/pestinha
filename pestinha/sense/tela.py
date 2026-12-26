@@ -125,7 +125,7 @@ def clicar(hwnd, nome):
         padrao.Invoke()
         return True
     except Exception:
-        return False
+        return apontar(hwnd, nome)          # sem InvokePattern, o mouse real resolve
 
 
 def digitar(hwnd, campo, texto):
@@ -145,6 +145,111 @@ def digitar(hwnd, campo, texto):
         return True
     except Exception:
         return False
+
+
+TECLAS = {
+    "enter": 0x0D, "esc": 0x1B, "tab": 0x09, "espaco": 0x20, "backspace": 0x08,
+    "cima": 0x26, "baixo": 0x28, "esquerda": 0x25, "direita": 0x27,
+    "home": 0x24, "end": 0x23, "pageup": 0x21, "pagedown": 0x22,
+    "f1": 0x70, "f2": 0x71, "f3": 0x72, "f4": 0x73, "f5": 0x74, "f6": 0x75,
+    "f7": 0x76, "f8": 0x77, "f9": 0x78, "f10": 0x79, "f11": 0x7A, "f12": 0x7B,
+    "ctrl": 0x11, "alt": 0x12, "shift": 0x10, "win": 0x5B, "delete": 0x2E,
+}
+MODIFICADORES = {"ctrl", "alt", "shift", "win"}
+# combos com efeito irreversível ou fora da janela nunca saem pelo Núcleo
+TECLAS_PROIBIDAS = {"alt+f4", "ctrl+alt+delete", "ctrl+alt+del", "shift+delete",
+                    "win+l", "win+r", "alt+delete"}
+
+
+def _vk(tecla):
+    if tecla in TECLAS:
+        return TECLAS[tecla]
+    if len(tecla) == 1 and tecla.isalnum():
+        return ord(tecla.upper())
+    return None
+
+
+def teclas(sequencia, _pressionar=None):
+    """Pressiona "enter", "ctrl+c", "alt+tab" na janela em foco. Só a whitelist passa."""
+    partes = [p.strip().lower() for p in str(sequencia or "").split("+") if p.strip()]
+    if not partes or "+".join(partes) in TECLAS_PROIBIDAS:
+        return False
+    vks = [_vk(p) for p in partes]
+    if None in vks:
+        return False
+    mods = [v for p, v in zip(partes, vks) if p in MODIFICADORES]
+    taps = [v for p, v in zip(partes, vks) if p not in MODIFICADORES]
+    if not taps:
+        return False
+    (_pressionar or _pressionar_real)(mods, taps)
+    return True
+
+
+def _pressionar_real(mods, taps):
+    """keydown dos modificadores, tap das teclas, solta tudo — keybd_event do Windows."""
+    import ctypes
+    import time
+    u32 = ctypes.windll.user32
+    for vk in mods:
+        u32.keybd_event(vk, 0, 0, 0)
+    for vk in taps:
+        u32.keybd_event(vk, 0, 0, 0)
+        u32.keybd_event(vk, 0, 2, 0)
+        time.sleep(0.02)
+    for vk in reversed(mods):
+        u32.keybd_event(vk, 0, 2, 0)
+
+
+def rolar(hwnd, direcao="baixo", _scroll=None, _teclas_f=teclas):
+    """Rola a janela ativa: ScrollPattern do UIA quando existe, senão PageDown/PageUp real."""
+    baixo = str(direcao or "baixo").strip().lower() not in {"cima", "up", "acima"}
+    if sys.platform == "win32" and hwnd and (_scroll or _tentar_scroll)(hwnd, baixo):
+        return True
+    return bool(_teclas_f("pagedown" if baixo else "pageup"))
+
+
+def _tentar_scroll(hwnd, baixo):
+    """ScrollPattern do primeiro controle rolável verticalmente; False se não há."""
+    try:
+        from comtypes.gen.UIAutomationClient import (IUIAutomationScrollPattern, TreeScope_Descendants,
+                                                     UIA_IsScrollPatternAvailablePropertyId,
+                                                     UIA_ScrollPatternId)
+        uia = _uia()
+        raiz = uia.ElementFromHandle(hwnd)
+        achados = raiz.FindAll(TreeScope_Descendants,
+                               uia.CreatePropertyCondition(UIA_IsScrollPatternAvailablePropertyId, True))
+        for i in range(min(achados.Length, 6)):
+            padrao = achados.GetElement(i).GetCurrentPattern(UIA_ScrollPatternId).QueryInterface(
+                IUIAutomationScrollPattern)
+            if getattr(padrao, "CurrentVerticallyScrollable", False):
+                padrao.Scroll(2, 3 if baixo else 0)   # ScrollAmount: NoAmount=2, LargeDecrement=0, LargeIncrement=3
+                return True
+    except Exception:
+        pass
+    return False
+
+
+def apontar(hwnd, nome, _mouse=None):
+    """Clique do mouse real no centro do elemento `nome` — cobre o que o InvokePattern não alcança."""
+    if sys.platform != "win32" or not hwnd or not nome:
+        return False
+    try:
+        elemento = _achar_elemento(_uia(), hwnd, list(TIPOS_INTERATIVOS), nome)
+        if elemento is None:
+            return False
+        ret = elemento.CurrentBoundingRectangle
+        (_mouse or _clicar_mouse)((ret.left + ret.right) // 2, (ret.top + ret.bottom) // 2)
+        return True
+    except Exception:
+        return False
+
+
+def _clicar_mouse(x, y):
+    import ctypes
+    u32 = ctypes.windll.user32
+    u32.SetCursorPos(int(x), int(y))
+    u32.mouse_event(0x0002, 0, 0, 0, 0)
+    u32.mouse_event(0x0004, 0, 0, 0, 0)
 
 
 PERGUNTA_TELA = ("Descreva o que está visível nesta tela em português do Brasil: a janela em foco, os textos escritos "

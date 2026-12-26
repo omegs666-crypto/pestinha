@@ -2196,18 +2196,28 @@ class Ponte(QObject):
             texto = self._apis_agente(cfg)
             self._registrar_auditoria(cfg, texto)
             return texto
-        if cfg.get("acao") in ("tela_clicar", "tela_digitar"):
+        if cfg.get("acao") in ("tela_clicar", "tela_digitar", "tela_teclas", "tela_rolar", "tela_apontar"):
             from ..sense import tela
             hwnd, _titulo, _processo = tela.janela_ativa()
             if cfg["acao"] == "tela_clicar":
                 texto = (f"Cliquei em {cfg['nome']}." if tela.clicar(hwnd, cfg.get("nome"))
                          else f"Não achei {cfg.get('nome')} na janela ativa.")
-            else:
+            elif cfg["acao"] == "tela_digitar":
                 if not str(cfg.get("texto", "")).strip():
                     texto = "Digitar o quê?"
                 else:
                     texto = (f"Digitei em {cfg['campo']}." if tela.digitar(hwnd, cfg.get("campo"), cfg["texto"])
                              else f"Não achei o campo {cfg.get('campo')}, ou ele é protegido.")
+            elif cfg["acao"] == "tela_teclas":
+                seq = cfg.get("sequencia")
+                texto = (f"Apertei {seq}." if tela.teclas(seq)
+                         else f"Tecla não permitida ou desconhecida: {seq}.")
+            elif cfg["acao"] == "tela_rolar":
+                texto = ("Rolei a janela." if tela.rolar(hwnd, cfg.get("direcao"))
+                         else "Não consegui rolar essa janela.")
+            else:
+                texto = (f"Cliquei em {cfg['nome']} com o mouse." if tela.apontar(hwnd, cfg.get("nome"))
+                         else f"Não achei {cfg.get('nome')} para apontar.")
             self._registrar_auditoria(cfg, texto)
             return texto
         if cfg.get("acao") in ("prateleira_ler", "prateleira_adicionar", "notificacoes_ler", "wallpaper_definir"):
