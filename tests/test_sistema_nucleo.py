@@ -209,3 +209,95 @@ def test_voz_pergunta_sobre_musica_ainda_vai_pro_modelo(tmp_path, monkeypatch):
     ponte._voz_para_automacao("Ok Nucleo, que música tá tocando?")
     assert chamadas  # não executou música, foi pro modelo
     ponte.shutdown()
+
+
+# ---------- fechar_app: fallback para processo não cadastrado ----------
+
+def test_fechar_app_desconhecido_cai_no_encerrar_por_nome(tmp_path):
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    texto = ponte._executar_cfg_plano({"acao": "fechar_app", "app": "appfantasma123"})
+    assert "appfantasma123" in texto and ("encontrei" in texto.lower() or "encerr" in texto.lower())
+    ponte.shutdown()
+
+
+def test_voz_fechar_app_desconhecido_tenta_processo(tmp_path):
+    app, ponte, avisos = _ponte_com_fluxo(tmp_path)
+    ponte._voz_para_automacao("Ok Nucleo, fecha o appfantasma123")
+    assert avisos[-1].get("confirmar")
+    ponte._voz_para_automacao("Ok Nucleo, confirma")
+    assert "appfantasma123" in avisos[-1]["texto"]
+    ponte.shutdown()
+
+
+# ---------- scrub de segredos antes da nuvem ----------
+
+def test_limpar_esconde_chaves_e_senhas():
+    from pestinha.mind import segredos
+    assert segredos.limpar("minha senha: cavalao123") == "minha [segredo removido]"
+    assert "[segredo removido]" in segredos.limpar("usa sk-abc123XYZ_maisOito")
+    assert "[segredo removido]" in segredos.limpar("OPENAI_API_KEY=sk-muito-secreta-mesmo\noutra linha")
+    assert "[segredo removido]" in segredos.limpar("token=abcdef12345")
+    assert segredos.limpar("que horas são agora?") == "que horas são agora?"
+
+
+def test_limpar_mensagens_cobre_texto_e_blocos():
+    from pestinha.mind import segredos
+    mensagens = [
+        {"role": "user", "content": "a chave é sk-segredo123_extra"},
+        {"role": "user", "content": [
+            {"type": "text", "text": "senha: abc1234"},
+            {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA"}},
+        ]},
+    ]
+    limpas = segredos.limpar_mensagens(mensagens)
+    assert "sk-segredo123_extra" not in limpas[0]["content"]
+    assert "abc1234" not in limpas[1]["content"][0]["text"]
+    assert limpas[1]["content"][1]["type"] == "image_url"
+
+
+def test_chat_glm_e_openrouter_limpam_antes_de_enviar(monkeypatch):
+    from pestinha.mind import glm, nuvem
+    corpos = []
+
+    class FakeResp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b'{"choices":[{"message":{"content":"ok"}}]}'
+
+    monkeypatch.setattr("urllib.request.urlopen",
+                        lambda req, timeout=0: (corpos.append(req.data), FakeResp())[1])
+    glm.chat([{"role": "user", "content": "senha: supersecreta"}], "glm-4.7-flash", "chave-x")
+    nuvem.chat([{"role": "user", "content": "token=abc987654"}], "openrouter/free", "chave-y")
+    assert b"supersecreta" not in corpos[0] and b"segredo removido" in corpos[0]
+    assert b"abc987654" not in corpos[1]
+
+
+# ---------- clima_cidade (Hub -> perm -> resumo do dia) ----------
+
+def test_hub_definir_clima_cidade_grava_perm(tmp_path):
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    ponte.hub_definir("clima_cidade", "Recife")
+    assert app.perms.get("clima_cidade") == "Recife"
+    ponte.shutdown()
+
+
+def test_resumo_do_dia_usa_cidade_das_perms(tmp_path, monkeypatch):
+    app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    app.perms["clima_cidade"] = "Recife"
+    from pestinha.automacao import apis_externas
+    cidades = []
+    monkeypatch.setattr(apis_externas, "clima", lambda c: cidades.append(c) or "sol")
+    monkeypatch.setattr(apis_externas, "noticias", lambda: "Manchetes: ok.")
+    ponte._executar_cfg_plano({"acao": "resumo_dia"})
+    assert cidades == ["Recife"]
+    ponte.shutdown()
+
+
+def test_hub_tem_campo_de_texto_para_cidade():
+    hub = (ROOT / "pestinha" / "ui" / "web" / "hub.js").read_text(encoding="utf-8")
+    assert "clima_cidade" in hub and "tipo: 'texto'" in hub

@@ -9,6 +9,8 @@ import json
 import os
 import urllib.request
 
+from .segredos import limpar_mensagens
+
 URL = "https://openrouter.ai/api/v1/chat/completions"
 
 
@@ -28,7 +30,8 @@ def chat(mensagens, modelo, chave_api, timeout=60):
     """Uma resposta de texto do modelo da nuvem, no formato OpenAI."""
     if not modelo_gratuito(modelo):
         raise ValueError("OpenRouter bloqueado: use openrouter/free ou um modelo gratuito com sufixo :free.")
-    corpo = json.dumps({"model": modelo, "messages": mensagens, "stream": False}).encode("utf-8")
+    corpo = json.dumps({"model": modelo, "messages": limpar_mensagens(mensagens),
+                        "stream": False}).encode("utf-8")
     pedido = urllib.request.Request(URL, data=corpo, headers={
         "Content-Type": "application/json",
         "Authorization": f"Bearer {chave_api}",

@@ -7,6 +7,8 @@ import time
 import urllib.error
 import urllib.request
 
+from .segredos import limpar_mensagens
+
 URL = "https://api.z.ai/api/paas/v4/chat/completions"
 MODELOS_TEXTO = ("glm-4.7-flash", "glm-4.6v-flash")
 MODELO_VISAO = "glm-4.6v-flash"
@@ -99,7 +101,7 @@ def chat(mensagens, modelo, chave_api, timeout=90):
         raise ErroGLM("A chave Z.ai não está cadastrada no Hub.")
     corpo = json.dumps({
         "model": modelo,
-        "messages": mensagens,
+        "messages": limpar_mensagens(mensagens),
         "stream": False,
         "thinking": {"type": "enabled"},
     }).encode("utf-8")

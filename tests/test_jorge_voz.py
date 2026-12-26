@@ -64,7 +64,8 @@ def test_acao_sensivel_pede_confirmacao_por_voz(tmp_path):
     assert _nos_comando(app, "fecha o bloco de notas") == []
     assert any(a.get("confirmar") for a in avisos)
     ponte._voz_para_automacao("Ok Nucleo, confirma")
-    assert len(_nos_comando(app, "fecha o bloco de notas")) == 1
+    # app fora do catálogo: executa o encerramento pelo nome, sem criar nó no Fluxos
+    assert "bloco de notas" in avisos[-1]["texto"]
     ponte.shutdown()
 
 
@@ -322,7 +323,7 @@ def test_confirmacao_por_botao_executa_ou_cancela_a_acao_sensivel(tmp_path, monk
     ponte._ouvir_fala("Ok Nucleo, fecha o bloco de notas")
     assert avisos[-1]["confirmar"] is True and _nos_comando(app, "fecha o bloco de notas") == []
     ponte.confirmar_voz(True)
-    assert len(_nos_comando(app, "fecha o bloco de notas")) == 1
+    assert "bloco de notas" in avisos[-1]["texto"]
     ponte._ouvir_fala("Ok Nucleo, fecha a calculadora")
     ponte.confirmar_voz(False)
     assert _nos_comando(app, "fecha a calculadora") == [] and ponte._pendente_voz is None

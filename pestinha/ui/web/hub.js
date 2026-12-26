@@ -189,6 +189,9 @@
       itens: [
         { chave: 'clipboard_historico', titulo: 'Histórico do clipboard', ligado: e => !!e.clipboard_historico,
           desc: 'Guarda o texto que você copia, até 60 itens, em memory/clipboard.json. Não ligue se copia senhas.' },
+        { tipo: 'texto', chave: 'clima_cidade', titulo: 'Cidade do clima', ligado: e => !!e.clima_cidade,
+          desc: 'Cidade usada no resumo do dia e quando você pergunta o tempo sem dizer onde.',
+          placeholder: 'Ex.: Recife', valor: e => e.clima_cidade || '' },
       ],
     },
     PAGINAS_GRUPO,
@@ -348,6 +351,7 @@
     escuta_jorge: ['#ffe08c', '<rect x="9" y="3" width="6" height="10" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>'],
     jorge_visao: ['#8fc2ff', '<path d="M2.5 12C3.8 8.7 7.6 5.5 12 5.5s8.2 3.2 9.5 6.5c-1.3 3.3-5.1 6.5-9.5 6.5S3.8 15.3 2.5 12z"/><circle cx="12" cy="12" r="3"/>'],
     clipboard_historico: ['#b8f0c4', '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4a3 3 0 0 1 6 0M9 11h6M9 15h4"/>'],
+    clima_cidade: ['#8ce6e0', '<path d="M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0 1 13 0c0 5.3-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>'],
     pausado: ['#cfd6e4', '<path d="M9 5v14M15 5v14"/>'],
     ilha_solo: ['#8ce6e0', '<circle cx="12" cy="9" r="3.5"/><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"/><path d="M9 9h.01M15 9h.01"/>'],
     bolinha: ['#ffb08c', '<circle cx="12" cy="12" r="8"/><path d="M12 4c3 2 5 5 5 8s-2 6-5 8M12 4c-3 2-5 5-5 8s2 6 5 8"/>'],
@@ -486,6 +490,7 @@
         if (item.tipo === 'pet') { linhas.push(linhaPersonagem(item)); continue; }
         if (item.tipo === 'pessoa') { linhas.push(linhaPessoa(item)); continue; }
         if (item.tipo === 'escolha') { linhas.push(linhaOpcao(item, g)); continue; }
+        if (item.tipo === 'texto') { linhas.push(linhaTexto(item, g)); continue; }
         const ligado = item.ligado(estado);
         const bloqueada = !!item.depende && !estado[item.depende];
         const linha = el('div', 'hub-item' + (ligado ? ' ligado' : '') + (bloqueada ? ' bloqueado' : ''));
@@ -547,6 +552,23 @@
     });
     caixa.append(botao, lista);
     return caixa;
+  }
+  function linhaTexto(item, g) {
+    const linha = el('div', 'hub-item ligado');
+    const texto = el('div', 'hub-item-texto');
+    texto.append(el('div', 'hub-item-titulo', item.titulo), el('small', '', item.desc));
+    const caixa = el('input', 'hub-nivel');
+    caixa.type = 'text';
+    caixa.maxLength = 80;
+    caixa.value = item.valor(estado);
+    caixa.placeholder = item.placeholder || '';
+    caixa.setAttribute('aria-label', item.titulo);
+    caixa.addEventListener('change', () => {
+      estado = { ...estado, [item.chave]: caixa.value.trim() };
+      enviarDefinicao(item.chave, caixa.value.trim());
+    });
+    linha.append(iconePara(item, g), texto, caixa);
+    return linha;
   }
   function niveisSalvos() {
     try { return JSON.parse(estado.agente_niveis || '{}') || {}; } catch { return {}; }

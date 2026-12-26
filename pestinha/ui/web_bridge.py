@@ -68,7 +68,7 @@ HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_his
               "pet_mente", "mente_llm", "ia_arquivos", "pausado", "offline", "narrador",
               "bolinha", "fogos", "tela_cheia", "rotina", "segundo_celebro",
               "voz", "voz_modo", "ilha_solo", "modo_teste", "mostrar_emocao",
-              "provedor_llm", "glm_api_key", "glm_modelo", "glm_visao",
+              "provedor_llm", "glm_api_key", "glm_modelo", "glm_visao", "clima_cidade",
               "openrouter_key", "openrouter_modelo", "openrouter_visao", "whatsapp_transporte",
               "whatsapp_voz_confirma",
               "dock_ativo", "dock_posicao", "dock_esconder_taskbar", "dock_zoom",
@@ -1072,6 +1072,7 @@ class Ponte(QObject):
             "openrouter_key_set": bool(str(self.app.perms.get("openrouter_key") or "").strip()),
             "openrouter_modelo": str(self.app.perms.get("openrouter_modelo") or "")[:120],
             "openrouter_visao": str(self.app.perms.get("openrouter_visao") or "")[:120],
+            "clima_cidade": str(self.app.perms.get("clima_cidade") or "")[:80],
             "inicio_windows": self._inicio_windows(),
             "pet_escolhido": str(self.app.perms.get("pet", "bryan"))[:40],
             "pets": self._pets(),
@@ -1280,6 +1281,8 @@ class Ponte(QObject):
                 self.app.apply_perms({chave: modelo})
             elif chave == "openrouter_modelo":
                 self.app.apply_perms({"openrouter_modelo": "openrouter/free"})
+        elif chave == "clima_cidade":
+            self.app.apply_perms({"clima_cidade": str(valor).strip()[:80]})
         elif chave == "ilha_estilo":
             self.app.apply_perms({"ilha_estilo": "compacta"})   # estilo único: sempre compacta
         elif chave == "pet":
@@ -1832,6 +1835,12 @@ class Ponte(QObject):
                 self._ultima_resposta_acao = texto
                 self._registrar_auditoria(cfg, texto)
                 return self._aviso_jorge(texto)
+        if cfg.get("acao") == "fechar_app" and self.app.automacao_apps._item(cfg["app"]) is None:
+            # não cadastrado: encerra o processo pelo nome (respeitando os protegidos)
+            texto = self._tarefa_agente({"nome": cfg["app"]})
+            self._ultima_resposta_acao = texto
+            self._registrar_auditoria(cfg, texto)
+            return self._aviso_jorge(texto)
         if self._no_voz_existente(cfg) and self.app.automacao.grafo.get("ativo"):
             # mesma intenção, outra frase: reaproveita o nó que já existe (não cria fluxo novo)
             self.app._executar_acao_automacao(cfg, {})
@@ -2134,7 +2143,8 @@ class Ponte(QObject):
         acao = cfg["acao"]
         try:
             if acao == "clima":
-                return apis_externas.clima(cfg.get("cidade"))
+                cidade = cfg.get("cidade") or self.app.perms.get("clima_cidade")
+                return apis_externas.clima(cidade)
             if acao == "cotacao":
                 return apis_externas.cotacao(cfg.get("moeda", "USD"))
             if acao == "noticias":
@@ -2234,6 +2244,10 @@ class Ponte(QObject):
                 return "Não tenho uma aba com esse nome."
             self.abrir_aba.emit(aba)
             texto = f"Abri a aba {aba}."
+            self._registrar_auditoria(cfg, texto)
+            return texto
+        if cfg.get("acao") == "fechar_app" and self.app.automacao_apps._item(cfg.get("app")) is None:
+            texto = self._tarefa_agente({"nome": cfg.get("app")})
             self._registrar_auditoria(cfg, texto)
             return texto
         erro = validar_cfg(cfg)
