@@ -36,3 +36,8 @@
   `<ul class="escolha-lista">` com itens `<li>`. Em hub.js há o helper `escolhaMenu({itens, valor,
   aoEscolher, rotulo})` — use-o para qualquer lista nova.
 - Nunca usar `<select>` nativo: o menu que ele abre é do Windows e não aceita o tema do app.
+
+## Reiniciar o app
+- Encerre `python.exe` **e** `pythonw.exe` cujo comando contenha `main.py`. O app tem trava de instância única:
+  se a antiga ficar viva, a nova não assume e a versão velha continua na tela.
+- Depois de subir, confirme que o PID em `%TEMP%\pestinha-*.lock` é o do processo novo.
