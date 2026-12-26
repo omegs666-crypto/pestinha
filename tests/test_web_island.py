@@ -1003,8 +1003,8 @@ def test_chat_limpo_mantem_um_so_fantasma_e_estado_vazio_util(tmp_path):
 
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
-def test_chat_limpo_sem_rail_e_sugestoes_com_mascotes(tmp_path):
-    """O chat é limpo: sem coluna de cards, só conversa + atalhos visuais com fantasmas."""
+def test_chat_estilo_mochi_rail_e_sugestoes_com_mascotes(tmp_path):
+    """O chat segue a referência: rail com relógio/clipboard/notas, header avatar+nome e chips pequenos."""
     _qt()
     ilha = web_island.WebIlha(FakeApp(tmp_path))
     ilha.show()
@@ -1013,20 +1013,26 @@ def test_chat_limpo_sem_rail_e_sugestoes_com_mascotes(tmp_path):
         nucleoDebug.mostrarVista('chat');
         const painel = document.querySelector('.cp-painel[data-aba="chat"]');
         return JSON.stringify({
-            rail: !!painel.querySelector('.chat-rail'),
-            cards: painel.querySelectorAll('[data-chat-card]').length,
+            cards: [...painel.querySelectorAll('[data-chat-card]')].map(e => e.dataset.chatCard),
+            identidade: !!painel.querySelector('.chat-id .chat-sub #ficha-status'),
+            avatarGrande: getComputedStyle(painel.querySelector('.slot-chat')).width,
             rotuloAtalhos: !!painel.querySelector('.chat-sugestoes small'),
             prompts: [...painel.querySelectorAll('.chat-prompt')].map(b => ({
                 texto: b.querySelector('.chat-prompt-label')?.textContent.trim(),
                 pedido: b.dataset.prompt,
                 canvas: !!b.querySelector('canvas'),
             })),
+            linkNotas: !!painel.querySelector('[data-chat-aba="notas"]'),
         });
     })()"""))
-    assert dados["rail"] is False and dados["cards"] == 0
+    assert dados["cards"] == ["relogio", "clipboard", "notas"]
+    assert dados["identidade"] and int(float(dados["avatarGrande"].replace("px", ""))) >= 48
     assert dados["rotuloAtalhos"] is False
     assert len(dados["prompts"]) == 4
     assert all(p["texto"] and p["pedido"] and p["canvas"] for p in dados["prompts"])
+    assert dados["linkNotas"]
+    _js(ilha, "document.querySelector('[data-chat-aba=\"notas\"]').click(); 1")
+    assert _js(ilha, "window.nucleoCompacta.aba()") == "notas"
     ilha.shutdown()
     ilha.close()
 

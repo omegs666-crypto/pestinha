@@ -1,6 +1,5 @@
 """Aba Tradutor: tradução rápida via MyMemory, com segredos removidos antes de sair do PC."""
 import json
-import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -90,12 +89,9 @@ def test_agente_ganha_ferramenta_traduzir():
     assert nivel == "livre"
 
 
-def test_chat_sem_rail_nem_rotulo_de_secao():
+def test_chat_estilo_mochi_sem_rotulo_de_secao():
     index = (WEB / "index.html").read_text(encoding="utf-8")
-    assert "chat-rail" not in index
-    assert "chat-msg-count" not in index and "chat-clipboard-lista" not in index
-    assert ">ATALHOS<" not in index.replace(" ", "") or "ATALHOS" not in index
-    ilha = (WEB / "ilha.js").read_text(encoding="utf-8")
-    # os IDs saíram do HTML: o JS só pode escrever neles com guarda
-    assert re.search(r"const \w+ = \$\('#chat-activity'\); if \(\w+\)", ilha)
-    assert re.search(r"const \w+ = \$\('#chat-msg-count'\); if \(\w+\)", ilha)
+    assert "chat-rail" in index                                    # os 3 cards da referência ficam
+    assert "chat-clipboard-lista" in index and "chat-notas-resumo" in index
+    assert "chat-id" in index and "chat-sub" in index              # header avatar + nome + modelo·status
+    assert "ATALHOS" not in index                                  # sem rótulo de seção nos chips
