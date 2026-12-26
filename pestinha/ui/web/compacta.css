@@ -196,8 +196,7 @@
   background:
     radial-gradient(ellipse at 14% 82%, rgba(84, 92, 145, .20), transparent 42%),
     radial-gradient(ellipse at 80% 18%, rgba(177, 112, 70, .14), transparent 38%),
-    linear-gradient(145deg, #15161c, #111216 74%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); }
+    linear-gradient(145deg, #15161c, #111216 74%); }
 /* cabeçalho estilo Mochi: avatar grande + nome + "modelo · status", sem linha divisória */
 .cp-painel .chat .topo { gap: 10px; align-items: center; padding: 4px 6px 8px; border-bottom: 0; }
 .cp-painel .slot-chat { width: 52px; height: 56px; }
@@ -224,21 +223,22 @@
 .cp-painel .chat-sugestoes { flex: none; display: flex; justify-content: center;
   align-items: center; gap: 8px; overflow: hidden; padding: 2px 0; }
 .cp-painel .chat-sugestoes .chat-prompt { min-width: 0; height: 28px; display: flex; align-items: center;
-  gap: 5px; overflow: hidden; padding: 3px 11px; border: 1px solid rgba(255, 255, 255, .08);
+  gap: 5px; overflow: hidden; padding: 3px 11px;
   border-radius: 14px; background: rgba(255, 255, 255, .045); color: #d8d9e2; text-align: left; }
-.cp-painel .chat-prompt:hover { transform: translateY(-1px); border-color: rgba(255, 255, 255, .18);
-  background: rgba(255, 255, 255, .09); }
+.cp-painel .chat-prompt:hover { transform: translateY(-1px); background: rgba(255, 255, 255, .09); }
 .cp-painel .chat-prompt canvas { flex: none; width: 16px; height: 16px; }
 .cp-painel .chat-prompt-label { min-width: 0; overflow: hidden; font-size: 10px; white-space: nowrap;
   text-overflow: ellipsis; }
 .cp-painel .composer { margin-top: 1px; padding-left: 15px; background: rgba(10, 11, 16, .68);
-  border-color: rgba(255, 255, 255, .12); }
+  border: 0; }
+.cp-painel .composer textarea { border: 0; }
+.cp-painel .composer textarea:focus { border-color: transparent; }
 .cp-painel .vibra { display: none; }
 /* o menu ⋮ nunca estica o painel: dropdown fechado, com rolagem própria */
 .cp-painel .menu-chat-itens { width: 262px; max-height: 300px; overflow-y: auto; scrollbar-width: thin; }
 .cp-painel .chat-rail { flex: none; width: 206px; min-width: 0; min-height: 0; display: flex; flex-direction: column;
   gap: 8px; overflow: hidden; }
-.cp-painel .chat-card { min-width: 0; padding: 10px 11px; border: 1px solid rgba(255, 255, 255, .085);
+.cp-painel .chat-card { min-width: 0; padding: 10px 11px;
   border-radius: 15px; background: linear-gradient(145deg, rgba(30, 31, 39, .82), rgba(21, 22, 28, .82)); }
 .cp-painel .chat-clock { flex: none; min-height: 67px; display: flex; align-items: center; gap: 10px; }
 .chat-clock-face { flex: none; width: 42px; height: 42px; fill: none; stroke: rgba(195, 199, 215, .55);
@@ -295,8 +295,9 @@
 .cp-painel > iframe[data-quadro] { flex: 1; min-height: 0; width: 100%; height: 100%; border: 0; border-radius: 18px; background: transparent; display: block; }
 
 /* ===== bolha do usuário mais leviana (acento translúcido, sem gradiente pesado) ===== */
+.cp-painel .msg-bolha { border: 0; }
 .cp-painel .msg.usuario .msg-bolha { background: color-mix(in srgb, var(--a1) 15%, rgba(255, 255, 255, .05));
-  color: var(--texto); border: 1px solid color-mix(in srgb, var(--a1) 32%, transparent); }
+  color: var(--texto); }
 
 /* ===== aba tradutor ===== */
 .cp-trad { gap: 8px; }
