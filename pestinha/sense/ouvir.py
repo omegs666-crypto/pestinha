@@ -166,6 +166,7 @@ class Ouvinte(QThread):
 
     estado = Signal(str)            # "ouvindo", "transcrevendo", "pronto"
     transcrito = Signal(str)
+    amostras = Signal(object)       # as amostras da fala (float32 16 kHz), antes do texto — p/ Voice ID
     erro = Signal(str)
     nivel = Signal(float)           # volume do microfone, bloco a bloco (move a onda e o Jorge)
 
@@ -185,6 +186,7 @@ class Ouvinte(QThread):
             self.estado.emit("transcrevendo")
             texto = transcrever(recorte.fala())
             if texto:
+                self.amostras.emit(recorte.fala())
                 self.transcrito.emit(texto)
             else:
                 self.erro.emit("Não entendi o que foi dito. Tente de novo.")
@@ -201,6 +203,7 @@ class EscutaContinua(QThread):
     """
 
     fala = Signal(str)              # cada fala transcrita; a Ponte decide se é para o Jorge
+    amostras = Signal(object)       # as amostras da fala (float32 16 kHz), antes do texto — p/ Voice ID
     erro = Signal(str)
     nivel = Signal(float)           # volume do microfone, bloco a bloco (move a onda do Núcleo)
 
@@ -215,6 +218,7 @@ class EscutaContinua(QThread):
                         continue
                     texto = transcrever(recorte.fala())
                     if texto:
+                        self.amostras.emit(recorte.fala())
                         self.fala.emit(texto)
         except Exception as error:      # microfone ausente ou driver: a escuta para, sem derrubar o app
             self.erro.emit(mensagem_de_erro(error))

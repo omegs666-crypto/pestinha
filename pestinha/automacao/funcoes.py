@@ -22,6 +22,7 @@ FUNCOES = {
     "tela_rolar": "Rola a janela ativa para cima ou para baixo.",
     "tela_apontar": "Clique do mouse real no centro de um elemento pelo nome.",
     "telegram_enviar": "Envia mensagem para um chat do seu Telegram (canal precisa estar ligado no Hub).",
+    "piloto": "Modo Piloto: dirige a tela sozinho até concluir o objetivo (precisa estar ligado no Hub).",
     "chat": "Conversa escrita com o Núcleo.",
     "hub": "Hub de funções: ligar e desligar tudo.",
     "fluxos": "Fluxos de automação: gatilhos e ações.",

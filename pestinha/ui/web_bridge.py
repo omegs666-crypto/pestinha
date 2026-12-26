@@ -36,10 +36,12 @@ from ..sense.documentos import extrair_texto
 from ..sense.intencao import interpretar_resposta, prompt_intencao
 from ..compacta import notas as notas_arquivo
 from ..compacta.lembretes import Lembretes
-from ..automacao.ferramentas_agente import (construir_registro_completo, executar_plano_com_pausa, ferramenta_direta, plano_do_modelo,
+from ..automacao import piloto as piloto_mod
+from ..automacao.ferramentas_agente import (construir_registro_completo, executar_plano_com_pausa, ferramenta_direta, liberar_agente, plano_do_modelo,
                                             prompt_plano, parar_agente, validar_cfg, executar_plano, NIVEIS as NIVEIS_AGENTE)
 from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
-from ..sense.comando_voz import acao_para, eh_acordar, eh_confirmacao, eh_descanso, eh_pergunta, eh_ruido, eh_tarefa, extrair_comando, nome_arquivo_pedido, passos_voz, pergunta_acao, resposta_acao, tirar_endereco, eh_consulta_ferramenta, eh_pedido_de_acao, normalizado, PERGUNTA_ACOES
+from ..sense.comando_voz import acao_para, eh_acordar, eh_confirmacao, eh_descanso, eh_pergunta, eh_piloto_parar, eh_ruido, eh_tarefa, extrair_comando, nome_arquivo_pedido, objetivo_piloto, passos_voz, pedido_vozid, pergunta_acao, resposta_acao, tirar_endereco, eh_consulta_ferramenta, eh_pedido_de_acao, normalizado, PERGUNTA_ACOES
+from ..sense import vozid as vozid_mod
 from ..automacao import sistema as sistema_mod
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
 
@@ -72,7 +74,7 @@ HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_his
               "provedor_llm", "glm_api_key", "glm_modelo", "glm_visao", "clima_cidade",
               "openrouter_key", "openrouter_modelo", "openrouter_visao", "whatsapp_transporte",
               "whatsapp_voz_confirma", "whatsapp_canal", "whatsapp_chats",
-              "telegram_ativo", "telegram_token", "telegram_chats",
+              "telegram_ativo", "telegram_token", "telegram_chats", "piloto", "vozid",
               "dock_ativo", "dock_posicao", "dock_esconder_taskbar", "dock_zoom",
               "dock_widgets", "dock_fixados"}
 ABAS_COMPACTA = ("musica", "busca", "ia", "calendario", "notas", "prateleira", "wallpapers", "clipboard",
@@ -260,6 +262,10 @@ class Ponte(QObject):
         self._timer_audio_imagem.timeout.connect(self._tocar_audio_espera_imagem)
         self._plano_pendente = None
         self._plano_origem = {}
+        self._piloto = None              # thread do Modo Piloto quando está dirigindo a tela
+        self._vozid_capturando = None    # lista enquanto "aprende minha voz" recolhe amostras
+        self._vozid_amostras = None      # amostras da última fala, consumidas pelo comando seguinte
+        self._vozid_avisou = 0.0
         self._ouvindo_ate = 0.0
         self._escuta = None
         self._armado_ate = 0.0
@@ -407,6 +413,8 @@ class Ponte(QObject):
         self._ollama_narrador.shutdown()
         self._ollama_falas.shutdown()
         self._voz.shutdown()
+        if self._piloto is not None:
+            self._piloto.parar()
         for nome in ("_ouvinte", "_escuta", "_baixador", "_sintetizador", "_baixador_tts"):
             tarefa = getattr(self, nome, None)
             if tarefa is not None and tarefa.isRunning():
@@ -1091,6 +1099,11 @@ class Ponte(QObject):
             "telegram_ativo": bool(self.app.perms.get("telegram_ativo")),
             "telegram_token_set": bool(str(self.app.perms.get("telegram_token") or "").strip()),
             "telegram_chats": str(self.app.perms.get("telegram_chats") or "")[:200],
+            "piloto": bool(self.app.perms.get("piloto")),
+            "piloto_ativo": self._piloto is not None and self._piloto.is_alive(),
+            "vozid": bool(self.app.perms.get("vozid")),
+            "vozid_enrolado": bool(self.app.perms.get("vozid"))
+                and vozid_mod.enrolado(self._vozid_arquivo()),
             "canais_online": sorted(self._canais),
             "dock_ativo": bool(self.app.perms.get("dock_ativo")),
             "dock_posicao": (self.app.perms.get("dock_posicao")
@@ -1449,7 +1462,59 @@ class Ponte(QObject):
         """A janela do Hub pede uma aba da ilha compacta; a ilha escuta `abrir_aba`."""
         self.abrir_aba.emit(str(aba)[:30])
 
+    def _receber_amostras(self, dados):
+        """Amostras da fala chegam antes do texto; o próximo comando consumido as usa no Voice ID."""
+        self._vozid_amostras = dados
+
+    def _vozid_arquivo(self):
+        return Path(self.app.paths.memory) / "vozid.json"
+
+    def _vozid_porta(self):
+        """True se a fala pode seguir; False quando foi consumida pelo aprendizado ou barrada."""
+        amostras, self._vozid_amostras = self._vozid_amostras, None
+        if self._vozid_capturando is not None:
+            self._vozid_alimentar(amostras)
+            return False
+        if not self.app.perms.get("vozid") or not vozid_mod.enrolado(self._vozid_arquivo()):
+            return True
+        if amostras is None:
+            return True                 # fala sem amostras (botão do chat): não dá para medir
+        score, ok = vozid_mod.verificar(self._vozid_arquivo(), amostras)
+        if ok:
+            return True
+        if time.monotonic() - self._vozid_avisou > 60:
+            self._vozid_avisou = time.monotonic()
+            self._aviso_jorge("Voz não reconhecida — comando ignorado.", tom="alerta", falar=False)
+        log_module.log(f"[vozid] voz estranha barrada (score {score:.2f})" if score is not None
+                       else "[vozid] fala curta demais para medir")
+        return False
+
+    VOZID_FRASES = 3
+
+    def _vozid_comecar(self):
+        self._vozid_capturando = []
+        self._aviso_jorge(f"Vou aprender sua voz: fala {self.VOZID_FRASES} frases quaisquer, uma por vez.")
+
+    def _vozid_alimentar(self, amostras):
+        if amostras is None or not vozid_mod.aprender(self._vozid_arquivo(), amostras):
+            return self._aviso_jorge("Não consegui medir essa fala. Fala mais uma frase qualquer.")
+        self._vozid_capturando.append(1)
+        n = len(self._vozid_capturando)
+        if n < self.VOZID_FRASES:
+            return self._aviso_jorge(f"Guardei {n} de {self.VOZID_FRASES}. Fala mais uma frase qualquer.")
+        self._vozid_capturando = None
+        self.app.apply_perms({"vozid": True})
+        self._aviso_jorge("Pronto, aprendi sua voz — só você me acorda agora. 'Esquece minha voz' desfaz.")
+
+    def _vozid_esquecer(self):
+        self._vozid_capturando = None
+        vozid_mod.esquecer(self._vozid_arquivo())
+        self.app.apply_perms({"vozid": False})
+        self._aviso_jorge("Esqueci sua voz — qualquer voz me acorda de novo.")
+
     def _voz_para_automacao(self, texto):
+        if not self._vozid_porta():
+            return
         self.app.disparar_automacao("voz", texto)
         comando = extrair_comando(texto)
         if comando:
@@ -1509,6 +1574,8 @@ class Ponte(QObject):
 
     def _ouvir_fala(self, texto):
         """Cada fala da escuta contínua: com "Ok Nucleo" age; sem a palavra, só segue uma conversa aberta."""
+        if not self._vozid_porta():
+            return
         agora = time.monotonic()
         comando = extrair_comando(texto)
         if self._dormindo and comando is not None and eh_acordar(comando):
@@ -1579,6 +1646,7 @@ class Ponte(QObject):
         ativa = self._escuta is not None and self._escuta.isRunning()
         if querida and not ativa:
             self._escuta = ouvir_mod.EscutaContinua(self)
+            self._escuta.amostras.connect(self._receber_amostras)
             self._escuta.fala.connect(self._ouvir_fala)
             self._escuta.erro.connect(self.erro)
             self._escuta.nivel.connect(self.voz_nivel)
@@ -1613,6 +1681,16 @@ class Ponte(QObject):
             # Uma nova intenção substitui a prévia antiga; o rascunho fica no WhatsApp, sem envio.
             self._whatsapp_pendente = None
             self._timer_whatsapp.stop()
+        if eh_piloto_parar(comando):
+            return self._aviso_jorge(self._piloto_parar())
+        objetivo = objetivo_piloto(comando)
+        if objetivo is not None:
+            return self._aviso_jorge(self._iniciar_piloto(objetivo))
+        pedido = pedido_vozid(comando)
+        if pedido == "aprender":
+            return self._vozid_comecar()
+        if pedido == "esquecer":
+            return self._vozid_esquecer()
         if eh_confirmacao(comando):
             if self._plano_pendente:
                 return self._continuar_plano(True)
@@ -1654,6 +1732,7 @@ class Ponte(QObject):
     def parar_agente(self):
         """Esc duas vezes: para o plano em andamento e descarta a confirmação pendente."""
         parar_agente()
+        self._piloto_parar()
         self._plano_pendente = None
         self._whatsapp_pendente = None
         self._whatsapp_escolha_pendente = None
@@ -2274,6 +2353,10 @@ class Ponte(QObject):
             texto = self._telegram_agente(cfg)
             self._registrar_auditoria(cfg, texto)
             return texto
+        if cfg.get("acao") == "piloto":
+            texto = self._iniciar_piloto(cfg.get("objetivo"))
+            self._registrar_auditoria(cfg, texto)
+            return texto
         if cfg.get("acao") == "tarefa_encerrar":
             texto = self._tarefa_agente(cfg)
             self._registrar_auditoria(cfg, texto)
@@ -2754,6 +2837,13 @@ class Ponte(QObject):
         self.chat_voz.emit(json.dumps({"role": "user", "texto": f"[{canal} · {remetente}] {texto}"},
                                       ensure_ascii=False))
         norm = normalizado(texto)
+        if eh_piloto_parar(norm):
+            self._remoto["aviso"] = self._piloto_parar()
+            return self._canal_flush()
+        objetivo = objetivo_piloto(texto)
+        if objetivo:
+            self._remoto["aviso"] = self._iniciar_piloto(objetivo)
+            return self._canal_flush()
         if eh_confirmacao(norm) or norm in CANCELA_REMOTA:
             pendente = self._whatsapp_pendente or self._plano_pendente or self._pendente_voz
             if pendente:
@@ -2837,6 +2927,84 @@ class Ponte(QObject):
         if not texto:
             return "Mandar o quê no Telegram?"
         return "Mandei no Telegram." if canal.enviar(alvo, texto) else "O Telegram não aceitou a mensagem."
+
+    # ----- Modo Piloto: o Núcleo dirige a tela sozinho até concluir o objetivo -----
+
+    def _iniciar_piloto(self, objetivo):
+        """Devolve o texto do aviso; a thread só sobe se a perm `piloto` estiver ligada no Hub."""
+        objetivo = str(objetivo or "").strip()[:300]
+        if not objetivo:
+            return "Diga o objetivo do piloto, tipo: 'piloto, abre o bloco de notas e escreve oi'."
+        if not self.app.perms.get("piloto"):
+            return "O Modo Piloto está desligado. Liga no Hub (grupo Outras) e me pede de novo."
+        if self._piloto is not None and self._piloto.is_alive():
+            return "O piloto já está rodando. 'Para o piloto' encerra ele."
+        liberar_agente()               # limpa um Esc Esc antigo para não matar o laço no nascer
+        registro = construir_registro_completo(self, executor=self._executar_cfg_plano,
+                                             niveis=self._niveis_agente())
+        self._piloto = piloto_mod.Piloto(
+            objetivo, registro,
+            observar=self._piloto_observar, perguntar=self._chamar_llm,
+            ao_passo=self._piloto_passo, ao_fim=self._piloto_fim)
+        self._piloto.start()
+        return (f"Piloto assumindo a tela: {objetivo}. "
+                "Eu aviso a cada passo; 'para o piloto' ou Esc duas vezes encerra.")
+
+    def _piloto_parar(self):
+        piloto, self._piloto = self._piloto, None
+        if piloto is not None:
+            piloto.parar()
+            return "Piloto parado."
+        return "Não tem piloto rodando."
+
+    def _piloto_observar(self):
+        try:
+            from ..sense import tela
+            hwnd, titulo, processo = tela.janela_ativa()
+            return tela.resumir(tela.ler_janela(hwnd), titulo, processo) or \
+                "A janela ativa não expõe elementos para ler."
+        except Exception as erro:
+            return f"Não consegui ler a tela: {type(erro).__name__}"
+
+    def _piloto_passo(self, nome, args, resultado):
+        resumo_args = ", ".join(f"{k}={v}" for k, v in list(args.items())[:2])
+        self.chat_voz.emit(json.dumps(
+            {"role": "assistant", "texto": f"piloto › {nome}({resumo_args}) → {str(resultado)[:140]}"},
+            ensure_ascii=False))
+
+    def _piloto_fim(self, resumo):
+        self._piloto = None
+        self.chat_voz.emit(json.dumps({"role": "assistant", "texto": f"piloto › {resumo}"},
+                                      ensure_ascii=False))
+        self.chat_fim.emit()           # dispara o flush do canal remoto que pediu o piloto
+        self._aviso_jorge(str(resumo)[:LIMITE_BALAO], falar=False)
+
+    def _chamar_llm(self, mensagens):
+        """Chamada síncrona ao provedor do chat (o Piloto roda numa thread própria); '' se falhar."""
+        import json as _json
+        import urllib.request
+        from ..mind import glm, nuvem
+        from ..mind.ollama_local import OLLAMA_HOST
+        provedor = "ollama" if self.offline else str(self.app.perms.get("provedor_llm", "glm"))
+        try:
+            if provedor == "glm" and glm.chave(self.app.perms):
+                return glm.chat(mensagens, glm.modelo_texto(self.app.perms),
+                                glm.chave(self.app.perms)) or ""
+            if provedor == "openrouter" and nuvem.chave(self.app.perms):
+                modelo = str(self.app.perms.get("openrouter_modelo") or "openrouter/free")
+                return nuvem.chat(mensagens, modelo, nuvem.chave(self.app.perms)) or ""
+            modelo = escolher_modelo(self._modelos, self._modelo_preferido)
+            if not modelo:
+                return ""
+            corpo = _json.dumps({"model": modelo, "messages": mensagens,
+                                 "stream": False, "format": "json"}).encode("utf-8")
+            pedido = urllib.request.Request(f"{OLLAMA_HOST}/api/chat", data=corpo,
+                                            headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(pedido, timeout=60) as resposta:
+                return _json.loads(resposta.read().decode("utf-8")).get("message", {}).get("content", "") or ""
+        except Exception as erro:
+            log_module.log(f"[piloto] modelo falhou: {type(erro).__name__}")
+            return ""
 
     @Slot(str, str)
     def falar_resposta(self, modelo, texto):
@@ -2968,6 +3136,7 @@ class Ponte(QObject):
             return
         self._ouvinte = ouvir_mod.Ouvinte(self)
         self._ouvinte.estado.connect(self.voz_estado)
+        self._ouvinte.amostras.connect(self._receber_amostras)
         self._ouvinte.transcrito.connect(self.transcrito)
         self._ouvinte.erro.connect(self.erro)
         self._ouvinte.nivel.connect(self.voz_nivel)

@@ -75,6 +75,8 @@ DEFAULT_PERMISSIONS = {
     "telegram_ativo": False,       # bot do Telegram ouvindo e respondendo (token do @BotFather)
     "telegram_token": "",          # token do bot; fica só em memory/permissions.json
     "telegram_chats": "",          # ids de chat autorizados, separados por vírgula; vazio = todos
+    "piloto": False,             # Modo Piloto: o Núcleo dirige a tela sozinho até concluir o objetivo
+    "vozid": False,              # Voice ID: só a sua voz acorda o Núcleo ("aprende minha voz" grava)
     "dock_ativo": False,         # faixa de apps estilo macOS/Linux (fixados + janelas abertas)
     "dock_posicao": "rodape",    # "rodape" centralizado, "rodape-cheio" largura total, "lateral" direita
     "dock_zoom": True,           # ícones crescem sob o cursor (efeito macOS)

@@ -243,6 +243,53 @@ def resposta_acao(acao, criou=False):
     return texto + " Também criei esse comando no Fluxos para repetir depois." if criou else texto
 
 
+PILOTO_PARAR = {"para o piloto", "para piloto", "parar piloto", "parar o piloto",
+                "cancela piloto", "cancelar piloto", "cancela o piloto", "cancelar o piloto",
+                "encerra o piloto", "encerrar piloto", "sai do piloto", "sair do piloto",
+                "desliga o piloto", "desligar piloto"}
+PILOTO_INICIO = ("modo piloto", "piloto")
+
+
+def objetivo_piloto(comando):
+    """'piloto, abre o chrome e pesquisa gatos' → 'abre o chrome e pesquisa gatos'; None se não é piloto.
+
+    'piloto' sozinho devolve "" (o Núcleo pergunta o objetivo); 'para o piloto' não entra aqui —
+    parar é tratado por eh_piloto_parar.
+    """
+    texto = normalizado(comando)
+    if texto in PILOTO_PARAR:
+        return None
+    for pre in PILOTO_INICIO:
+        if texto == pre:
+            return ""
+        if texto.startswith(pre + " "):
+            return texto[len(pre):].strip()
+    return None
+
+
+def eh_piloto_parar(comando):
+    return normalizado(comando) in PILOTO_PARAR
+
+
+VOZID_APRENDER = {"aprende minha voz", "aprender minha voz", "aprenda minha voz",
+                  "memoriza minha voz", "memorizar minha voz", "reconhece minha voz",
+                  "reconhecer minha voz", "treina minha voz", "treinar minha voz",
+                  "ensina minha voz", "ensinar minha voz", "grava minha voz", "gravar minha voz"}
+VOZID_ESQUECER = {"esquece minha voz", "esquecer minha voz", "apaga minha voz",
+                  "apagar minha voz", "desaprende minha voz", "desaprender minha voz",
+                  "remove minha voz", "remover minha voz", "deleta minha voz", "deletar minha voz"}
+
+
+def pedido_vozid(comando):
+    """'aprende minha voz' → 'aprender', 'esquece minha voz' → 'esquecer'; None se não é sobre Voice ID."""
+    texto = normalizado(comando)
+    if texto in VOZID_APRENDER:
+        return "aprender"
+    if texto in VOZID_ESQUECER:
+        return "esquecer"
+    return None
+
+
 VERBOS_DE_ACAO = {"faz", "faca", "abre", "abra", "fecha", "feche", "liga", "ligue", "desliga", "desligue", "tira",
                   "tire", "toca", "toque", "pausa", "pause", "pula", "pule", "cria", "crie", "envia", "envie",
                   "manda", "mande", "mostra", "mostre", "salva", "salve", "apaga", "apague", "muda", "mude"}

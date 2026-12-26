@@ -194,6 +194,10 @@
         { tipo: 'texto', chave: 'clima_cidade', titulo: 'Cidade do clima', ligado: e => !!e.clima_cidade,
           desc: 'Cidade usada no resumo do dia e quando você pergunta o tempo sem dizer onde.',
           placeholder: 'Ex.: Recife', valor: e => e.clima_cidade || '' },
+        { chave: 'piloto', titulo: 'Modo Piloto', ligado: e => !!e.piloto_ativo,
+          desc: 'O Núcleo dirige a tela sozinho: "piloto, abre o bloco de notas e escreve oi" por voz ou mensagem. Esc duas vezes ou "para o piloto" encerra.' },
+        { chave: 'vozid', titulo: 'Só a sua voz (Voice ID)', ligado: e => !!e.vozid_enrolado,
+          desc: 'Ignora outras pessoas falando "Ok Núcleo". Diga "aprende minha voz" e fale 3 frases para ele gravar seu timbre; "esquece minha voz" apaga.' },
       ],
     },
     {
@@ -394,6 +398,8 @@
     telegram_chats: ['#8fc2ff', '<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>'],
     whatsapp_canal: ['#7ee0a3', '<path d="M12 3.5a8.5 8.5 0 0 0-7.3 12.8L3.5 20.5l4.4-1.1A8.5 8.5 0 1 0 12 3.5z"/><path d="M9 8.5c.5 2.5 3 5.5 6 6l1.5-1.5-2-1.5-1.5 1c-1-.5-2-1.5-2.5-2.5l1-1.5-1-2z"/>'],
     whatsapp_chats: ['#b8f0c4', '<circle cx="9" cy="9" r="3.5"/><path d="M4 20c1.2-3 2.8-4.5 5-4.5s3.8 1.5 5 4.5"/><path d="M15 4.5a3.5 3.5 0 0 1 0 9M18.5 15.7c1.4.8 2.4 2.2 3 4.3"/>'],
+    piloto: ['#ffd166', '<circle cx="12" cy="12" r="8"/><path d="M12 4v8l5.7 3.3"/>'],
+    vozid: ['#9ec2ff', '<path d="M12 4a3.5 3.5 0 0 1 3.5 3.5v4a3.5 3.5 0 0 1-7 0v-4A3.5 3.5 0 0 1 12 4z"/><path d="M6 11.5a6 6 0 0 0 12 0M12 17.5V21"/>'],
   };
   const ICONE_ABA = {
     musica: ['#7ee0a3', '<path d="M9 18V6l10-2v11"/><circle cx="7" cy="18" r="2.2"/><circle cx="17" cy="15" r="2.2"/>'],
