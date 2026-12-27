@@ -3519,6 +3519,7 @@ class Ponte(QObject):
     def _envelope_fala(self, dados):
         env = envelope_wav(bytes(dados))
         if env:
+            env["texto"] = getattr(self, "_ultimo_texto", "")    # legenda na ilha enquanto a voz toca
             self.envelope.emit(json.dumps(env))
 
     def _voz_do_sistema(self, _mensagem):

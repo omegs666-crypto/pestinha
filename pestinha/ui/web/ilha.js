@@ -1115,10 +1115,31 @@
     if (!balaoOcupado) proximoBalao();
   }
 
+  /* legenda: o que a IA está dizendo passa no card enquanto a ilha está fechada */
+  function legenda(texto, ms) {
+    const balao = $('#balao'), caixa = $('#balao-txt');
+    if (!texto || aberta || !$('#balao-confirma').hidden) return;   // não cobre um pedido de confirmação
+    filaBalao.length = 0;
+    filaBalao.push({ texto, origem: 'jorge' });
+    proximoBalao();
+    clearTimeout(balao._tBalao);
+    balao.classList.add('legenda');
+    posicionarBalao();
+    const inicio = performance.now();
+    balao._tRolar = setInterval(() => {
+      const andado = lim((performance.now() - inicio) / ms, 0, 1);
+      caixa.scrollTop = (caixa.scrollHeight - caixa.clientHeight) * lim((andado - .15) / .75, 0, 1);
+    }, 100);
+    balao._tBalao = setTimeout(proximoBalao, ms + 1500);
+  }
+
   function proximoBalao() {
     const item = filaBalao.shift();
     const balao = $('#balao');
     clearTimeout(balao._tBalao);
+    clearInterval(balao._tRolar);
+    balao.classList.remove('legenda');
+    $('#balao-txt').scrollTop = 0;
     $('#balao-confirma').hidden = true;   // nunca deixa botão de confirmação antiga no balão seguinte
     if (!item) { balaoOcupado = false; mostrarMidiaNoBalao(); agendarRepouso(); return; }
     balaoOcupado = true;
@@ -2872,7 +2893,9 @@
       if (($('#ler').checked || veioDeVoz) && ponte) {
         ponte.falar_resposta($('#modelo').value, textoParaVoz(textoAtual) || 'Te mandei um arquivo — dá uma olhada no chat.');
       }
-      if (!aberta || !chatAberto()) falar('Respondi no chat, quer dar uma olhada?', 'sistema', 'calmo');
+      // ilha fechada: a resposta passa na legenda (se for falada, o áudio traz a legenda no tempo da voz)
+      if (!aberta) legenda(textoParaVoz(textoAtual), lim(textoAtual.length * 70, 4000, 30000));
+      else if (!chatAberto()) falar('Respondi no chat, quer dar uma olhada?', 'sistema', 'calmo');
     } else if (bolhaAtual) bolhaAtual.remove();
     bolhaAtual = null;
     setOcupado(false);
@@ -3155,6 +3178,7 @@
       ponte.envelope.connect(s => {
         const d = JSON.parse(s);
         vibra.falar(d, 'modelo'); fichaFalando();
+        legenda(d.texto, (Number(d.duracao) || 2) * 1000);
         nivelFalaAte = performance.now() + (Number(d.duracao) || 1500);   // o Núcleo se mexe enquanto a voz toca
         const comp = $('.composer');
         comp.classList.add('falando');
