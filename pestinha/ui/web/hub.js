@@ -129,7 +129,7 @@
           campo: 'pet_mente',
           desc: 'Qual persona fala pela IA no chat e no narrador; cada um tem a própria personalidade.' },
         { chave: 'escuta_jorge', titulo: 'Ouvir "Ok Nucleo" o tempo todo', ligado: e => e.escuta_jorge !== false,
-          desc: 'O microfone fica aberto e só age em frases que começam com "Ok Nucleo". Nenhum áudio é gravado em disco.' },
+          desc: 'O microfone fica aberto e só age em frases que começam com "Ok Núcleo" (ações no PC) ou "Ok chat" (mensagem para o Devin no chat). Nenhum áudio é gravado em disco.' },
         { chave: 'voz_conversa_continua', titulo: 'Conversa contínua', ligado: e => !!e.voz_conversa_continua,
           desc: 'Depois de responder, ele segue ouvindo por 2 minutos sem "Ok Núcleo". Desligado (padrão), só age quando você o chama ou quando ele acabou de perguntar algo.' },
         { chave: 'jorge_visao', titulo: 'Analisar imagens', ligado: e => e.jorge_visao !== false,

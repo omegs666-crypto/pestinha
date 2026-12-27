@@ -6,6 +6,7 @@ import unicodedata
 PALAVRA_DE_ATIVACAO = ("nucleo",)
 PRIMEIRAS_PALAVRAS = {"ok", "okay"}
 ENDERECOS = {"nucleo", "jorge"}
+ENDERECOS_CHAT = {"chat", "chate", "chati", "chet", "tchat", "xat", "shat"}   # como o reconhecedor costuma ouvir "chat"
 
 
 def _normalizar(texto):
@@ -14,7 +15,7 @@ def _normalizar(texto):
     return re.sub(r"[^\w\s]", " ", sem_acento.casefold())
 
 
-def extrair_comando(texto):
+def extrair_comando(texto, enderecos=ENDERECOS):
     """Devolve o que vem depois de "Ok Nucleo" (vazio se só falou a palavra); None se não começou com ela."""
     if not isinstance(texto, str):
         return None
@@ -23,7 +24,7 @@ def extrair_comando(texto):
     if len(palavras) < 2:
         return None
     primeira, segunda = (_normalizar(p).strip() for p in palavras[:2])
-    if primeira not in PRIMEIRAS_PALAVRAS or segunda not in ENDERECOS:
+    if primeira not in PRIMEIRAS_PALAVRAS or segunda not in enderecos:
         return None
     return " ".join(palavras[2:])
 

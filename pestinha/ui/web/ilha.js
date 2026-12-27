@@ -2394,10 +2394,11 @@
 
   // pedido de silêncio digitado: o Núcleo para de conversar sem chamar o modelo
   const PEDIDO_SILENCIO = /\b(volta|volte|pode|vai|dorme|descansa)\b.*\b(dormir|descansar)\b|\b(tchau|encerra)\b|^(pode )?(dormir|descansar|parar)$/;
-  function enviarChat(texto, exibido) {
+  const pendentesDevin = [];              // "Ok chat" falado enquanto outra resposta ainda chegava
+  function enviarChat(texto, exibido, paraDevin) {
     const semAcento = String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
       .replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim();
-    if (ponte && semAcento.length <= 80 && PEDIDO_SILENCIO.test(semAcento)) {
+    if (ponte && !paraDevin && semAcento.length <= 80 && PEDIDO_SILENCIO.test(semAcento)) {
       bolha('usuario', exibido || texto);
       bolha('assistente', 'Tá bom, fico quieto.');
       guardarConversa('user', exibido || texto); guardarConversa('assistant', 'Tá bom, fico quieto.');
@@ -2407,7 +2408,7 @@
     const modelo = $('#modelo').value;
     if (!ponte || respondendo) return;
     const provedorRemoto = estado.provedor_llm === 'glm' || estado.provedor_llm === 'openrouter'
-      || estado.provedor_llm === 'nvidia' || estado.provedor_llm === 'devin';
+      || estado.provedor_llm === 'nvidia' || estado.provedor_llm === 'devin' || paraDevin;
     if (!modelo && !provedorRemoto) { mostrarErro('Nenhum modelo selecionado. Abra o Ollama e clique em Atualizar.'); return; }
     const imagens = anexos.filter(a => a.tipo !== 'texto').map(a => a.b64);
     const arquivos = anexos.filter(a => a.tipo === 'texto');
@@ -2430,7 +2431,8 @@
     bipe(520, 70, .025);
     jorgeIlha.acordar(9000);   // você chamou: ele acorda para responder
     const ultima = imagens.length ? { role: 'user', content: conteudo, images: imagens } : { role: 'user', content: conteudo };
-    ponte.enviar_chat(modelo, JSON.stringify([...historico.slice(0, -1), ultima]));
+    if (paraDevin) ponte.enviar_devin(conteudo);
+    else ponte.enviar_chat(modelo, JSON.stringify([...historico.slice(0, -1), ultima]));
   }
 
   /* anexos do chat: o Núcleo analisa imagens com o modelo local (precisa de um modelo com visão) */
@@ -2876,7 +2878,8 @@
     setOcupado(false);
     atualizarFicha();
     // pergunta por voz que chegou enquanto ele respondia: envia agora que terminou
-    if (pendenteVoz) { pendenteVoz = false; enviarPelaCaixa(); }
+    if (pendentesDevin.length) enviarChat(pendentesDevin.shift(), null, true);
+    else if (pendenteVoz) { pendenteVoz = false; enviarPelaCaixa(); }
     else veioDeVoz = false;                 // a marca da voz vale só para a resposta a que ela deu origem
   }
 
@@ -3085,6 +3088,7 @@
       ponte.modo_mudou.connect(m => aplicarModo(m));
       ponte.abrir_aba.connect(aba => { if (window.nucleoCompacta) window.nucleoCompacta.mostrarAba(aba); });
       ponte.mostrar_chat.connect(() => { abrir(true); mostrarVista('chat'); });
+      ponte.devin_voz.connect(t => { if (respondendo) pendentesDevin.push(t); else enviarChat(t, null, true); });
       ponte.aparencia_pet(s => mascote.configurar(JSON.parse(s)));
       ponte.estado.connect(s => aplicarEstado(JSON.parse(s)));
       ponte.modo_jorge.connect(ativo => {

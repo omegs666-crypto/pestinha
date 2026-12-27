@@ -41,7 +41,7 @@ from ..automacao import piloto as piloto_mod
 from ..automacao.ferramentas_agente import (construir_registro_completo, executar_plano_com_pausa, ferramenta_direta, liberar_agente, plano_do_modelo,
                                             prompt_plano, parar_agente, validar_cfg, executar_plano, NIVEIS as NIVEIS_AGENTE)
 from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
-from ..sense.comando_voz import acao_para, eh_acordar, eh_confirmacao, eh_descanso, eh_pergunta, eh_piloto_parar, eh_ruido, eh_tarefa, extrair_comando, nome_arquivo_pedido, objetivo_piloto, passos_voz, pedido_vozid, pergunta_acao, resposta_acao, tirar_endereco, eh_consulta_ferramenta, eh_pedido_de_acao, normalizado, PERGUNTA_ACOES
+from ..sense.comando_voz import ENDERECOS_CHAT, acao_para, eh_acordar, eh_confirmacao, eh_descanso, eh_pergunta, eh_piloto_parar, eh_ruido, eh_tarefa, extrair_comando, nome_arquivo_pedido, objetivo_piloto, passos_voz, pedido_vozid, pergunta_acao, resposta_acao, tirar_endereco, eh_consulta_ferramenta, eh_pedido_de_acao, normalizado, PERGUNTA_ACOES
 from ..sense import senses, vozid as vozid_mod
 from ..compacta.bem_estar import Pausas
 from ..automacao import sistema as sistema_mod
@@ -172,6 +172,7 @@ class Ponte(QObject):
     canal_erro = Signal(str)        # falha do canal (sem Node, rede, bridge quebrada)
     na_ui = Signal(object)          # função que uma thread (Piloto) precisa rodar na interface
     mostrar_chat = Signal()         # abre o chat quando uma escolha interativa precisa ser mostrada
+    devin_voz = Signal(str)         # "Ok chat ...": a página envia a frase ao Devin como mensagem
     devin_cfg = Signal(str)         # JSON: modo/modelo atuais + opções da sessão Devin
     devin_ferramenta = Signal(str)  # JSON: tool_call/tool_call_update/plan da sessão Devin
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
@@ -264,6 +265,7 @@ class Ponte(QObject):
         self._whatsapp_envio_operacao = 0
         self._chat_nuvem_id = 0
         self.hub_grupo = ""             # aba em que o Hub deve abrir
+        self._armado_chat_ate = 0.0      # depois de só "Ok chat", a próxima frase vai para o Devin
         self._canais_info = {}           # status, erro e QR dos canais, mostrados no Hub
         self._devin = None               # cliente ACP (mind/devin.py), criado no primeiro uso
         self._devin_perms = {}           # token -> (responder, [optionId]) de permissões do agente
@@ -1656,6 +1658,9 @@ class Ponte(QObject):
         if not self._vozid_porta():
             return
         agora = time.monotonic()
+        ao_chat = extrair_comando(texto, ENDERECOS_CHAT)
+        if ao_chat is not None:
+            return self._falar_com_devin(ao_chat, agora)
         comando = extrair_comando(texto)
         if self._dormindo and comando is not None and eh_acordar(comando):
             self._dormindo = False
@@ -1668,6 +1673,8 @@ class Ponte(QObject):
                 return None            # alto-falante ocupado: qualquer fala transcrita é o eco do Núcleo
             if self._jorge_audivel(agora) and self._provavel_eco(texto):
                 return None            # janela estimada/cauda: só descarta o que repete a fala dele
+            if agora < self._armado_chat_ate:
+                return self._falar_com_devin(texto, agora)
             if agora < self._armado_ate:
                 self._armado_ate = 0.0
                 self._remoto = None
@@ -1679,7 +1686,7 @@ class Ponte(QObject):
                 self._remoto = None
                 return self._perguntar_jorge(texto)
             return None
-        self._armado_ate = 0.0
+        self._armado_ate = self._armado_chat_ate = 0.0
         self._remoto = None
         self._ouvindo_ate = agora + 3.0   # "Ok Núcleo" ouvido: o Núcleo entra em modo escuta
         self.app.disparar_automacao("voz", texto)
@@ -1702,6 +1709,29 @@ class Ponte(QObject):
             self._sessao_tarefa = True
             return self._perguntar_jorge(comando)
         self._executar_comando_voz(comando)
+
+    def _falar_com_devin(self, pedido, agora):
+        """"Ok chat": o que se fala vai para o agente Devin, qualquer que seja o modelo do chat."""
+        self._armado_ate = 0.0
+        self._remoto = None
+        self._ouvindo_ate = agora + 3.0
+        if self._jorge_audivel(agora):
+            self.parar_audio()
+            self._falando_ate = 0.0
+        if not pedido.strip():
+            self._armado_chat_ate = agora + ARMADO_S
+            return self._aviso_jorge("Pode falar.")
+        self._armado_chat_ate = 0.0
+        self.mostrar_chat.emit()
+        self.devin_voz.emit(pedido.strip())
+
+    @Slot(str)
+    def enviar_devin(self, texto):
+        """Mensagem da página destinada ao Devin, mesmo com outro modelo escolhido."""
+        if self.offline:
+            self.erro.emit("Modo avião ativo: o chat local está desligado.")
+            return self.chat_fim.emit()
+        self._enviar_chat_devin(str(texto))
 
     def _ler_arquivo_voz(self, nome):
         caminho = buscar_arquivo(nome, pastas_padrao())

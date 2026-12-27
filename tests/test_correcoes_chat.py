@@ -91,3 +91,40 @@ def test_pedido_nao_casa_com_o_meio_de_uma_palavra(monkeypatch):
         assert pc.achar(pedido) is None, pedido
     assert pc.achar("chrome")[0] == "Google Chrome"
     assert pc.achar("website")[0] == "Node.js website"
+
+
+def test_ok_chat_vai_para_o_devin_e_ok_nucleo_para_o_pc(tmp_path, monkeypatch):
+    app, ponte, avisos = _ponte_com_fluxo(tmp_path)
+    ao_devin, ao_pc = [], []
+    ponte.devin_voz.connect(ao_devin.append)
+    monkeypatch.setattr(ponte, "_executar_comando_voz", ao_pc.append)
+
+    ponte._ouvir_fala("Ok, chat, abre o site novamente")
+    ponte._ouvir_fala("Ok Núcleo, abre o Spotify")
+    assert ao_devin == ["abre o site novamente"] and ao_pc == ["abre o Spotify"]
+
+    ponte._falando_ate = 0.0
+    ponte._ouvir_fala("Ok chat")                       # só a palavra: a próxima frase é para o chat
+    ponte._falando_ate = 0.0
+    ponte._ouvir_fala("por que deu erro")
+    ponte._ouvir_fala("conversa que sobrou na sala")
+    assert ao_devin == ["abre o site novamente", "por que deu erro"] and ao_pc == ["abre o Spotify"]
+    ponte.shutdown()
+
+
+def test_fala_do_ok_chat_vira_mensagem_na_conversa_e_chama_o_devin(tmp_path):
+    _qt()
+    app = FakeApp(tmp_path)
+    app.perms.update(escuta_jorge=False, provedor_llm="ollama")      # vale mesmo com outro modelo no chat
+    ilha = web_island.WebIlha(app)
+    ilha.show()
+    _js(ilha, "1")
+    enviados = []
+    ilha.ponte._enviar_chat_devin = lambda texto, imagens=(): enviados.append(texto)
+    ilha.ponte.devin_voz.emit("por que deu erro?")
+    for _ in range(20):
+        tela = _js_pagina(ilha, "document.querySelector('#mensagens').textContent")
+        if enviados:
+            break
+    assert enviados == ["por que deu erro?"] and "por que deu erro?" in tela
+    ilha.shutdown()
