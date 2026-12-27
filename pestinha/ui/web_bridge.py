@@ -171,6 +171,7 @@ class Ponte(QObject):
     na_ui = Signal(object)          # função que uma thread (Piloto) precisa rodar na interface
     mostrar_chat = Signal()         # abre o chat quando uma escolha interativa precisa ser mostrada
     devin_cfg = Signal(str)         # JSON: modo/modelo atuais + opções da sessão Devin
+    devin_ferramenta = Signal(str)  # JSON: tool_call/tool_call_update/plan da sessão Devin
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
     voz_download = Signal(int)
     tts_estado = Signal(str)        # voz fixa (Kokoro): "pronto", "ausente", "baixando", erro
@@ -2895,6 +2896,7 @@ class Ponte(QObject):
                 ao_erro=lambda m: self.erro.emit(m),
                 ao_permissao=self._devin_permissao,
                 ao_config=lambda s: self.devin_cfg.emit(json.dumps(s, ensure_ascii=False)),
+                ao_ferramenta=lambda u: self.devin_ferramenta.emit(json.dumps(u, ensure_ascii=False)),
                 log=lambda m: log_module.log(m))
         return self._devin
 

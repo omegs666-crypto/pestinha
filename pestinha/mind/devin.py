@@ -56,7 +56,7 @@ class DevinACP:
 
     def __init__(self, perms=None, cwd=None, ao_token=None, ao_pensamento=None,
                  ao_fim=None, ao_erro=None, ao_permissao=None, ao_config=None,
-                 log=None, argv_test=None):
+                 ao_ferramenta=None, log=None, argv_test=None):
         self.perms = perms or {}
         self.cwd = cwd or os.getcwd()
         self.ao_token = ao_token or (lambda t: None)
@@ -65,6 +65,7 @@ class DevinACP:
         self.ao_erro = ao_erro or (lambda msg: None)
         self.ao_permissao = ao_permissao      # (descricao, options, responder) ou None
         self.ao_config = ao_config            # (snapshot) ou None — modo/modelo da sessão mudou
+        self.ao_ferramenta = ao_ferramenta    # (update dict) tool_call/tool_call_update/plan
         self.log = log or (lambda m: None)
         self._argv_test = argv_test           # gancho de teste: argv completo em vez de [exe, "acp"]
         self._proc = None
@@ -141,6 +142,9 @@ class DevinACP:
             texto = (u.get("content") or {}).get("text", "")
             if texto:
                 self.ao_pensamento(texto)
+        elif tipo in ("tool_call", "tool_call_update", "plan"):
+            if self.ao_ferramenta:
+                self.ao_ferramenta(u)
         elif tipo == "config_option_update":
             self._guardar_opcoes(u.get("configOptions") or [])
         elif tipo == "current_mode_update":

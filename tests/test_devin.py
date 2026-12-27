@@ -49,6 +49,19 @@ for linha in sys.stdin:
             out({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "fake-sess",
                  "update": {"sessionUpdate": "agent_message_chunk",
                             "content": {"type": "text", "text": t}}}})
+        def ferr(u):
+            out({"jsonrpc": "2.0", "method": "session/update",
+                 "params": {"sessionId": "fake-sess", "update": u}})
+        if os.environ.get("FAKE_FERRAMENTA") == "1":
+            ferr({"sessionUpdate": "plan", "entries": [
+                {"content": "ler arquivo", "status": "completed"},
+                {"content": "editar codigo", "status": "in_progress"}]})
+            ferr({"sessionUpdate": "tool_call", "toolCallId": "c1",
+                  "title": "npm test", "kind": "execute", "status": "in_progress"})
+            ferr({"sessionUpdate": "tool_call_update", "toolCallId": "c1", "status": "completed",
+                  "content": [{"type": "diff", "path": "src/app.ts",
+                               "oldText": "const x=1", "newText": "const x=2"},
+                              {"type": "content", "content": {"type": "text", "text": "Tests: 48 passed"}}]})
         if PEDE:
             chunk("antes:")
             out({"jsonrpc": "2.0", "id": 999, "method": "session/request_permission",
@@ -75,7 +88,7 @@ for linha in sys.stdin:
 def _fake(tmp_path, pede=False):
     import os
     arq = tmp_path / "fake_acp.py"
-    arq.write_text(FAKE_ACP)
+    arq.write_text(FAKE_ACP, encoding="utf-8")
     if pede:
         os.environ["FAKE_PEDE_PERMISSAO"] = "1"   # o filho herda a env do processo
     else:
@@ -178,6 +191,27 @@ def test_ponte_rota_mensagem_para_o_devin(tmp_path):
     assert chamadas[-1] == "CANCEL"
     ponte.shutdown()
     assert chamadas[-1] == "FECHAR"
+
+
+def test_eventos_de_ferramenta_chegam_por_callback(tmp_path):
+    import os
+    from pestinha.mind import devin
+    os.environ["FAKE_FERRAMENTA"] = "1"
+    try:
+        argv = _fake(tmp_path)
+        partes, ferramentas, fim = [], [], threading.Event()
+        cli = devin.DevinACP(cwd=str(tmp_path), ao_token=partes.append,
+                             ao_fim=lambda s: fim.set(), ao_ferramenta=ferramentas.append,
+                             argv_test=argv)
+        cli.perguntar("faça")
+        assert fim.wait(30)
+    finally:
+        os.environ.pop("FAKE_FERRAMENTA", None)
+    tipos = [u["sessionUpdate"] for u in ferramentas]
+    assert tipos == ["plan", "tool_call", "tool_call_update"]
+    diff = ferramentas[2]["content"][0]
+    assert diff["type"] == "diff" and diff["newText"] == "const x=2"
+    cli.fechar()
 
 
 def test_ponte_config_estado_e_transferir(tmp_path, monkeypatch):

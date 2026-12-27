@@ -2069,6 +2069,101 @@
     bolhaElemento.append(lista);
   }
 
+  /* ---- card de atividade do Devin: checklist de ferramentas + diffs + saídas (estilo painel) ---- */
+  let devinCard = null;   // {el, itens:{toolCallId→div}, alterados:Set}
+  const DEVIN_TIPOS = { read: 'Read', edit: 'Edit', delete: 'Delete', move: 'Move', execute: 'Run',
+                        search: 'Search', fetch: 'Fetch', think: 'Think', switch_mode: 'Mode', other: 'Tool' };
+  function cardDevin() {
+    if (devinCard) return devinCard;
+    let alvo = bolhaAtual;
+    if (!alvo) alvo = bolha('assistente', '');            // ferramenta antes de qualquer texto
+    devinCard = { el: document.createElement('div'), itens: {}, alterados: new Set() };
+    devinCard.el.className = 'devin-atv';
+    alvo.parentElement.insertBefore(devinCard.el, alvo);  // irmão da bolha: renderMdPara não apaga
+    return devinCard;
+  }
+  function aoDevinFerramenta(u) {
+    const card = cardDevin();
+    const tipo = u.sessionUpdate;
+    if (tipo === 'plan') {
+      for (const e of u.entries || []) {
+        const linha = document.createElement('div');
+        linha.className = 'devin-atv-linha plano';
+        const ico = document.createElement('span'); ico.className = 'devin-atv-ico';
+        ico.textContent = e.status === 'completed' ? '✓' : e.status === 'in_progress' ? '◔' : '·';
+        const nome = document.createElement('span'); nome.className = 'devin-atv-nome';
+        nome.textContent = e.content || '';
+        linha.append(ico, nome);
+        card.el.append(linha);
+      }
+      return;
+    }
+    if (tipo !== 'tool_call' && tipo !== 'tool_call_update') return;
+    const id = u.toolCallId || '?';
+    let linha = card.itens[id];
+    if (!linha) {
+      linha = document.createElement('div');
+      linha.className = 'devin-atv-linha';
+      const ico = document.createElement('span'); ico.className = 'devin-atv-ico';
+      const nome = document.createElement('span'); nome.className = 'devin-atv-nome';
+      nome.textContent = rotuloFerramenta(u);
+      linha.append(ico, nome);
+      card.el.append(linha);
+      card.itens[id] = linha;
+    } else if (u.title) {
+      linha.querySelector('.devin-atv-nome').textContent = rotuloFerramenta(u);
+    }
+    const st = u.status || 'in_progress';
+    linha.dataset.status = st;
+    linha.querySelector('.devin-atv-ico').textContent =
+      st === 'completed' ? '✓' : st === 'failed' ? '✗' : '◔';
+    for (const c of u.content || []) {
+      if (c.type === 'diff') { card.alterados.add(c.path); adicionarDiff(card.el, c); }
+      else if (c.type === 'content' && (c.content || {}).type === 'text') adicionarSaida(card.el, c.content.text);
+    }
+    mensagens.scrollTop = mensagens.scrollHeight;
+  }
+  function rotuloFerramenta(u) {
+    const k = DEVIN_TIPOS[u.kind] || 'Tool';
+    const titulo = String(u.title || '').split('\n')[0].trim();
+    return titulo ? `${k} · ${titulo.slice(0, 60)}` : k;
+  }
+  function adicionarDiff(cardEl, c) {
+    const bloco = document.createElement('div');
+    bloco.className = 'devin-atv-diff';
+    const cab = document.createElement('div'); cab.className = 'devin-atv-diff-cab';
+    cab.textContent = String(c.path || 'arquivo').split(/[\\/]/).pop();
+    bloco.append(cab);
+    const linhas = [];
+    String(c.oldText || '').split('\n').slice(0, 4).forEach(l => linhas.push(['-', l]));
+    String(c.newText || '').split('\n').slice(0, 4).forEach(l => linhas.push(['+', l]));
+    for (const [sinal, l] of linhas.slice(0, 10)) {
+      const d = document.createElement('div');
+      d.className = sinal === '-' ? 'menos' : 'mais';
+      d.textContent = sinal + ' ' + l;
+      bloco.append(d);
+    }
+    cardEl.append(bloco);
+  }
+  function adicionarSaida(cardEl, texto) {
+    if (!texto || !String(texto).trim()) return;
+    const pre = document.createElement('pre');
+    pre.className = 'devin-atv-out';
+    pre.textContent = String(texto).slice(0, 600);
+    cardEl.append(pre);
+  }
+  function devinResumoFim() {
+    if (!devinCard) return;
+    const n = devinCard.alterados.size;
+    const falhas = Object.values(devinCard.itens).filter(l => l.dataset.status === 'failed').length;
+    const fim = document.createElement('div');
+    fim.className = 'devin-atv-fim' + (falhas ? ' falhou' : '');
+    fim.textContent = falhas ? `⚠ ${falhas} ação(ões) falharam`
+      : n ? `Pronto — ${n} arquivo(s) alterado(s)` : 'Pronto';
+    devinCard.el.append(fim);
+    devinCard = null;
+  }
+
   function adicionarConfirmacaoWhatsapp(bolhaElemento, previa) {
     const contato = String(previa && previa.contato || '').trim();
     const mensagem = String(previa && previa.mensagem || '');
@@ -2288,6 +2383,7 @@
     bolhaAtual = bolha('assistente', '');
     bolhaAtual.innerHTML = '<span class="digit" aria-label="escrevendo"><i></i><i></i><i></i></span>';
     textoAtual = '';
+    devinCard = null;   // a atividade do Devin desta resposta ganha um card novo
     setOcupado(true);
     atividade('pergunta enviada');
     atualizarFicha();
@@ -2700,6 +2796,7 @@
   }
 
   function aoFim() {
+    devinResumoFim();
     if (bolhaAtual && textoAtual) {
       historico.push({ role: 'assistant', content: textoAtual });
       historico = historico.slice(-MAX_HISTORICO);
@@ -2949,6 +3046,8 @@
       ponte.devin_cfg.connect(s => {
         devinCfg = JSON.parse(s);
         pintarDevin();
+      });
+      ponte.devin_ferramenta.connect(s => aoDevinFerramenta(JSON.parse(s)));
         historico.push({ role: m.role, content: m.texto });
         historico = historico.slice(-MAX_HISTORICO);
       });
