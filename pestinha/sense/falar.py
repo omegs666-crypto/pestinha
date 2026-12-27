@@ -23,6 +23,8 @@ import numpy as np
 import requests
 from PySide6.QtCore import QThread, Signal
 
+from ..log import log
+
 NOME_PASTA = "kokoro-multi-lang-v1_0"
 URL = f"https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/{NOME_PASTA}.tar.bz2"
 
@@ -36,7 +38,9 @@ def sid_para(genero):
     return GENERO.get(str(genero).lower(), GENERO["masculina"])
 
 # Vozes Edge TTS (Microsoft): pt-BR nativo e natural, mas cada fala precisa de internet.
-EDGE_VOZES = {"francisca": "pt-BR-FranciscaNeural", "antonio": "pt-BR-AntonioNeural"}
+# "feminina" é a Francisca: a do Kokoro soa espanholada e fica só de reserva sem internet ("francisca": escolha antiga)
+EDGE_VOZES = {"feminina": "pt-BR-FranciscaNeural", "francisca": "pt-BR-FranciscaNeural",
+              "antonio": "pt-BR-AntonioNeural"}
 EDGE_RATE = "-6%"
 
 
@@ -79,9 +83,9 @@ def sintetizar_escolha(texto, escolha):
     if escolha in EDGE_VOZES:
         try:
             return sintetizar_edge(texto, EDGE_VOZES[escolha])
-        except Exception:
-            pass
-    return sintetizar(texto, sid_para(escolha))
+        except Exception as erro:
+            log(f"[voz] Edge TTS falhou, usando a voz offline: {type(erro).__name__} {str(erro)[:80]}")
+    return sintetizar(texto, sid_para("feminina" if escolha == "francisca" else escolha))
 NECESSARIOS = ("model.onnx", "voices.bin", "tokens.txt", "espeak-ng-data")
 TAMANHO_MB = 330                               # compactado; ~400 MB extraídos
 MAX_DOWNLOAD_BYTES = 450_000_000

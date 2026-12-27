@@ -2529,7 +2529,7 @@
   }));
   $('#parar').addEventListener('click', () => { if (ponte) ponte.cancelar_chat(); });
   // voz do Núcleo: controle segmentado que comanda o select oculto (continua sendo a fonte dos dados)
-  const VOZES_EDGE = new Set(['francisca']);   // vozes online: falam sem o pacote Kokoro
+  const VOZES_EDGE = new Set(['feminina']);   // vozes online: falam sem o pacote Kokoro
   let ttsInfo = { pronto: false, edge: false };
   function pintarVoz() {
     const sel = $('#ficha-tts');
@@ -3205,7 +3205,8 @@
         const d = JSON.parse(j);
         ttsInfo = { pronto: !!d.pronto, edge: !!d.edge };
         const sel = $('#ficha-tts');
-        sel.value = [...sel.options].some(o => o.value === d.genero) ? d.genero : 'masculina';
+        const genero = d.genero === 'francisca' ? 'feminina' : d.genero;
+        sel.value = [...sel.options].some(o => o.value === genero) ? genero : 'masculina';
         if (d.pronto || d.edge) $('#ficha-tts').disabled = false; else aoTtsEstado('ausente');
         pintarVoz();
       });

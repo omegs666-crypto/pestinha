@@ -104,12 +104,29 @@ def test_escolha_kokoro_nao_toca_na_edge(monkeypatch):
 
     monkeypatch.setattr(falar, "sintetizar_edge", falha)
     monkeypatch.setattr(falar, "sintetizar", lambda texto, sid: (sid, b"wav"))
-    assert falar.sintetizar_escolha("oi", "feminina") == (falar.VOZES["dora"], b"wav")
+    assert falar.sintetizar_escolha("oi", "masculina") == (falar.sid_para("masculina"), b"wav")
+
+
+def test_feminina_e_a_voz_brasileira_e_a_queda_fica_no_registro(monkeypatch):
+    _app()
+    chamadas, registro = [], []
+    monkeypatch.setattr(falar, "sintetizar_edge", lambda texto, voz, rate="-6%": chamadas.append(voz) or b"edge-wav")
+    assert falar.sintetizar_escolha("oi", "feminina") == b"edge-wav"
+    assert chamadas == ["pt-BR-FranciscaNeural"]
+
+    def recusa(*_a, **_k):
+        raise RuntimeError("403")
+
+    monkeypatch.setattr(falar, "sintetizar_edge", recusa)
+    monkeypatch.setattr(falar, "sintetizar", lambda texto, sid: (sid, b"wav"))
+    monkeypatch.setattr(falar, "log", registro.append)
+    assert falar.sintetizar_escolha("oi", "feminina") == (falar.VOZES["dora"], b"wav")   # sem net: a offline
+    assert registro and "403" in registro[0]
 
 
 def test_motor_pronto_edge_nao_exige_pacote(monkeypatch):
     _app()
     monkeypatch.setattr(falar, "edge_disponivel", lambda: True)
     monkeypatch.setattr(falar, "disponivel", lambda: False)
-    assert falar.motor_pronto("francisca")
-    assert not falar.motor_pronto("feminina")
+    assert falar.motor_pronto("feminina")
+    assert not falar.motor_pronto("masculina")

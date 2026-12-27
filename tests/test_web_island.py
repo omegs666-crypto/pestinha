@@ -1039,7 +1039,7 @@ def test_chat_estilo_mochi_rail_e_sugestoes_com_mascotes(tmp_path):
 
 @pytest.mark.skipif(not web_island.WEB_OK, reason="PySide6-WebEngine não instalado")
 def test_voz_segmentada_e_escolha_de_modelo_no_menu(tmp_path):
-    """A voz do Jorge é um controle segmentado (Masculina/Feminina/Francisca) e o modelo pode ser trocado no menu."""
+    """A voz do Jorge é um controle segmentado (Masculina/Feminina) e o modelo pode ser trocado no menu."""
     _qt()
     ilha = web_island.WebIlha(FakeApp(tmp_path))
     ilha.show()
@@ -1050,7 +1050,7 @@ def test_voz_segmentada_e_escolha_de_modelo_no_menu(tmp_path):
         return JSON.stringify({ botoes, selOculto: sel.hidden, modeloHabilitado: !modeloBotao.disabled });
     })()"""
     dados = json.loads(_js(ilha, codigo))
-    assert dados == {"botoes": ["masculina", "feminina", "francisca"], "selOculto": True, "modeloHabilitado": True}
+    assert dados == {"botoes": ["masculina", "feminina"], "selOculto": True, "modeloHabilitado": True}
     ilha.shutdown()
     ilha.close()
 
