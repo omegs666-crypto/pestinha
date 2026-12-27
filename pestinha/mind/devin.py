@@ -84,6 +84,12 @@ def subpastas(pasta, limite=25):
     return [os.path.join(pasta, n) for n in nomes[:limite]]
 
 
+def blocos_prompt(texto, imagens=()):
+    """Conteúdo do turno no formato ACP: o texto e as fotos do chat (base64 de JPEG)."""
+    return [{"type": "text", "text": texto}] + [
+        {"type": "image", "mimeType": "image/jpeg", "data": i} for i in imagens]
+
+
 class DevinACP:
     """Um processo `devin acp` + uma sessão. Tudo por callback (chamados de threads internas)."""
 
@@ -326,7 +332,7 @@ class DevinACP:
             return True
         return False
 
-    def perguntar(self, texto):
+    def perguntar(self, texto, imagens=()):
         """Dispara um turno numa thread de trabalho; chunks saem por ao_token."""
         self._turno += 1
         turno = self._turno
@@ -336,8 +342,8 @@ class DevinACP:
             try:
                 self.garantir()
                 self._ultima_atividade = time.monotonic()
-                self._pedir("session/prompt", {"sessionId": self._sessao, "prompt": [
-                    {"type": "text", "text": texto}]}, _PROMPT_MAX_S)
+                self._pedir("session/prompt", {"sessionId": self._sessao,
+                                               "prompt": blocos_prompt(texto, imagens)}, _PROMPT_MAX_S)
                 if turno == self._turno and not self._cancelado:   # turno parado já foi encerrado na UI
                     self.ao_fim("end_turn")
             except (TimeoutError, RuntimeError) as exc:

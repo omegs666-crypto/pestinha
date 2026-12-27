@@ -2747,7 +2747,8 @@ class Ponte(QObject):
             return
         if str(self.app.perms.get("provedor_llm")) == "devin":
             # agente escolhido: o que se digita é para ele; os atalhos do PC ficam com a voz
-            self._enviar_chat_devin(str(ultima.get("content", "")) if ultima else "")
+            self._enviar_chat_devin(str(ultima.get("content", "")) if ultima else "",
+                                    (ultima or {}).get("images") or [])
             return
         texto_chat = tirar_endereco(str(ultima.get("content", ""))) if ultima else ""
         objetivo = objetivo_piloto(texto_chat) if texto_chat and not eh_pergunta(texto_chat) else None
@@ -2919,13 +2920,14 @@ class Ponte(QObject):
                 log=lambda m: log_module.log(m))
         return self._devin
 
-    def _enviar_chat_devin(self, conteudo):
+    def _enviar_chat_devin(self, conteudo, imagens=()):
         from ..mind import devin as devin_cli
         if not devin_cli.disponivel(self.app.perms):
             self.erro.emit("Devin CLI não encontrado neste PC (devin.exe dentro do Devin Desktop).")
             self.chat_fim.emit()
             return
-        self._devin_cliente().perguntar(str(conteudo)[:8000])
+        fotos = [i for i in imagens if isinstance(i, str)][:4]
+        self._devin_cliente().perguntar(str(conteudo)[:8000], **({"imagens": fotos} if fotos else {}))
 
     def _devin_permissao(self, desc, opcoes, responder):
         """Agente quer permissão para uma ação: mostra botões no chat (mesmo padrão do WhatsApp)."""

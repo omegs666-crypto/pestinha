@@ -264,3 +264,30 @@ def test_ponte_permite_via_slot_com_token(tmp_path):
     assert respondido == ["a1"]
     ponte.devin_permitir(tok, 1)   # token consumido: segunda vez não faz nada
     assert respondido == ["a1"]
+
+
+def test_foto_anexada_chega_ao_agente_como_imagem(tmp_path):
+    from PySide6.QtWidgets import QApplication
+    from pestinha.ui.web_bridge import Ponte
+    from tests.test_web_island import FakeApp
+    QApplication.instance() or QApplication([])
+    app = FakeApp(tmp_path)
+    app.perms.update(provedor_llm="devin", devin_caminho=sys.executable)
+    ponte = Ponte(app)
+    chamadas = []
+
+    class Stub:
+        def perguntar(self, texto, imagens=()): chamadas.append((texto, list(imagens)))
+        def fechar(self): pass
+
+    ponte._devin = Stub()
+    ponte.enviar_chat("", json.dumps([{"role": "user", "content": "o que aparece?", "images": ["QUJD"]}]))
+    assert chamadas == [("o que aparece?", ["QUJD"])]
+    ponte.shutdown()
+
+
+def test_prompt_leva_bloco_de_imagem():
+    from pestinha.mind import devin
+    blocos = devin.blocos_prompt("veja", ["QUJD"])
+    assert blocos == [{"type": "text", "text": "veja"},
+                      {"type": "image", "mimeType": "image/jpeg", "data": "QUJD"}]
