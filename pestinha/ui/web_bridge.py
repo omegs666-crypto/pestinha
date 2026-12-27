@@ -3417,12 +3417,21 @@ class Ponte(QObject):
         self._aviso_jorge(str(resumo)[:LIMITE_BALAO], falar=False)
 
     def _chamar_llm(self, mensagens):
-        """Chamada síncrona ao provedor do chat (o Piloto roda numa thread própria); '' se falhar."""
+        """Piloto: o passo precisa ser rápido — GLM medido ~7 s vs 20–47 s do NVIDIA; o do chat é a reserva."""
+        provedor = "ollama" if self.offline else str(self.app.perms.get("provedor_llm", "glm"))
+        ordem = [provedor] if provedor in ("glm", "ollama") else ["glm", provedor]
+        for p in ordem:
+            resposta = self._llm_um(p, mensagens)
+            if resposta:
+                return resposta
+        return ""
+
+    def _llm_um(self, provedor, mensagens):
+        """Uma tentativa num provedor; '' se não estiver configurado ou falhar."""
         import json as _json
         import urllib.request
         from ..mind import glm, nuvem, nvidia
         from ..mind.ollama_local import OLLAMA_HOST
-        provedor = "ollama" if self.offline else str(self.app.perms.get("provedor_llm", "glm"))
         try:
             if provedor == "glm" and glm.chave(self.app.perms):
                 return glm.chat(mensagens, glm.modelo_texto(self.app.perms),
@@ -3433,15 +3442,16 @@ class Ponte(QObject):
             if provedor == "openrouter" and nuvem.chave(self.app.perms):
                 modelo = str(self.app.perms.get("openrouter_modelo") or "openrouter/free")
                 return nuvem.chat(mensagens, modelo, nuvem.chave(self.app.perms)) or ""
-            modelo = escolher_modelo(self._modelos, self._modelo_preferido)
-            if not modelo:
-                return ""
-            corpo = _json.dumps({"model": modelo, "messages": mensagens,
-                                 "stream": False, "format": "json"}).encode("utf-8")
-            pedido = urllib.request.Request(f"{OLLAMA_HOST}/api/chat", data=corpo,
-                                            headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(pedido, timeout=60) as resposta:
-                return _json.loads(resposta.read().decode("utf-8")).get("message", {}).get("content", "") or ""
+            if provedor == "ollama":
+                modelo = escolher_modelo(self._modelos, self._modelo_preferido)
+                if not modelo:
+                    return ""
+                corpo = _json.dumps({"model": modelo, "messages": mensagens,
+                                     "stream": False, "format": "json"}).encode("utf-8")
+                pedido = urllib.request.Request(f"{OLLAMA_HOST}/api/chat", data=corpo,
+                                                headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(pedido, timeout=60) as resposta:
+                    return _json.loads(resposta.read().decode("utf-8")).get("message", {}).get("content", "") or ""
         except Exception as erro:
             log_module.log(f"[piloto] modelo falhou: {type(erro).__name__}")
             return ""

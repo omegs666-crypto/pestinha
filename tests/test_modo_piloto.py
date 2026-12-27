@@ -181,3 +181,24 @@ def test_contorno_segue_os_concavos_e_nao_ha_saudacao(tmp_path):
     _qt().processEvents()
     assert "Estou de olho" not in _js(ilha, "document.body.innerText")
     ilha.ponte.shutdown()
+
+
+def test_piloto_prefere_o_modelo_rapido_e_cai_no_do_chat(tmp_path, monkeypatch):
+    from pestinha.mind import glm, nvidia
+    app, ponte, _ = _ponte_com_fluxo(tmp_path)
+    app.perms.update(provedor_llm="nvidia", glm_api_key="k", nvidia_key="k")
+    chamados = []
+    monkeypatch.setattr(glm, "chat", lambda m, mdl, k: chamados.append("glm") or '{"fim": "ok"}')
+    monkeypatch.setattr(nvidia, "chat", lambda m, mdl, k, **kw: chamados.append("nvidia") or '{"fim": "lento"}')
+    assert ponte._chamar_llm([]) == '{"fim": "ok"}' and chamados == ["glm"]
+
+    chamados.clear()
+    monkeypatch.setattr(glm, "chat", lambda m, mdl, k: chamados.append("glm-vazio") or "")
+    assert ponte._chamar_llm([]) == '{"fim": "lento"}'
+    assert chamados == ["glm-vazio", "nvidia"]   # sem resposta do rápido, cai no do chat
+
+    chamados.clear()
+    app.perms["provedor_llm"] = "glm"             # GLM já é o do chat: uma chamada só, sem repetição
+    monkeypatch.setattr(glm, "chat", lambda m, mdl, k: chamados.append("glm") or '{"fim": "ok"}')
+    assert ponte._chamar_llm([]) == '{"fim": "ok"}' and chamados == ["glm"]
+    ponte.shutdown()
