@@ -3042,15 +3042,14 @@
         if (m.whatsapp_opcoes) adicionarOpcoesWhatsapp(b, m.whatsapp_opcoes, m.whatsapp_token, m.whatsapp_fotos);
         if (m.whatsapp_confirma) adicionarConfirmacaoWhatsapp(b, m.whatsapp_confirma);
         if (m.devin_opcoes) adicionarOpcoesDevin(b, m.devin_opcoes, m.devin_token);
+        historico.push({ role: m.role, content: m.texto });
+        historico = historico.slice(-MAX_HISTORICO);
       });
       ponte.devin_cfg.connect(s => {
         devinCfg = JSON.parse(s);
         pintarDevin();
       });
       ponte.devin_ferramenta.connect(s => aoDevinFerramenta(JSON.parse(s)));
-        historico.push({ role: m.role, content: m.texto });
-        historico = historico.slice(-MAX_HISTORICO);
-      });
       ponte.aviso.connect(s => {
         const a = JSON.parse(s);
         falar(a.texto, a.origem, a.tom, !!a.confirmar);
