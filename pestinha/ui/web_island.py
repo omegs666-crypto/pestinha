@@ -31,6 +31,7 @@ from ..sense.whatsapp_web import WhatsAppWebSession
 try:
     from PySide6.QtWebChannel import QWebChannel
     from PySide6.QtWebEngineWidgets import QWebEngineView
+    from PySide6.QtWebEngineCore import QWebEnginePage
     WEB_OK = True
 except ImportError:
     WEB_OK = False
@@ -97,12 +98,9 @@ class WebIlha(QWidget):
         self.view.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.view.page().setBackgroundColor(QColor(0, 0, 0, 0))
         self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
-        canal = QWebChannel(self.view.page())
-        canal.registerObject("ponte", self.ponte)
         self.compacta = Compacta(app, self.ponte, self)
-        canal.registerObject("compacta", self.compacta)
         self.compacta.iniciar()
-        self.view.page().setWebChannel(canal)
+        self._ligar_canal()
         # Vigia do canal Qt→página: o WebEngine pode perder o transporte (já aconteceu após a
         # interface congelar 1,3 s num comando de voz) e aí nenhum sinal chega mais — a ilha
         # fica presa no último estado. Só recarregar recria o contexto e o transporte; o ping
@@ -155,6 +153,21 @@ class WebIlha(QWidget):
         self.view.page().runJavaScript(
             "(function t(){window.nucleoIlha?window.nucleoIlha.abertura():setTimeout(t,200)})()")
 
+    def _ligar_canal(self):
+        canal = QWebChannel(self.view.page())
+        canal.registerObject("ponte", self.ponte)
+        canal.registerObject("compacta", self.compacta)
+        self.view.page().setWebChannel(canal)
+
+    def _recriar_pagina(self):
+        """Página e canal novos, para quando recarregar a mesma página não devolve os sinais."""
+        self._pagina_ok = False
+        pagina = QWebEnginePage(self.view)
+        pagina.setBackgroundColor(QColor(0, 0, 0, 0))
+        self.view.setPage(pagina)
+        self._ligar_canal()
+        self.view.setUrl(QUrl.fromLocalFile(str(PAGINA)))
+
     def _marca_carga(self):
         self._pagina_ok = False
         self._ultimo_js_vivo = time.monotonic()   # o tempo de carga não conta como renderer travado
@@ -195,7 +208,10 @@ class WebIlha(QWidget):
                 log_module.log(f"[ilha] canal continua morto após 3 recargas ({motivo}); parando de tentar")
             return                            # evita laço de reloads se a causa for mais funda
         log_module.log(f"[ilha] canal Qt↔página morto ({motivo}); recarregando")
-        self.view.reload()
+        if self._canal_reloads == 1:
+            self.view.reload()
+        else:
+            self._recriar_pagina()
 
     def _mostrar_grupo_hub(self):
         grupo, janela = self.ponte.hub_grupo, self._janelas.get("hub")

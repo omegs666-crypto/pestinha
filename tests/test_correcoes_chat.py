@@ -82,3 +82,12 @@ def test_menu_do_chat_abre_o_hub_na_aba_de_telegram_e_whatsapp(tmp_path):
         espera = QEventLoop(); QTimer.singleShot(1500, espera.quit); espera.exec()
         vista.grab().save(foto)
     ilha._janelas["hub"].close()
+
+
+def test_pedido_nao_casa_com_o_meio_de_uma_palavra(monkeypatch):
+    from pestinha.automacao import pc
+    monkeypatch.setattr(pc, "catalogo", lambda: [("Node.js website", "x"), ("Google Chrome", "y")])
+    for pedido in ("site", "o site para mim", "novamente o site para mim"):
+        assert pc.achar(pedido) is None, pedido
+    assert pc.achar("chrome")[0] == "Google Chrome"
+    assert pc.achar("website")[0] == "Node.js website"

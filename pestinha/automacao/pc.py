@@ -98,7 +98,7 @@ def achar(nome):
             nota = 100
         elif chave.startswith(pedido) or pedido.startswith(chave):
             nota = 70
-        elif pedido in chave:
+        elif re.search(r"" + re.escape(pedido), chave):      # começo de palavra: "site" não é "website"
             nota = 50
         elif all(p in chave.split() for p in pedido.split()):
             nota = 40

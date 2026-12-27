@@ -119,3 +119,22 @@ def test_catalogo_em_duas_threads_roda_a_busca_uma_vez(tmp_path, monkeypatch):
     [t.join(5) for t in fios]
     assert montagens == [1]
     assert pc.catalogo() == [("App", "alvo")]
+
+
+def test_ligacao_morta_que_a_recarga_nao_cura_ganha_pagina_nova(tmp_path):
+    """Como no log: recarregar não devolve os sinais; a segunda tentativa recria a página e a ligação."""
+    ilha = _nova_ilha(tmp_path)
+    _js(ilha, "1")
+    antiga = ilha.view.page()
+    antiga.setWebChannel(None)                      # canal morto: recarregar a mesma página não resolve
+    ilha._recarregar_canal("teste")
+    ilha._recarregar_canal("teste")
+    assert ilha.view.page() is not antiga
+
+    def chegou():
+        ilha.ponte.ping_web.emit()
+        return (_js_pagina(ilha, "window.__hb_vivo || 0") or 0) > 0
+
+    assert esperar_ate(chegou, s=20)
+    ilha.shutdown()
+    ilha.close()
