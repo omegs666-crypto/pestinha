@@ -3088,6 +3088,7 @@
       ponte.modo_mudou.connect(m => aplicarModo(m));
       ponte.abrir_aba.connect(aba => { if (window.nucleoCompacta) window.nucleoCompacta.mostrarAba(aba); });
       ponte.mostrar_chat.connect(() => { abrir(true); mostrarVista('chat'); });
+      ponte.modo_piloto.connect(ativo => nucleo.classList.toggle('modo-piloto', ativo));
       ponte.devin_voz.connect(t => { if (respondendo) pendentesDevin.push(t); else enviarChat(t, null, true); });
       ponte.aparencia_pet(s => mascote.configurar(JSON.parse(s)));
       ponte.estado.connect(s => aplicarEstado(JSON.parse(s)));

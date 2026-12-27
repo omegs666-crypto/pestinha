@@ -940,3 +940,7 @@ select { background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 
 .nucleo[data-vista="musica"] .mus-ctl button svg { width: 20px; height: 20px; }
 .nucleo[data-vista="musica"] .mus-letra p { font-size: 15px; }
 .nucleo.aberto .data, .nucleo.aberto .hora { font-size: 13px; }
+
+/* modo piloto: o Núcleo está mexendo no PC */
+.nucleo.modo-piloto { outline: 2px solid #ff4d4d; box-shadow: 0 0 16px 2px rgba(255, 77, 77, .75); }
+.nucleo.modo-piloto::after { content: 'PILOTO'; position: absolute; inset: auto auto 1px 50%; transform: translateX(-50%); width: max-content; height: auto; margin: 0; border: 0; opacity: 1; animation: none; box-shadow: none; z-index: 60; padding: 0 5px; border-radius: 6px; background: #ff4d4d; color: #fff; font: 700 8px/11px sans-serif; letter-spacing: .5px; pointer-events: none; }

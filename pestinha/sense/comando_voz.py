@@ -247,7 +247,22 @@ def resposta_acao(acao, criou=False):
 PILOTO_PARAR = {"para o piloto", "para piloto", "parar piloto", "parar o piloto",
                 "cancela piloto", "cancelar piloto", "cancela o piloto", "cancelar o piloto",
                 "encerra o piloto", "encerrar piloto", "sai do piloto", "sair do piloto",
-                "desliga o piloto", "desligar piloto"}
+                "desliga o piloto", "desligar piloto",
+                "sai do modo piloto", "sair do modo piloto", "desliga o modo piloto", "desligar modo piloto",
+                "para o modo piloto", "parar modo piloto", "encerra o modo piloto", "cancela o modo piloto"}
+
+
+def pedido_modo_piloto(comando):
+    """'entrar em modo piloto' → ""; 'modo piloto, abre o chrome' → 'abre o chrome'; None se não entra no modo.
+
+    'piloto, ...' sem "modo" nem verbo continua sendo um objetivo único (objetivo_piloto).
+    """
+    if normalizado(comando) in PILOTO_PARAR:
+        return None
+    achado = re.match(r"\W*(?:(?:entr(?:a|ar|e)|ativ(?:a|ar|e)|lig(?:a|ar|ue)|inici(?:a|ar|e))\s+"
+                      r"(?:(?:em|no|o)\s+)?(?:modo\s+)?|modo\s+)pilo(?:to|tu|t)?(?!\w)[\s,.:;!\-–—]*",
+                      str(comando), re.I)
+    return str(comando)[achado.end():].strip() if achado else None
 
 
 def objetivo_piloto(comando):

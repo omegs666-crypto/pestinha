@@ -41,7 +41,7 @@ from ..automacao import piloto as piloto_mod
 from ..automacao.ferramentas_agente import (construir_registro_completo, executar_plano_com_pausa, ferramenta_direta, liberar_agente, plano_do_modelo,
                                             prompt_plano, parar_agente, validar_cfg, executar_plano, NIVEIS as NIVEIS_AGENTE)
 from ..sense.arquivos_jorge import buscar_arquivo, ler_texto, pastas_padrao
-from ..sense.comando_voz import ENDERECOS_CHAT, acao_para, eh_acordar, eh_confirmacao, eh_descanso, eh_pergunta, eh_piloto_parar, eh_ruido, eh_tarefa, extrair_comando, nome_arquivo_pedido, objetivo_piloto, passos_voz, pedido_vozid, pergunta_acao, resposta_acao, tirar_endereco, eh_consulta_ferramenta, eh_pedido_de_acao, normalizado, PERGUNTA_ACOES
+from ..sense.comando_voz import ENDERECOS_CHAT, acao_para, eh_acordar, eh_confirmacao, eh_descanso, eh_pergunta, eh_piloto_parar, eh_ruido, eh_tarefa, extrair_comando, nome_arquivo_pedido, objetivo_piloto, passos_voz, pedido_modo_piloto, pedido_vozid, pergunta_acao, resposta_acao, tirar_endereco, eh_consulta_ferramenta, eh_pedido_de_acao, normalizado, PERGUNTA_ACOES
 from ..sense import senses, vozid as vozid_mod
 from ..compacta.bem_estar import Pausas
 from ..automacao import sistema as sistema_mod
@@ -108,6 +108,7 @@ ECO_S = 0.8                     # cauda depois do áudio parar: o microfone aind
 TURNO_VOZ_MAX_S = 150.0         # resposta de voz sem fim até aqui = sinal perdido; o relógio destrava
 LIMITE_DOCUMENTO = 15_000_000   # bytes: PDF/Word acima disso não são lidos
 HISTORICO_VOZ = 8              # turnos guardados para a conversa por voz
+PILOTO_OCIOSO_S = 120.0        # sem ordem nem passo, o modo piloto desliga sozinho
 LETRAS_UIA_PAUSADO_S = 3.0     # pausado, a linha destacada não anda
 LIMITE_REGIAO = 4_000
 
@@ -173,6 +174,7 @@ class Ponte(QObject):
     na_ui = Signal(object)          # função que uma thread (Piloto) precisa rodar na interface
     mostrar_chat = Signal()         # abre o chat quando uma escolha interativa precisa ser mostrada
     devin_voz = Signal(str)         # "Ok chat ...": a página envia a frase ao Devin como mensagem
+    modo_piloto = Signal(bool)
     devin_cfg = Signal(str)         # JSON: modo/modelo atuais + opções da sessão Devin
     devin_ferramenta = Signal(str)  # JSON: tool_call/tool_call_update/plan da sessão Devin
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
@@ -280,6 +282,11 @@ class Ponte(QObject):
         self._plano_pendente = None
         self._plano_origem = {}
         self._piloto = None              # thread do Modo Piloto quando está dirigindo a tela
+        self._modo_piloto = False        # ligado, fala sem "Ok Núcleo" vira ordem para o piloto
+        self._modo_piloto_ate = 0.0
+        self._vigia = piloto_mod.Vigia()
+        self._timer_piloto = QTimer(self)
+        self._timer_piloto.timeout.connect(self._vigiar_piloto)
         self._vozid_capturando = None    # lista enquanto "aprende minha voz" recolhe amostras
         self._vozid_amostras = None      # amostras da última fala, consumidas pelo comando seguinte
         self._pausas = Pausas()
@@ -1675,6 +1682,8 @@ class Ponte(QObject):
                 return None            # janela estimada/cauda: só descarta o que repete a fala dele
             if agora < self._armado_chat_ate:
                 return self._falar_com_devin(texto, agora)
+            if self._modo_piloto:
+                return self._ordem_piloto(texto)
             if agora < self._armado_ate:
                 self._armado_ate = 0.0
                 self._remoto = None
@@ -1745,6 +1754,8 @@ class Ponte(QObject):
         return self._perguntar_jorge(conteudo, exibido=f"Li o arquivo {caminho.name}.")
 
     def _dormir_jorge(self):
+        if self._modo_piloto:
+            self._piloto_parar()
         self._sessao_tarefa = False
         self._conversa_ate = 0.0
         self._historico_voz = []
@@ -1797,6 +1808,9 @@ class Ponte(QObject):
             self._timer_whatsapp.stop()
         if eh_piloto_parar(comando):
             return self._aviso_jorge(self._piloto_parar())
+        objetivo = pedido_modo_piloto(comando)
+        if objetivo is not None and self._remoto is None:      # o modo ouve o microfone do PC
+            return self._entrar_modo_piloto(objetivo)
         objetivo = objetivo_piloto(comando)
         if objetivo is not None:
             return self._aviso_jorge(self._iniciar_piloto(objetivo))
@@ -2775,14 +2789,14 @@ class Ponte(QObject):
             self.chat_voz.emit(json.dumps({"role": "assistant", "texto": "Tá bom, fico quieto."}, ensure_ascii=False))
             self.chat_fim.emit()
             return
-        if str(self.app.perms.get("provedor_llm")) == "devin":
-            # agente escolhido: o que se digita é para ele; os atalhos do PC ficam com a voz
-            self._enviar_chat_devin(str(ultima.get("content", "")) if ultima else "",
-                                    (ultima or {}).get("images") or [])
-            return
         texto_chat = tirar_endereco(str(ultima.get("content", ""))) if ultima else ""
+        modo = pedido_modo_piloto(texto_chat) if texto_chat and not eh_pergunta(texto_chat) else None
         objetivo = objetivo_piloto(texto_chat) if texto_chat and not eh_pergunta(texto_chat) else None
         pedido_voz = pedido_vozid(texto_chat) if texto_chat else None
+        if modo is not None:
+            self._entrar_modo_piloto(modo, no_chat=True)
+            self.chat_fim.emit()
+            return
         if texto_chat and (objetivo is not None or pedido_voz or eh_piloto_parar(texto_chat)):
             if objetivo is not None:
                 resposta = self._iniciar_piloto(objetivo)
@@ -2793,6 +2807,11 @@ class Ponte(QObject):
                 resposta = self._piloto_parar()
             self.chat_voz.emit(json.dumps({"role": "assistant", "texto": resposta}, ensure_ascii=False))
             self.chat_fim.emit()
+            return
+        if str(self.app.perms.get("provedor_llm")) == "devin":
+            # agente escolhido: o que se digita é para ele; os atalhos do PC ficam com a voz
+            self._enviar_chat_devin(str(ultima.get("content", "")) if ultima else "",
+                                    (ultima or {}).get("images") or [])
             return
         if ultima and 0 < len(texto_chat) <= 200 and (eh_consulta_ferramenta(texto_chat) or ferramenta_direta(texto_chat)) \
                 and acao_para(texto_chat) is None:
@@ -3259,8 +3278,11 @@ class Ponte(QObject):
             objetivo, registro,
             observar=self._piloto_observar, perguntar=self._chamar_llm,
             ao_passo=lambda *a: self.na_ui.emit(lambda: self._piloto_passo(*a)),
-            ao_fim=lambda r: self.na_ui.emit(lambda: self._piloto_fim(r, piloto, origem)))
+            ao_fim=lambda r: self.na_ui.emit(lambda: self._piloto_fim(r, piloto, origem)),
+            vigia=self._vigia)
         self._piloto = piloto
+        self._vigia.zerar()
+        self._timer_piloto.start(200)
         piloto.start()
         return (f"Piloto assumindo a tela: {objetivo}. "
                 "Eu aviso a cada passo; 'para o piloto' ou Esc duas vezes encerra.")
@@ -3269,8 +3291,60 @@ class Ponte(QObject):
         piloto, self._piloto = self._piloto, None
         if piloto is not None:
             piloto.parar()
-            return "Piloto parado."
-        return "Não tem piloto rodando."
+        if self._modo_piloto:
+            self._modo_piloto = False
+            self.modo_piloto.emit(False)
+            return "Saí do modo piloto."
+        return "Piloto parado." if piloto is not None else "Não tem piloto rodando."
+
+    def _entrar_modo_piloto(self, objetivo="", no_chat=False):
+        """A partir daqui, o que se fala vira ordem para o piloto, sem "Ok Núcleo"."""
+        if not self.app.perms.get("piloto"):
+            texto = "O Modo Piloto está desligado. Liga no Hub e me pede de novo."
+        else:
+            texto = ("Cuidado: a partir de agora eu mexo no seu PC. Diga 'sair do piloto', "
+                     "aperte Esc duas vezes ou mexa o mouse para parar.")
+            liberar_agente()
+            self._modo_piloto = True
+            self._modo_piloto_ate = time.monotonic() + PILOTO_OCIOSO_S
+            self._armado_ate = self._conversa_ate = 0.0
+            self._vigia.zerar()
+            self._timer_piloto.start(200)
+            self.modo_piloto.emit(True)
+        if no_chat:
+            self.chat_voz.emit(json.dumps({"role": "assistant", "texto": texto}, ensure_ascii=False))
+        self._aviso_jorge(texto, tom="alerta")
+        if objetivo and self._modo_piloto:
+            self._aviso_jorge(self._iniciar_piloto(objetivo), falar=False)
+
+    def _ordem_piloto(self, texto):
+        """Fala sem "Ok Núcleo" dentro do modo: parar, perguntar ou dar o próximo objetivo."""
+        if eh_piloto_parar(texto) or normalizado(texto) in {"para", "pare", "parar", "chega"}:
+            return self._aviso_jorge(self._piloto_parar())
+        if eh_descanso(texto):
+            return self._dormir_jorge()
+        if self._piloto is not None and self._piloto.is_alive():
+            return self._aviso_jorge("Ainda estou no pedido anterior.", falar=False)
+        if eh_pergunta(texto):
+            return self._perguntar_jorge(texto)
+        self._modo_piloto_ate = time.monotonic() + PILOTO_OCIOSO_S
+        self._aviso_jorge(self._iniciar_piloto(texto), falar=False)
+
+    def _vigiar_piloto(self):
+        rodando = self._piloto is not None and self._piloto.is_alive()
+        if not (self._modo_piloto or rodando):
+            return self._timer_piloto.stop()
+        if self._modo_piloto:
+            self.modo_piloto.emit(True)         # a página pode ter sido recarregada
+        if rodando and self._piloto.agindo:
+            return
+        # fora do modo, mexer o mouse logo depois de digitar o pedido não é "parar"
+        motivo = self._vigia.retomou(mouse=self._modo_piloto)
+        if not motivo and self._modo_piloto and not rodando and time.monotonic() >= self._modo_piloto_ate:
+            motivo = "Fiquei dois minutos sem ordens."
+        if motivo:
+            self._piloto_parar()
+            self._aviso_jorge(f"{motivo} Saí do piloto.")
 
     @Slot(object)
     def _rodar_na_ui(self, funcao):
@@ -3317,6 +3391,9 @@ class Ponte(QObject):
         if self._piloto is not piloto:
             return                     # parado ou substituído: não mexe no piloto novo
         self._piloto = None
+        if self._modo_piloto:
+            self._modo_piloto_ate = time.monotonic() + PILOTO_OCIOSO_S
+            self._vigia.marcar()
         if origem is not None:         # quem pediu de fora recebe o fim uma vez, mesmo demorando
             if self._remoto is origem:
                 self._remoto = None

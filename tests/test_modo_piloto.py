@@ -1,0 +1,118 @@
+import json
+import time
+
+from pestinha.sense.comando_voz import eh_piloto_parar, pedido_modo_piloto
+from tests.test_jorge_voz import _ponte_com_fluxo
+from tests.test_web_island import FakeApp, _js, _qt
+
+
+def test_frases_que_entram_e_saem_do_modo():
+    for frase in ("modo piloto", "entrar em modo piloto", "Entra no modo piloto.", "ativa o modo piloto",
+                  "liga o piloto", "entrar em modo pilo"):
+        assert pedido_modo_piloto(frase) == "", frase
+    assert pedido_modo_piloto("modo piloto, abre o Chrome") == "abre o Chrome"
+    for frase in ("piloto, abre o chrome", "abre o modo escuro", "sair do modo piloto", "desliga o piloto"):
+        assert pedido_modo_piloto(frase) is None, frase
+    assert eh_piloto_parar("sair do modo piloto") and eh_piloto_parar("desliga o modo piloto")
+
+
+def _no_modo(tmp_path, monkeypatch):
+    app, ponte, avisos = _ponte_com_fluxo(tmp_path)
+    app.perms["piloto"] = True
+    mouse, esc, ordens = [(100, 100)], [False], []
+    ponte._vigia.cursor = lambda: mouse[0]
+    ponte._vigia.esc = lambda: esc[0]
+    monkeypatch.setattr(ponte, "_iniciar_piloto", lambda objetivo: ordens.append(objetivo) or "ok")
+    ponte._ouvir_fala("Ok Núcleo, entrar em modo piloto")
+    ponte._falando_ate = 0.0
+    return app, ponte, avisos, ordens, mouse, esc
+
+
+def test_no_modo_a_ordem_vai_sem_ok_nucleo(tmp_path, monkeypatch):
+    app, ponte, avisos, ordens, _, _ = _no_modo(tmp_path, monkeypatch)
+    assert ponte._modo_piloto and "Cuidado" in avisos[-1]["texto"]
+    ponte._ouvir_fala("abre a calculadora")
+    ponte._falando_ate = 0.0
+    ponte._ouvir_fala("sair do piloto")
+    ponte._falando_ate = 0.0
+    ponte._ouvir_fala("abre o bloco de notas")          # fora do modo: conversa solta não age
+    assert ordens == ["abre a calculadora"] and not ponte._modo_piloto
+    ponte.shutdown()
+
+
+def test_mouse_esc_e_tempo_parado_encerram_o_modo(tmp_path, monkeypatch):
+    app, ponte, avisos, _, mouse, esc = _no_modo(tmp_path, monkeypatch)
+    ponte._vigiar_piloto()
+    assert ponte._modo_piloto
+    mouse[0] = (400, 100)
+    ponte._vigiar_piloto()
+    assert not ponte._modo_piloto and "mouse" in avisos[-1]["texto"]
+
+    ponte._entrar_modo_piloto()
+    for apertado in (True, False, True):
+        esc[0] = apertado
+        ponte._vigiar_piloto()
+    assert not ponte._modo_piloto and "Esc" in avisos[-1]["texto"]
+
+    ponte._entrar_modo_piloto()
+    esc[0] = False
+    ponte._modo_piloto_ate = time.monotonic() - 1
+    ponte._vigiar_piloto()
+    assert not ponte._modo_piloto
+    ponte.shutdown()
+
+
+def test_sem_permissao_nao_entra(tmp_path):
+    app, ponte, avisos = _ponte_com_fluxo(tmp_path)
+    ponte._ouvir_fala("Ok Núcleo, modo piloto")
+    assert not ponte._modo_piloto and "Hub" in avisos[-1]["texto"]
+    ponte.shutdown()
+
+
+def test_piloto_digitado_nao_vai_para_o_devin(tmp_path, monkeypatch):
+    app, ponte, _ = _ponte_com_fluxo(tmp_path)
+    app.perms.update(piloto=True, provedor_llm="devin")
+    ordens, ao_devin = [], []
+    monkeypatch.setattr(ponte, "_iniciar_piloto", lambda o: ordens.append(o) or "ok")
+    monkeypatch.setattr(ponte, "_enviar_chat_devin", lambda t, i=(): ao_devin.append(t))
+    ponte.enviar_chat("", json.dumps([{"role": "user", "content": "piloto, abre a calculadora"}]))
+    assert ordens == ["abre a calculadora"] and ao_devin == []
+    ponte.shutdown()
+
+
+def test_piloto_nao_toma_o_proprio_clique_por_usuario():
+    from pestinha.automacao import piloto
+    mouse = [(0, 0)]
+    vigia = piloto.Vigia(cursor=lambda: mouse[0], esc=lambda: False)
+
+    class Registro:
+        def nomes(self): return []
+        def obter(self, nome): return {"nivel": "livre"}
+
+    def clicar(passo):
+        assert agente.agindo
+        mouse[0] = (500, 500)
+        return "clicado"
+
+    respostas = iter(['{"ferramenta": "tela_clicar", "args": {}}', '{"fim": "pronto"}'])
+    agente = piloto.Piloto("x", Registro(), lambda: "tela", lambda m: next(respostas), executar=clicar, vigia=vigia)
+    vigia.marcar()
+    agente.run()
+    assert not agente.agindo and vigia.retomou() is None
+
+
+def test_ilha_mostra_o_selo_do_modo_piloto(tmp_path):
+    from pestinha.ui import web_island
+    _qt()
+    app = FakeApp(tmp_path)
+    app.perms["escuta_jorge"] = False
+    ilha = web_island.WebIlha(app)
+    ilha.show()
+    _js(ilha, "1")
+    ilha.ponte.modo_piloto.emit(True)
+    for _ in range(20):
+        if _js(ilha, "!!document.querySelector('.modo-piloto')"):
+            break
+        time.sleep(0.1)
+    assert _js(ilha, "!!document.querySelector('.modo-piloto')")
+    ilha.ponte.shutdown()

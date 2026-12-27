@@ -12,13 +12,64 @@ continuam exigindo uma confirmação sua e são negadas aqui.
 
 import json
 import re
+import sys
 import threading
+import time
 
 from .ferramentas_agente import PARADA, executar_plano
 
 PASSOS_MAX = 14
 HISTORICO_MAX = 8
 TELA_DIRETA = {"tela_clicar", "tela_digitar", "tela_apontar"}
+MOUSE_PX = 80               # quanto o mouse precisa andar para contar como "você pegou de volta"
+
+
+def _posicao_mouse():
+    if sys.platform != "win32":
+        return 0, 0
+    import ctypes
+    ponto = (ctypes.c_long * 2)()
+    ctypes.windll.user32.GetCursorPos(ponto)
+    return ponto[0], ponto[1]
+
+
+def _esc_apertado():
+    """Esc agora ou desde a última consulta, em qualquer janela."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    return bool(ctypes.windll.user32.GetAsyncKeyState(0x1B) & 0x8001)
+
+
+class Vigia:
+    """Percebe que você retomou o PC: Esc duas vezes ou o mouse longe de onde o piloto o deixou."""
+
+    def __init__(self, cursor=_posicao_mouse, esc=_esc_apertado):
+        self.cursor, self.esc = cursor, esc
+        self._marca, self._antes, self._toques = None, False, []
+
+    def marcar(self):
+        self._marca = self.cursor()
+
+    def zerar(self):
+        self.esc()                  # descarta um toque anterior
+        self._antes, self._toques = False, []
+        self.marcar()
+
+    def retomou(self, mouse=True):
+        """O motivo para parar, ou None."""
+        agora, apertado = time.monotonic(), self.esc()
+        if apertado and not self._antes:
+            self._toques = [t for t in self._toques if agora - t < 1.0] + [agora]
+        self._antes = apertado
+        if len(self._toques) >= 2:
+            self._toques = []
+            return "Você apertou Esc duas vezes."
+        if mouse and self._marca:
+            x, y = self.cursor()
+            if abs(x - self._marca[0]) + abs(y - self._marca[1]) > MOUSE_PX:
+                return "Você mexeu o mouse."
+        return None
 
 
 def permitida(nome, nivel):
@@ -73,7 +124,7 @@ class Piloto(threading.Thread):
     """Laço observa→pergunta→executa numa thread daemon; callbacks são chamados de dentro dela."""
 
     def __init__(self, objetivo, registro, observar, perguntar, executar=None,
-                 ao_passo=None, ao_fim=None, passos_max=PASSOS_MAX):
+                 ao_passo=None, ao_fim=None, passos_max=PASSOS_MAX, vigia=None):
         super().__init__(name="piloto", daemon=True)
         self.objetivo = str(objetivo or "").strip()[:300]
         self._registro = registro
@@ -84,6 +135,8 @@ class Piloto(threading.Thread):
         self._ao_fim = ao_fim or (lambda r: None)
         self._passos_max = passos_max
         self._parar = threading.Event()
+        self._vigia = vigia
+        self.agindo = False         # um passo mexendo no PC agora: o vigia espera
 
     def parar(self):
         self._parar.set()
@@ -123,7 +176,13 @@ class Piloto(threading.Thread):
                     return self._ao_fim(passo["resumo"] or "Piloto concluiu.")
                 if passo["tipo"] == "parar":
                     return self._ao_fim(f"Piloto parou: {passo['motivo']}")
-                resultado = self._passo(passo)
+                self.agindo = True
+                try:
+                    resultado = self._passo(passo)
+                finally:
+                    if self._vigia is not None:
+                        self._vigia.marcar()        # o que o piloto mexeu não é você
+                    self.agindo = False
                 self._ao_passo(passo["ferramenta"], passo["args"], resultado)
                 historico.append(f"{passo['ferramenta']} {passo['args']} → {resultado}")
             self._ao_fim(f"Cheguei no limite de {self._passos_max} passos sem concluir; Piloto encerrado.")

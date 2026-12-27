@@ -145,7 +145,7 @@
         { chave: 'vozid', titulo: 'Só a sua voz (Voice ID)', ligado: e => !!e.vozid,
           desc: 'Ignora outras pessoas falando "Ok Núcleo". Diga "aprende minha voz" e fale 3 frases para ele gravar seu timbre; "esquece minha voz" apaga.' },
         { chave: 'piloto', titulo: 'Modo Piloto', ligado: e => !!e.piloto,
-          desc: 'O Núcleo dirige a tela sozinho: "piloto, abre o bloco de notas e escreve oi" por voz ou mensagem. Esc duas vezes ou "para o piloto" encerra.' },
+          desc: 'O Núcleo dirige a tela sozinho. "Ok Núcleo, modo piloto" liga o modo: depois é só falar a ordem. "Sair do piloto", Esc duas vezes, mexer o mouse ou 2 minutos parado encerram.' },
       ],
     },
     {

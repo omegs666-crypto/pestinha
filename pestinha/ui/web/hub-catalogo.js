@@ -43,7 +43,7 @@
     f('piloto', 'pc', 'Modo Piloto', 'Dirige a tela sozinho até concluir', '#ffd166',
       ['tela', 'Bloco de notas', 'oi, tudo bem?', ['abrir_app · notas', 'tela_digitar', 'conferindo a tela']],
       ['Abrir programas e preencher campos', 'Clicar, rolar e usar atalhos', 'Acompanhar cada passo pelo chat'],
-      ['piloto, escreve oi no bloco de notas', 'para o piloto  ·  Esc duas vezes'],
+      ['Ok Núcleo, modo piloto  →  escreve oi no bloco de notas', 'sair do piloto  ·  Esc duas vezes  ·  mexer o mouse'],
       { chave: 'piloto', novo: true, precisa: 'Um modelo que responda bem (de preferência na nuvem).', cuidado: 'Ele clica e digita de verdade. Limite de 14 passos; não desliga o PC nem envia mensagens sem você.' }),
     f('comandos', 'pc', 'Comandos instantâneos', 'Volume, brilho, bloqueio e energia', '#ff9d4d',
       ['barras', [['Volume', 70], ['Brilho', 45], ['CPU', 23], ['Bateria', 88]]],
