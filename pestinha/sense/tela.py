@@ -256,17 +256,29 @@ def _top_windows():
     return hwnds
 
 
-def janela_nova(antes, limite_s=8.0):
-    """Primeira janela visível criada depois do conjunto `antes`; traz pra frente e devolve o hwnd."""
+def janela_nova(antes, limite_s=8.0, excluir_pid=None):
+    """Primeira janela visível criada depois do conjunto `antes`, fora do nosso processo;
+    traz pra frente e devolve o hwnd. `excluir_pid` pula os balões do próprio app."""
     import time
     fim = time.monotonic() + limite_s
     while time.monotonic() < fim:
         for hwnd in _top_windows():
-            if hwnd not in antes:
+            if hwnd not in antes and not _nosso_pid(hwnd, excluir_pid):
                 trazer_para_frente(hwnd)
                 return hwnd
         time.sleep(0.3)
     return None
+
+
+def _nosso_pid(hwnd, pid):
+    if not pid:
+        return False
+    try:
+        import win32process
+        _, dono = win32process.GetWindowThreadProcessId(hwnd)
+        return dono == pid
+    except Exception:
+        return False
 
 
 def trazer_para_frente(hwnd):

@@ -2097,11 +2097,15 @@ class Ponte(QObject):
                 from ..sense import tela
                 recente = time.monotonic() < getattr(self, "_abriu_app_ate", 0.0)
                 if recente:
-                    hwnd = tela.janela_nova(getattr(self, "_hwnds_antes_abrir", frozenset()), 8.0)
+                    hwnd = tela.janela_nova(getattr(self, "_hwnds_antes_abrir", frozenset()), 8.0,
+                                          excluir_pid=os.getpid())
                     if hwnd is None:
-                        self._pc_acao_pronta.emit(cfg, comando,
-                            "O app abriu, mas a janela não veio pra frente; não digitei.")
-                        return
+                        saiu_de = getattr(self, "_hwnd_antes_abrir", None)
+                        if not (saiu_de and tela._esperar_foco_novo(3.0, tela.janela_ativa, saiu_de)):
+                            self._pc_acao_pronta.emit(cfg, comando,
+                                "O app abriu, mas a janela não veio pra frente; não digitei.")
+                            return
+                    time.sleep(0.5)                          # o foco demora a assentar na janela nova
                 ok = tela.escrever(texto)
                 saida = f"Digitei: {texto[:60]}" if ok                     else "O app abriu, mas a janela não veio pra frente; não digitei."
             except Exception:
@@ -2113,15 +2117,18 @@ class Ponte(QObject):
 
     def _pc_acao_em_thread(self, cfg, comando):
         cfg = dict(cfg)
+        if cfg["acao"] == "abrir_app":
+            from ..sense import tela as _tela
+            self._hwnds_antes_abrir = frozenset(_tela._top_windows())
+            self._hwnd_antes_abrir = _tela.janela_ativa()[0]
+            self._abriu_app_ate = time.monotonic() + 15.0   # marcado já no despacho: a busca demora
 
         def trabalhar():
             try:
                 if cfg["acao"] == "abrir_app":
-                    from ..sense import tela as _tela
-                    self._hwnds_antes_abrir = frozenset(_tela._top_windows())
                     texto = pc.abrir(cfg["app"]) or ""
-                    if texto and "achei" not in texto:
-                        self._abriu_app_ate = time.monotonic() + 10.0   # a janela nova rouba o foco logo
+                    if not texto or "achei" in texto.lower():
+                        self._abriu_app_ate = 0.0           # não abriu: o 'e digita' não espera à toa
                 else:
                     texto = self._tarefa_agente({"nome": cfg["app"]})   # encerra pelo nome (protegidos respeitados)
             except Exception:

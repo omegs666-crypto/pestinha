@@ -49,3 +49,26 @@ def test_escrever_sem_saiu_de_digita_no_foco_atual():
     feitos = []
     assert tela.escrever("oi", _digitar=feitos.append, _frente=lambda: (9, "", ""))
     assert feitos == ["oi"]
+
+
+def test_janela_nova_ignora_as_janelas_do_proprio_app(monkeypatch):
+    """O balão 'Abrindo…' do próprio Núcleo aparece antes do app: não pode ser 'a janela nova'."""
+    chamadas = iter([[1, 2], [1, 2, 3], [1, 2, 3, 4]])
+    monkeypatch.setattr(tela, "_top_windows", lambda: next(chamadas, [1, 2, 3, 4]))
+    trazidas = []
+    monkeypatch.setattr(tela, "trazer_para_frente", trazidas.append)
+    monkeypatch.setattr(tela, "_nosso_pid", lambda h, pid: h == 3)   # o balão é da nossa PID
+    hwnd = tela.janela_nova({1, 2}, 5, excluir_pid=99)
+    assert hwnd == 4 and trazidas == [4]          # pulou o balão (3) e trouxe o app (4)
+
+
+def test_abrir_marca_a_janela_esperada_antes_de_abrir(tmp_path, monkeypatch):
+    """Corrida real: pc.abrir leva segundos; o 'e digita' disparava junto e errava a janela."""
+    from tests.test_jorge_voz import _ponte_com_fluxo
+    from pestinha.automacao import pc
+    app, ponte, _ = _ponte_com_fluxo(tmp_path)
+    monkeypatch.setattr(pc, "abrir", lambda n: time.sleep(2) or "Abrindo Bloco de notas.")
+    ponte._pc_acao_em_thread({"acao": "abrir_app", "app": "bloco de notas"}, "abre o bloco de notas")
+    assert time.monotonic() < ponte._abriu_app_ate          # marcado já no despacho
+    assert getattr(ponte, "_hwnds_antes_abrir", None) is not None
+    ponte.shutdown()
