@@ -3233,7 +3233,6 @@
       ponte.mente_dados(s => jorgito.configurar(JSON.parse(s)));
       ponte.listar_modelos();
       informarRegiao(mola.w, mola.h);
-      setTimeout(() => falar(`Núcleo online. Estou de olho no ${estado.pet || 'Pestinha'}.`, 'sistema', 'calmo'), 900);
     });
   }
 

@@ -147,3 +147,37 @@ def test_aceita_o_passo_com_a_ferramenta_como_chave():
     assert piloto.passo_do_modelo('{"tela_digitar": {"texto": "oi"}}') == \
         {"tipo": "passo", "ferramenta": "tela_digitar", "args": {"texto": "oi"}}
     assert piloto.passo_do_modelo('{"a": 1}') is None
+
+
+def test_piloto_abre_programa_que_nao_esta_na_lista_do_hub(tmp_path, monkeypatch):
+    from pestinha.automacao import pc
+    app, ponte, _ = _ponte_com_fluxo(tmp_path)
+    abertos = []
+    monkeypatch.setattr(pc, "abrir", lambda nome: abertos.append(nome) or "Abrindo Bloco de notas.")
+    assert ponte._executar_cfg_plano({"acao": "abrir_app", "app": "bloco de notas"}) == "Abrindo Bloco de notas."
+    assert abertos == ["bloco de notas"]
+    monkeypatch.setattr(pc, "abrir", lambda nome: None)
+    assert "Não achei" in ponte._executar_cfg_plano({"acao": "abrir_app", "app": "xyz"})
+    ponte.shutdown()
+
+
+def test_contorno_segue_os_concavos_e_nao_ha_saudacao(tmp_path):
+    from pestinha.ui import web_island
+    _qt()
+    app = FakeApp(tmp_path)
+    app.perms["escuta_jorge"] = False
+    ilha = web_island.WebIlha(app)
+    ilha.show()
+    _js(ilha, "1")
+    estilo = ("(() => { const n = document.querySelector('.nucleo'); n.classList.add('topo', '{classe}');"
+              " const s = p => getComputedStyle(n, p); const r = [s().boxShadow, s().outlineStyle,"
+              " s('::before').backgroundImage, s('::after').backgroundImage, s('::after').content];"
+              " n.classList.remove('{classe}'); return JSON.stringify(r); })()")
+    for classe, cor in (("modo-piloto", "255, 77, 77"), ("ouvindo", "69, 230, 255")):
+        sombra, contorno, esquerda, direita, conteudo = json.loads(_js(ilha, estilo.replace("{classe}", classe)))
+        assert sombra == "none" and contorno == "none", classe
+        assert cor in esquerda and cor in direita and conteudo == '""', classe
+    time.sleep(1.5)
+    _qt().processEvents()
+    assert "Estou de olho" not in _js(ilha, "document.body.innerText")
+    ilha.ponte.shutdown()

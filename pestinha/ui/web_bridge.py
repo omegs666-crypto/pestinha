@@ -2544,6 +2544,11 @@ class Ponte(QObject):
             texto = self._tarefa_agente({"nome": cfg.get("app")})
             self._registrar_auditoria(cfg, texto)
             return texto
+        if cfg.get("acao") == "abrir_app" and cfg.get("app") and self.app.automacao_apps._item(cfg["app"]) is None:
+            # não cadastrado no Hub: procura no PC, como o "abre ..." por voz
+            texto = pc.abrir(cfg["app"]) or f"Não achei nada chamado {cfg['app']} no seu PC."
+            self._registrar_auditoria(cfg, texto)
+            return texto
         erro = validar_cfg(cfg)
         if erro:
             return erro
@@ -3274,7 +3279,9 @@ class Ponte(QObject):
         liberar_agente()               # limpa um Esc Esc antigo para não matar o laço no nascer
         # ferramentas e avisos mexem em objetos Qt: a thread do piloto os entrega à interface
         registro = construir_registro_completo(
-            self, executor=lambda cfg: self._na_ui(lambda: self._executar_cfg_plano(cfg)),
+            self, executor=lambda cfg: self._executar_cfg_plano(cfg)      # a busca no PC não trava a interface
+            if cfg.get("acao") == "abrir_app" and self.app.automacao_apps._item(cfg.get("app")) is None
+            else self._na_ui(lambda: self._executar_cfg_plano(cfg)),
             niveis=self._niveis_agente())
         origem = self._remoto if self._remoto and not self._remoto["entregue"] else None
         piloto = piloto_mod.Piloto(
