@@ -17,6 +17,10 @@ soundcard==0.4.6
 sounddevice==0.5.6
 # reconhecimento de voz local (Parakeet), como o Coucou; o modelo so e baixado quando o usuario pede
 sherpa-onnx==1.13.8
+# voz do Nucleo pt-BR natural (Edge TTS da Microsoft): leve no PC, mas cada fala precisa de internet;
+# soundfile decodifica o MP3 recebido para WAV. Sem a lib ou sem net, cai para o Kokoro/voz do sistema.
+edge-tts>=7.2.8
+soundfile>=0.14.0
 # Atalho global no Linux; Windows usa a API do sistema e macOS usa QuickMacHotKey
 pynput>=1.7.7; sys_platform == "linux"
 # Windows: leitura das janelas e do teclado

@@ -5,6 +5,8 @@
   (fora do OneDrive). Depois do download nada sai do PC: síntese em CPU, ~0,3-0,7 s
   por frase.
 - Vozes pt-BR do pacote: pf_dora (sid 42), pm_alex (43), pm_santa (44).
+- Vozes online (Edge TTS/Microsoft, EDGE_VOZES): pt-BR nativo e natural, leve no PC
+  mas cada fala precisa de internet; sem net ou sem a lib, cai para o Kokoro.
 """
 
 import hashlib
@@ -31,6 +33,57 @@ GENERO = {"masculina": VOZES["alex"], "feminina": VOZES["dora"]}
 def sid_para(genero):
     """'masculina'|'feminina' → sid do pacote; qualquer outra coisa cai na masculina."""
     return GENERO.get(str(genero).lower(), GENERO["masculina"])
+
+# Vozes Edge TTS (Microsoft): pt-BR nativo e natural, mas cada fala precisa de internet.
+EDGE_VOZES = {"francisca": "pt-BR-FranciscaNeural", "antonio": "pt-BR-AntonioNeural"}
+EDGE_RATE = "-6%"
+
+
+def edge_disponivel():
+    try:
+        import edge_tts          # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+def motor_pronto(escolha):
+    """A voz escolhida consegue falar agora? Edge: basta a lib (a net falha na hora e cai
+    para o Kokoro); Kokoro: precisa do modelo baixado."""
+    if escolha in EDGE_VOZES:
+        return edge_disponivel()
+    return disponivel() and pronto()
+
+
+def sintetizar_edge(texto, voz="pt-BR-FranciscaNeural", rate=EDGE_RATE):
+    """Texto → bytes WAV via Edge TTS. Precisa de internet; erros sobem para o chamador."""
+    import asyncio
+    import edge_tts
+    import soundfile as sf
+
+    async def baixar():
+        buf = b""
+        async for bloco in edge_tts.Communicate(str(texto).strip(), voz, rate=rate).stream():
+            if bloco["type"] == "audio":
+                buf += bloco["data"]
+        return buf
+
+    dados, taxa = sf.read(io.BytesIO(asyncio.run(baixar())), dtype="float32")
+    if dados.ndim > 1:
+        dados = dados.mean(axis=1)
+    if taxa <= 0 or not len(dados):
+        raise RuntimeError("a Edge TTS devolveu áudio vazio")
+    return _wav_bytes(dados, taxa)
+
+
+def sintetizar_escolha(texto, escolha):
+    """Voz salva → WAV. Voz Edge sem internet cai para o Kokoro (que cai para a voz do sistema no chamador)."""
+    if escolha in EDGE_VOZES:
+        try:
+            return sintetizar_edge(texto, EDGE_VOZES[escolha])
+        except Exception:
+            pass
+    return sintetizar(texto, sid_para(escolha))
 NECESSARIOS = ("model.onnx", "voices.bin", "tokens.txt", "espeak-ng-data")
 TAMANHO_MB = 330                               # compactado; ~400 MB extraídos
 MAX_DOWNLOAD_BYTES = 450_000_000
@@ -161,15 +214,18 @@ class Sintetizador(QThread):
     pronto = Signal(bytes)
     erro = Signal(str)
 
-    def __init__(self, texto, sid=VOZ, parent=None):
+    def __init__(self, texto, escolha=VOZ, parent=None):
         super().__init__(parent)
         self.texto = str(texto).strip()[:2_000]
-        self.sid = sid
+        self.escolha = escolha       # int = sid Kokoro; str = voz salva ('francisca', 'masculina'…)
 
     def run(self):
         try:
             if self.texto:
-                self.pronto.emit(sintetizar(self.texto, self.sid))
+                if isinstance(self.escolha, str):
+                    self.pronto.emit(sintetizar_escolha(self.texto, self.escolha))
+                else:
+                    self.pronto.emit(sintetizar(self.texto, self.escolha))
         except Exception as error:
             self.erro.emit(f"Voz fixa indisponível: {str(error)[:160] or type(error).__name__}")
 

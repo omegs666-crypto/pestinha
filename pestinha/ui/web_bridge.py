@@ -3125,8 +3125,9 @@ class Ponte(QObject):
             if quer_voz and nome == "telegram":
                 try:
                     from ..sense import falar
-                    if falar.disponivel() and falar.pronto() and \
-                            canal.enviar_voz(alvo, falar.sintetizar(texto[:600])):
+                    genero = self._genero_voz()
+                    if falar.motor_pronto(genero) and \
+                            canal.enviar_voz(alvo, falar.sintetizar_escolha(texto[:600], genero)):
                         return
                 except Exception:
                     pass
@@ -3275,12 +3276,12 @@ class Ponte(QObject):
         candidatos = [m for m in self._modelos if m != modelo]   # outro modelo instalado pode ter voz (ex.: lfm3-omni)
         if modelo or candidatos:
             self._ollama.speak_async(modelo or candidatos[0], self._ultimo_texto, candidatos)
-        elif not (falar_mod.disponivel() and falar_mod.pronto() and self._falar_fixa(self._ultimo_texto)):
+        elif not self._falar_fixa(self._ultimo_texto):
             self._voz.speak(self._ultimo_texto)
 
     def _voz_de_reserva(self, _mensagem):
-        """O modelo não conseguiu falar: tenta o Kokoro (se instalado) e, sem ele, a voz do sistema."""
-        if falar_mod.disponivel() and falar_mod.pronto() and self._falar_fixa(self._ultimo_texto):
+        """O modelo não conseguiu falar: tenta a voz fixa escolhida e, sem ela, a voz do sistema."""
+        if self._falar_fixa(self._ultimo_texto):
             return
         self._voz_do_sistema(_mensagem)
 
@@ -3300,9 +3301,10 @@ class Ponte(QObject):
         anterior = getattr(self, "_sintetizador", None)
         if anterior is not None and anterior.isRunning():
             return True                                         # já falando com a voz fixa
-        if not texto:
+        genero = self._genero_voz()
+        if not texto or not falar_mod.motor_pronto(genero):
             return False
-        self._sintetizador = falar_mod.Sintetizador(texto, falar_mod.sid_para(self._genero_voz()), self)
+        self._sintetizador = falar_mod.Sintetizador(texto, genero, self)
         self._sintetizador.pronto.connect(self._envelope_fala)
         self._sintetizador.pronto.connect(self._voz.play_wav)
         self._sintetizador.erro.connect(self._voz_do_sistema)
@@ -3319,6 +3321,7 @@ class Ponte(QObject):
     @Slot(result=str)
     def estado_voz_tts(self):
         return json.dumps({"pronto": falar_mod.disponivel() and falar_mod.pronto(),
+                           "edge": falar_mod.edge_disponivel(),
                            "genero": self._genero_voz(),
                            "tamanho_mb": falar_mod.TAMANHO_MB})
 

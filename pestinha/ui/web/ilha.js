@@ -2487,16 +2487,21 @@
   }));
   $('#parar').addEventListener('click', () => { if (ponte) ponte.cancelar_chat(); });
   // voz do Núcleo: controle segmentado que comanda o select oculto (continua sendo a fonte dos dados)
+  const VOZES_EDGE = new Set(['francisca']);   // vozes online: falam sem o pacote Kokoro
+  let ttsInfo = { pronto: false, edge: false };
   function pintarVoz() {
     const sel = $('#ficha-tts');
     $$('.seg-voz [data-genero]').forEach(b => {
+      const online = VOZES_EDGE.has(b.dataset.genero);
       b.setAttribute('aria-pressed', String(b.dataset.genero === sel.value));
-      b.disabled = sel.disabled;
+      b.disabled = sel.disabled || (online ? !ttsInfo.edge : !ttsInfo.pronto);
     });
+    // o aviso de download só faz sentido quando a voz escolhida precisa do Kokoro
+    $('#tts-baixar').hidden = ttsInfo.pronto || (VOZES_EDGE.has(sel.value) && ttsInfo.edge) || sel.disabled;
   }
   $$('.seg-voz [data-genero]').forEach(b => b.addEventListener('click', () => {
     const sel = $('#ficha-tts');
-    if (sel.disabled || sel.value === b.dataset.genero) return;
+    if (sel.disabled || b.disabled || sel.value === b.dataset.genero) return;
     sel.value = b.dataset.genero;
     sel.dispatchEvent(new Event('change'));
     pintarVoz();
@@ -2746,10 +2751,11 @@
   // Voz fixa (Kokoro): baixada → fala com a voz do Núcleo; senão, chip de download na ficha
   function aoTtsEstado(s) {
     const caixa = $('#tts-baixar');
-    if (s === 'ausente') { caixa.hidden = false; $('#tts-baixar-bt').disabled = false; $('#tts-progresso').textContent = ''; $('#ficha-tts').disabled = true; }
+    if (s === 'ausente') { $('#tts-baixar-bt').disabled = false; $('#tts-progresso').textContent = ''; $('#ficha-tts').disabled = !ttsInfo.edge; }
     else if (s === 'baixando') { caixa.hidden = false; $('#tts-baixar-bt').disabled = true; $('#tts-progresso').textContent = '0%'; }
-    else if (s === 'pronto') { caixa.hidden = true; $('#ficha-tts').disabled = false; falar('Voz fixa pronta — aperte "Ler resposta" para ouvir.', 'sistema', 'calmo'); }
+    else if (s === 'pronto') { caixa.hidden = true; $('#ficha-tts').disabled = false; ttsInfo.pronto = true; falar('Voz fixa pronta — aperte "Ler resposta" para ouvir.', 'sistema', 'calmo'); }
     else { $('#tts-baixar-bt').disabled = false; mostrarErro(s); }
+    pintarVoz();
   }
   $('#tts-baixar-bt').addEventListener('click', () => { if (ponte) ponte.baixar_voz_tts(); });
   $('#ficha-tts').addEventListener('change', e => { if (ponte) ponte.salvar('voz', JSON.stringify({ genero: e.target.value })); });
@@ -3131,8 +3137,11 @@
       ponte.tts_download.connect(p => { $('#tts-progresso').textContent = p + '%'; });
       ponte.estado_voz_tts(j => {
         const d = JSON.parse(j);
-        $('#ficha-tts').value = d.genero === 'feminina' ? 'feminina' : 'masculina';
-        if (d.pronto) $('#ficha-tts').disabled = false; else aoTtsEstado('ausente');
+        ttsInfo = { pronto: !!d.pronto, edge: !!d.edge };
+        const sel = $('#ficha-tts');
+        sel.value = [...sel.options].some(o => o.value === d.genero) ? d.genero : 'masculina';
+        if (d.pronto || d.edge) $('#ficha-tts').disabled = false; else aoTtsEstado('ausente');
+        pintarVoz();
       });
       ponte.modelo_pull.connect(s => aoModeloPull(JSON.parse(s)));
       ponte.gesto.connect(a => mascote.aoGesto(a));

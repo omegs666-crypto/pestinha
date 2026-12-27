@@ -75,3 +75,41 @@ def test_cancelar_baixador_fecha_resposta_ativa(tmp_path):
     baixador._set_response(resposta)
     baixador.cancel()
     assert resposta.fechada
+
+
+def test_escolha_edge_usa_voz_edge(monkeypatch):
+    _app()
+    chamadas = []
+    monkeypatch.setattr(falar, "sintetizar_edge", lambda texto, voz, rate="-6%": chamadas.append(voz) or b"edge-wav")
+    assert falar.sintetizar_escolha("oi", "francisca") == b"edge-wav"
+    assert chamadas == ["pt-BR-FranciscaNeural"]
+
+
+def test_escolha_edge_sem_net_cai_no_kokoro(monkeypatch):
+    _app()
+
+    def falha(*_a, **_k):
+        raise RuntimeError("sem internet")
+
+    monkeypatch.setattr(falar, "sintetizar_edge", falha)
+    monkeypatch.setattr(falar, "sintetizar", lambda texto, sid: b"kokoro-wav")
+    assert falar.sintetizar_escolha("oi", "francisca") == b"kokoro-wav"
+
+
+def test_escolha_kokoro_nao_toca_na_edge(monkeypatch):
+    _app()
+
+    def falha(*_a, **_k):
+        raise AssertionError("voz kokoro não deveria chamar a Edge TTS")
+
+    monkeypatch.setattr(falar, "sintetizar_edge", falha)
+    monkeypatch.setattr(falar, "sintetizar", lambda texto, sid: (sid, b"wav"))
+    assert falar.sintetizar_escolha("oi", "feminina") == (falar.VOZES["dora"], b"wav")
+
+
+def test_motor_pronto_edge_nao_exige_pacote(monkeypatch):
+    _app()
+    monkeypatch.setattr(falar, "edge_disponivel", lambda: True)
+    monkeypatch.setattr(falar, "disponivel", lambda: False)
+    assert falar.motor_pronto("francisca")
+    assert not falar.motor_pronto("feminina")
