@@ -10,6 +10,7 @@
 """
 
 import hashlib
+import importlib.util
 import io
 import os
 import sys
@@ -40,11 +41,8 @@ EDGE_RATE = "-6%"
 
 
 def edge_disponivel():
-    try:
-        import edge_tts          # noqa: F401
-        return True
-    except Exception:
-        return False
+    # só procura o pacote: importar o edge_tts aqui travava a interface por 0,6 s (carrega certificados)
+    return importlib.util.find_spec("edge_tts") is not None
 
 
 def motor_pronto(escolha):
