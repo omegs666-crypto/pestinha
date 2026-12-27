@@ -217,6 +217,116 @@ def _pressionar_real(mods, taps):
         u32.keybd_event(vk, 0, 2, 0)
 
 
+def escrever(texto, esperar_foco_s=0.0, saiu_de=None, _digitar=None, _frente=None):
+    """Digita `texto` livre no cursor da janela em foco (SendInput UTF-16: acento e emoji saem).
+    `saiu_de`+`esperar_foco_s` cobrem o 'abre X e digita Y': só digita quando o foco vai para
+    uma janela diferente da que tinha antes do app abrir; se ela não vier, False — digitar no
+    foco antigo jogaria o texto na janela errada."""
+    if sys.platform != "win32" or not str(texto).strip():
+        return False
+    if esperar_foco_s > 0 and saiu_de and not _esperar_foco_novo(esperar_foco_s, _frente or janela_ativa, saiu_de):
+        return False
+    (_digitar or _digitar_real)(str(texto))
+    return True
+
+
+def _esperar_foco_novo(limite_s, frente, saiu_de):
+    """True quando uma janela diferente de `saiu_de` segura o foco duas medidas seguidas."""
+    import time
+    igual, fim = 0, time.monotonic() + limite_s
+    while time.monotonic() < fim:
+        try:
+            atual = frente()[0]
+        except Exception:
+            return False
+        if atual and atual != saiu_de:
+            igual += 1
+            if igual >= 2:
+                return True
+        else:
+            igual = 0
+        time.sleep(0.25)
+    return False
+
+
+def _top_windows():
+    import win32gui
+    hwnds = []
+    win32gui.EnumWindows(lambda h, _: hwnds.append(h) if win32gui.IsWindowVisible(h) and win32gui.GetWindowText(h) else None, None)
+    return hwnds
+
+
+def janela_nova(antes, limite_s=8.0):
+    """Primeira janela visível criada depois do conjunto `antes`; traz pra frente e devolve o hwnd."""
+    import time
+    fim = time.monotonic() + limite_s
+    while time.monotonic() < fim:
+        for hwnd in _top_windows():
+            if hwnd not in antes:
+                trazer_para_frente(hwnd)
+                return hwnd
+        time.sleep(0.3)
+    return None
+
+
+def trazer_para_frente(hwnd):
+    """SetForegroundWindow nu é negado a processo sem foco; AttachThreadInput na thread da janela
+    em frente libera a troca (é o truque que a barra de tarefas usa)."""
+    if sys.platform != "win32" or not hwnd:
+        return
+    try:
+        import ctypes
+        u32 = ctypes.windll.user32
+        frente = u32.GetForegroundWindow()
+        tid_frente = u32.GetWindowThreadProcessId(frente, None)
+        tid_nossa = ctypes.windll.kernel32.GetCurrentThreadId()
+        u32.ShowWindow(hwnd, 9)                      # SW_RESTORE (janela minimizada não recebe foco)
+        anexou = False
+        if tid_frente and tid_frente != tid_nossa:
+            anexou = bool(u32.AttachThreadInput(tid_nossa, tid_frente, True))
+        try:
+            u32.BringWindowToTop(hwnd)
+            u32.SetForegroundWindow(hwnd)
+            u32.SetFocus(hwnd)
+        finally:
+            if anexou:
+                u32.AttachThreadInput(tid_nossa, tid_frente, False)
+    except Exception:
+        pass
+
+
+def _digitar_real(texto):
+    """Cada unidade UTF-16 vira um SendInput com KEYEVENTF_UNICODE — cobre acentos e emoji."""
+    import ctypes
+    import time
+    from ctypes import wintypes
+
+    class KEYBDINPUT(ctypes.Structure):
+        _fields_ = [("wVk", wintypes.WORD), ("wScan", wintypes.WORD), ("dwFlags", wintypes.DWORD),
+                    ("time", wintypes.DWORD), ("dwExtraInfo", ctypes.c_size_t)]
+
+    class INPUT(ctypes.Structure):
+        class _U(ctypes.Union):
+            _fields_ = [("ki", KEYBDINPUT), ("_tam", ctypes.c_byte * 32)]  # união do MOUSEINPUT: INPUT tem 40 B no x64
+        _anonymous_ = ("u",)
+        _fields_ = [("type", wintypes.DWORD), ("u", _U)]
+
+    assert ctypes.sizeof(INPUT) == 40, ctypes.sizeof(INPUT)
+
+    entradas = []
+    dados = texto.encode("utf-16-le", errors="ignore")
+    for i in range(0, len(dados), 2):
+        codigo = dados[i] | (dados[i + 1] << 8)
+        entradas.append(INPUT(type=1, ki=KEYBDINPUT(0, codigo, 0x0004, 0, 0)))
+        entradas.append(INPUT(type=1, ki=KEYBDINPUT(0, codigo, 0x0004 | 0x0002, 0, 0)))
+    u32 = ctypes.windll.user32
+    lote_t = INPUT * 32
+    for ini in range(0, len(entradas), 32):
+        lote = lote_t(*entradas[ini:ini + 32])
+        u32.SendInput(len(lote), lote, ctypes.sizeof(INPUT))
+        time.sleep(0.015)
+
+
 def rolar(hwnd, direcao="baixo", _scroll=None, _teclas_f=teclas):
     """Rola a janela ativa: ScrollPattern do UIA quando existe, senão PageDown/PageUp real."""
     baixo = str(direcao or "baixo").strip().lower() not in {"cima", "up", "acima"}

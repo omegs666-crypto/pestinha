@@ -2076,6 +2076,9 @@ class Ponte(QObject):
             # comandos instantâneos do PC: resposta direta, sem criar nó no Fluxos nem depender do diagrama ligado
             self._ultima_resposta_acao = self._executar_cfg_plano(cfg)
             return self._aviso_jorge(self._ultima_resposta_acao)
+        if cfg.get("acao") == "digitar_texto":
+            self._digitar_em_thread(cfg, comando)
+            return
         if cfg.get("acao") in {"abrir_app", "fechar_app"} and self.app.automacao_apps._item(cfg["app"]) is None:
             # não cadastrado nos Fluxos: procura no PC (Menu Iniciar, atalhos, pastas e arquivos)
             # ou encerra o processo pelo nome. Get-StartApps/os.walk/psutil podem levar segundos e
@@ -2084,13 +2087,41 @@ class Ponte(QObject):
             return
         return self._agir_voz_fluxo(cfg, comando)
 
+    def _digitar_em_thread(self, cfg, comando):
+        """Digita o texto falado no cursor da janela em foco; roda em thread: a espera do foco dorme."""
+        texto = str(cfg.get("texto", ""))[:2000]
+        cfg = dict(cfg)
+
+        def trabalhar():
+            try:
+                from ..sense import tela
+                recente = time.monotonic() < getattr(self, "_abriu_app_ate", 0.0)
+                if recente:
+                    hwnd = tela.janela_nova(getattr(self, "_hwnds_antes_abrir", frozenset()), 8.0)
+                    if hwnd is None:
+                        self._pc_acao_pronta.emit(cfg, comando,
+                            "O app abriu, mas a janela não veio pra frente; não digitei.")
+                        return
+                ok = tela.escrever(texto)
+                saida = f"Digitei: {texto[:60]}" if ok                     else "O app abriu, mas a janela não veio pra frente; não digitei."
+            except Exception:
+                saida = "Não consegui digitar."
+            if not self._fechando:
+                self._pc_acao_pronta.emit(cfg, comando, saida)
+
+        threading.Thread(target=trabalhar, daemon=True, name="digitar").start()
+
     def _pc_acao_em_thread(self, cfg, comando):
         cfg = dict(cfg)
 
         def trabalhar():
             try:
                 if cfg["acao"] == "abrir_app":
+                    from ..sense import tela as _tela
+                    self._hwnds_antes_abrir = frozenset(_tela._top_windows())
                     texto = pc.abrir(cfg["app"]) or ""
+                    if texto and "achei" not in texto:
+                        self._abriu_app_ate = time.monotonic() + 10.0   # a janela nova rouba o foco logo
                 else:
                     texto = self._tarefa_agente({"nome": cfg["app"]})   # encerra pelo nome (protegidos respeitados)
             except Exception:
