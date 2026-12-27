@@ -203,6 +203,7 @@ def test_summary_do_menu_nao_inicia_arraste_da_ilha():
 
 def _conversa_com_stub(tmp_path, monkeypatch):
     app, ponte, avisos = _ponte_com_fluxo(tmp_path)
+    app.perms["voz_conversa_continua"] = True
     ponte._modelos = ["modelo-local"]
     enviados = []
     monkeypatch.setattr(ponte._ollama_voz, "chat_stream_async", lambda modelo, msgs: enviados.append(msgs))

@@ -23,6 +23,8 @@ import sys
 import tempfile
 import threading
 import time
+from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 _PROTOCOLO = 1
 _OCIOSO_MAX_S = 300          # segundos sem nenhuma linha do processo -> desiste do turno
@@ -51,6 +53,37 @@ def disponivel(perms=None):
     return caminho_devin(perms) is not None
 
 
+def pastas_recentes(limite=8, base=None):
+    """Pastas abertas no Devin Desktop (ou no Windsurf, cuja pasta de dados ele herda), da mais recente."""
+    base = Path(base or os.environ.get("APPDATA") or Path.home())
+    arquivos = [a for app in ("Devin", "Windsurf")
+                for a in (base / app / "User" / "workspaceStorage").glob("*/workspace.json")]
+    achadas = []
+    for arq in sorted(arquivos, key=lambda a: a.stat().st_mtime, reverse=True):
+        try:
+            caminho = unquote(urlparse(json.loads(arq.read_text(encoding="utf-8"))["folder"]).path)
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if os.name == "nt":
+            caminho = caminho.lstrip("/")
+        pasta = os.path.normpath(caminho)
+        if os.path.isdir(pasta) and pasta.lower() not in (p.lower() for p in achadas):
+            achadas.append(pasta)
+        if len(achadas) >= limite:
+            break
+    return achadas
+
+
+def subpastas(pasta, limite=25):
+    """Subpastas diretas de um projeto, sem as ocultas e as de dependências."""
+    try:
+        nomes = sorted(e.name for e in os.scandir(pasta) if e.is_dir()
+                       and not e.name.startswith((".", "__")) and e.name not in ("node_modules", "venv"))
+    except OSError:
+        return []
+    return [os.path.join(pasta, n) for n in nomes[:limite]]
+
+
 class DevinACP:
     """Um processo `devin acp` + uma sessão. Tudo por callback (chamados de threads internas)."""
 
@@ -73,6 +106,8 @@ class DevinACP:
         self._inicializado = False
         self.opcoes = {}                      # configId -> {currentValue, options:[{value,name}]}
         self._lock_w = threading.Lock()
+        self._lock_sessao = threading.RLock()   # opções e prompt podem pedir a sessão ao mesmo tempo
+        self._turno = 0
         self._rid = 0
         self._pendentes = {}                  # id -> queue.Queue da resposta
         self._permissoes = {}                 # id do request -> dados para a UI responder
@@ -211,6 +246,20 @@ class DevinACP:
 
     def garantir(self):
         """Sobe o processo e abre a sessão se necessário. Roda de uma thread de trabalho."""
+        with self._lock_sessao:
+            self._garantir()
+
+    def preparar(self):
+        """Abre a sessão em segundo plano: modo e modelo aparecem antes da primeira mensagem."""
+        def trabalhar():
+            try:
+                self.garantir()
+            except Exception as exc:
+                if not self._cancelado:
+                    self.ao_erro(f"Não consegui abrir a sessão do Devin: {exc}")
+        threading.Thread(target=trabalhar, daemon=True).start()
+
+    def _garantir(self):
         if self._proc is None or self._proc.poll() is not None:
             self._spawn()
         if not self._inicializado:
@@ -229,25 +278,31 @@ class DevinACP:
         self._guardar_opcoes(r.get("configOptions") or [])
         modo = str(self.perms.get("devin_modo") or "").strip()
         if modo:
-            self.definir_opcao("mode", modo)
+            self._aplicar_opcao("mode", modo)
 
     def definir_opcao(self, config_id, valor):
         """Troca modo (Code/Ask/Plan/...) ou modelo ao vivo, na mesma sessão."""
         def trabalhar():
             try:
                 self.garantir()
-                if config_id == "mode":
-                    self._pedir("session/set_mode",
-                                {"sessionId": self._sessao, "modeId": valor}, 30)
-                else:
-                    r = self._pedir("session/set_config_option",
-                                    {"sessionId": self._sessao, "configId": config_id,
-                                     "value": valor}, 30)
-                    self._guardar_opcoes(r.get("configOptions") or [])
+                self._aplicar_opcao(config_id, valor)
             except Exception as exc:
                 if not self._cancelado:
                     self.ao_erro(f"Não consegui trocar {config_id} no Devin: {exc}")
         threading.Thread(target=trabalhar, daemon=True).start()
+
+    def _aplicar_opcao(self, config_id, valor):
+        if config_id == "mode":
+            self._pedir("session/set_mode", {"sessionId": self._sessao, "modeId": valor}, 30)
+            r = {}
+        else:
+            r = self._pedir("session/set_config_option",
+                            {"sessionId": self._sessao, "configId": config_id, "value": valor}, 30)
+        if r.get("configOptions"):
+            self._guardar_opcoes(r["configOptions"])
+        elif config_id in self.opcoes:       # aceito sem eco: a barra mostra o valor novo mesmo assim
+            self.opcoes[config_id]["currentValue"] = valor
+            self._emitir_config()
 
     @property
     def sessao_id(self):
@@ -273,6 +328,9 @@ class DevinACP:
 
     def perguntar(self, texto):
         """Dispara um turno numa thread de trabalho; chunks saem por ao_token."""
+        self._turno += 1
+        turno = self._turno
+
         def trabalhar():
             self._cancelado = False
             try:
@@ -280,7 +338,8 @@ class DevinACP:
                 self._ultima_atividade = time.monotonic()
                 self._pedir("session/prompt", {"sessionId": self._sessao, "prompt": [
                     {"type": "text", "text": texto}]}, _PROMPT_MAX_S)
-                self.ao_fim("end_turn")
+                if turno == self._turno and not self._cancelado:   # turno parado já foi encerrado na UI
+                    self.ao_fim("end_turn")
             except (TimeoutError, RuntimeError) as exc:
                 if not self._cancelado:
                     self.ao_erro(str(exc) if "devin" in str(exc).lower() or "processo" in str(exc)

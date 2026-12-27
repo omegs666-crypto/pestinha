@@ -14,6 +14,7 @@ import threading
 import time
 from pathlib import Path
 import os
+import shutil
 
 from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
@@ -46,8 +47,9 @@ from ..compacta.bem_estar import Pausas
 from ..automacao import sistema as sistema_mod
 from ..sense.midia_sessao import AjustadorVolume, BuscadorPosicao, ComandoMidia, MIDIA_MS, LeitorMidia
 
-PERSISTIVEIS = {"layout", "voz"}
+PERSISTIVEIS = {"layout", "voz", "chat"}
 LIMITE_PERSISTENCIA = 200_000
+PROVEDORES_LLM = {"glm", "openrouter", "ollama", "nvidia", "devin"}
 ESTADO_MS = 500
 LOGS_A_CADA = 4               # os logs vão junto a cada 2 s: o resto do estado é leve
 INSIGHT_MS = 120_000          # o Ollama comenta as métricas a cada 2 min com a ilha visível
@@ -73,7 +75,7 @@ HUB_CHAVES = {"ilha_musica_auto", "letras_online", "jorge_visao", "clipboard_his
               "bolinha", "fogos", "tela_cheia", "rotina", "segundo_celebro",
               "voz", "voz_modo", "ilha_solo", "pet_na_tela", "lembrete_agua",
               "lembrete_pausa", "lembrete_olhos", "modo_teste", "mostrar_emocao",
-              "provedor_llm", "glm_api_key", "glm_modelo", "glm_visao", "clima_cidade",
+              "voz_conversa_continua", "provedor_llm", "glm_api_key", "glm_modelo", "glm_visao", "clima_cidade",
               "openrouter_key", "openrouter_modelo", "openrouter_visao", "nvidia_key", "nvidia_modelo",
               "whatsapp_transporte",
               "whatsapp_voz_confirma", "whatsapp_canal", "whatsapp_chats",
@@ -261,6 +263,8 @@ class Ponte(QObject):
         self._whatsapp_preparando = False
         self._whatsapp_envio_operacao = 0
         self._chat_nuvem_id = 0
+        self.hub_grupo = ""             # aba em que o Hub deve abrir
+        self._canais_info = {}           # status, erro e QR dos canais, mostrados no Hub
         self._devin = None               # cliente ACP (mind/devin.py), criado no primeiro uso
         self._devin_perms = {}           # token -> (responder, [optionId]) de permissões do agente
         self._devin_perm_seq = 0
@@ -369,8 +373,8 @@ class Ponte(QObject):
         self.na_ui.connect(self._rodar_na_ui)
         self.canal_mensagem.connect(self._canal_mensagem)
         self.canal_qr.connect(self._canal_qr)
-        self.canal_status.connect(lambda _s: self._emitir_estado())
-        self.canal_erro.connect(lambda s: self.erro.emit(str(s)[:200]))
+        self.canal_status.connect(self._canal_status)
+        self.canal_erro.connect(self._canal_falhou)
         self.token.connect(self._remoto_token)
         self.chat_voz.connect(self._remoto_chat_voz)
         self.chat_fim.connect(self._remoto_fim)
@@ -1117,7 +1121,7 @@ class Ponte(QObject):
             "ativo": bool(self.app.perms.get("ativo", True)),
             "agente_niveis": str(self.app.perms.get("agente_niveis", "") or "")[:4000],
             "provedor_llm": (self.app.perms.get("provedor_llm")
-                             if self.app.perms.get("provedor_llm") in {"glm", "openrouter", "ollama", "nvidia"}
+                             if self.app.perms.get("provedor_llm") in PROVEDORES_LLM
                              else "glm"),
             "whatsapp_transporte": ("web" if self.app.perms.get("whatsapp_transporte") == "web" else "desktop"),
             "whatsapp_voz_confirma": bool(self.app.perms.get("whatsapp_voz_confirma")),
@@ -1159,6 +1163,9 @@ class Ponte(QObject):
             "arrastar": bool(self.app.perms.get("arrastar", True)),
             "pousar_janelas": bool(self.app.perms.get("pousar_janelas", True)),
             "escuta_jorge": bool(self.app.perms.get("escuta_jorge", True)),
+            "voz_conversa_continua": bool(self.app.perms.get("voz_conversa_continua")),
+            "canais_info": self._canais_info,
+            "node_instalado": bool(shutil.which("node")),
             "clipboard_historico": bool(self.app.perms.get("clipboard_historico", False)),
             "pet_mente": str(self.app.perms.get("pet_mente", "jorge"))[:40],
             "voz_modo": (self.app.perms.get("voz_modo")
@@ -1326,7 +1333,7 @@ class Ponte(QObject):
             limpos = {k: v for k, v in dados.items() if k in validos and v in NIVEIS_AGENTE} if isinstance(dados, dict) else {}
             self.app.apply_perms({"agente_niveis": json.dumps(limpos, ensure_ascii=False)})
         elif chave == "provedor_llm":
-            provedor = str(valor) if str(valor) in {"glm", "openrouter", "ollama", "nvidia"} else "glm"
+            provedor = str(valor) if str(valor) in PROVEDORES_LLM else "glm"
             self.app.apply_perms({"provedor_llm": provedor})
         elif chave == "whatsapp_transporte":
             transporte = str(valor) if str(valor) in {"desktop", "web"} else "desktop"
@@ -1485,6 +1492,12 @@ class Ponte(QObject):
     @Slot()
     def abrir_hub(self):
         """A ilha pede o Hub: a janela própria (web_island.abrir_hub) é quem abre."""
+        self.hub_pedido.emit()
+
+    @Slot(str)
+    def abrir_hub_em(self, grupo):
+        """Abre o Hub já numa aba (ex.: 'canais', pelo menu do chat)."""
+        self.hub_grupo = str(grupo) if str(grupo).isalnum() else ""
         self.hub_pedido.emit()
 
     @Slot(str)
@@ -1660,7 +1673,9 @@ class Ponte(QObject):
                 self._remoto = None
                 self.app.disparar_automacao("voz", texto)
                 return self._executar_comando_voz(texto)
-            if self._sessao_tarefa or agora < self._conversa_ate:
+            # fala sem "Ok Núcleo" só vale com a conversa contínua ligada: senão TV, música e
+            # conversa ao redor viravam pergunta, e cada resposta reabria a janela
+            if self.app.perms.get("voz_conversa_continua") and (self._sessao_tarefa or agora < self._conversa_ate):
                 self._remoto = None
                 return self._perguntar_jorge(texto)
             return None
@@ -2687,9 +2702,12 @@ class Ponte(QObject):
             if self._turno_voz:
                 self._historico_voz = (self._historico_voz + [
                     {"role": "user", "content": self._turno_voz}, {"role": "assistant", "content": texto}])[-HISTORICO_VOZ:]
-            self._conversa_ate = time.monotonic() + CONVERSA_S
+            if self.app.perms.get("voz_conversa_continua"):
+                self._conversa_ate = time.monotonic() + CONVERSA_S
             self.chat_voz.emit(json.dumps({"role": "assistant", "texto": texto}, ensure_ascii=False))
             self._aviso_jorge(texto)
+            if texto.rstrip().endswith("?"):        # ele perguntou: uma resposta sua vale sem "Ok Núcleo"
+                self._armado_ate = self._falando_ate + ARMADO_S
         self._turno_voz = None
 
     def _voz_erro(self, mensagem):
@@ -2726,6 +2744,10 @@ class Ponte(QObject):
             self._dormir_jorge()
             self.chat_voz.emit(json.dumps({"role": "assistant", "texto": "Tá bom, fico quieto."}, ensure_ascii=False))
             self.chat_fim.emit()
+            return
+        if str(self.app.perms.get("provedor_llm")) == "devin":
+            # agente escolhido: o que se digita é para ele; os atalhos do PC ficam com a voz
+            self._enviar_chat_devin(str(ultima.get("content", "")) if ultima else "")
             return
         texto_chat = tirar_endereco(str(ultima.get("content", ""))) if ultima else ""
         objetivo = objetivo_piloto(texto_chat) if texto_chat and not eh_pergunta(texto_chat) else None
@@ -2846,11 +2868,6 @@ class Ponte(QObject):
                 return
             modelo = nvidia.modelo(self.app.perms)
             mensagens_remotas = lista
-        elif provedor == "devin":
-            # Devin CLI (agente local da Cognition): sessão própria guarda o contexto —
-            # a cada turno vai só o texto da última mensagem
-            self._enviar_chat_devin(str(ultima.get("content", "")) if ultima else "")
-            return
         else:
             self._ollama.chat_stream_async(
                 modelo or escolher_modelo(self._modelos, self._modelo_preferido), lista)
@@ -2888,14 +2905,16 @@ class Ponte(QObject):
     def _devin_cliente(self):
         if self._devin is None:
             from ..mind import devin as devin_cli
-            pasta = str(self.app.perms.get("devin_cwd") or "").strip() or os.getcwd()
+            pasta = str(self.app.perms.get("devin_cwd") or "").strip()
+            if not os.path.isdir(pasta):
+                pasta = next(iter(devin_cli.pastas_recentes(1)), os.getcwd())
             self._devin = devin_cli.DevinACP(
                 self.app.perms, cwd=pasta,
                 ao_token=lambda t: self.token.emit(t),
                 ao_fim=lambda stop: self.chat_fim.emit(),
                 ao_erro=lambda m: self.erro.emit(m),
                 ao_permissao=self._devin_permissao,
-                ao_config=lambda s: self.devin_cfg.emit(json.dumps(s, ensure_ascii=False)),
+                ao_config=self._devin_emitir_config,
                 ao_ferramenta=lambda u: self.devin_ferramenta.emit(json.dumps(u, ensure_ascii=False)),
                 log=lambda m: log_module.log(m))
         return self._devin
@@ -2935,14 +2954,37 @@ class Ponte(QObject):
 
     @Slot()
     def devin_estado(self):
-        """A página pede as opções atuais; sem sessão ainda, devolve só o diretório."""
-        if self._devin is None:
-            self.devin_cfg.emit(json.dumps({"sessionId": None, "cwd": "", "opcoes": {}},
-                                           ensure_ascii=False))
+        """A página pede modo, modelo e pastas; a sessão abre em segundo plano para já listar as opções."""
+        from ..mind import devin as devin_cli
+        if not devin_cli.disponivel(self.app.perms):
+            self.devin_cfg.emit(json.dumps({"sessionId": None, "cwd": "", "opcoes": {}, "pastas": []}))
             return
-        self.devin_cfg.emit(json.dumps({"sessionId": self._devin.sessao_id,
-                                        "cwd": self._devin.cwd,
-                                        "opcoes": self._devin.opcoes}, ensure_ascii=False))
+        cliente = self._devin_cliente()
+        self._devin_emitir_config({"sessionId": cliente.sessao_id, "cwd": cliente.cwd, "opcoes": cliente.opcoes})
+        if not cliente.sessao_id:
+            cliente.preparar()
+
+    def _devin_emitir_config(self, dados):
+        from ..mind import devin as devin_cli
+        atual = dados.get("cwd") or ""
+        pastas = [{"valor": p, "rotulo": os.path.basename(p) or p} for p in devin_cli.pastas_recentes()]
+        pastas += [{"valor": p, "rotulo": "↳ " + os.path.basename(p)} for p in devin_cli.subpastas(atual)]
+        self.devin_cfg.emit(json.dumps({**dados, "pastas": pastas}, ensure_ascii=False))
+
+    @Slot(str)
+    def devin_pasta(self, caminho):
+        """Troca a pasta de trabalho do Devin ("?" abre o seletor): a sessão recomeça nela."""
+        if caminho == "?":
+            from PySide6.QtWidgets import QFileDialog
+            caminho = QFileDialog.getExistingDirectory(None, "Pasta de trabalho do Devin")
+        if not caminho or not os.path.isdir(caminho):
+            return
+        self.app.apply_perms({"devin_cwd": os.path.normpath(caminho)})
+        if self._devin is not None:
+            self._devin.fechar()
+            self._devin = None
+            self.chat_fim.emit()
+        self.devin_estado()
 
     @Slot(str)
     def devin_transferir(self, alvo):
@@ -3034,8 +3076,21 @@ class Ponte(QObject):
             self._canais_cfg[nome] = cfg[nome]
             novo.iniciar()
 
+    def _canal_status(self, status):
+        self._canais_info = {**self._canais_info, "whatsapp_status": str(status)[:40]}
+        if status == "connected":
+            self._canais_info = {**self._canais_info, "qr": "", "erro": ""}
+        self._emitir_estado()
+
+    def _canal_falhou(self, mensagem):
+        self._canais_info = {**self._canais_info, "erro": str(mensagem)[:200]}
+        self.erro.emit(str(mensagem)[:200])
+        self._emitir_estado()
+
     def _canal_qr(self, dados, arte):
-        """QR do WhatsApp: vai para o chat como arte ASCII escaneável pelo celular."""
+        """QR do WhatsApp: vai para o chat e para o Hub como arte ASCII escaneável pelo celular."""
+        self._canais_info = {**self._canais_info, "qr": str(arte)[:6_000]}
+        self._emitir_estado()
         self.chat_voz.emit(json.dumps(
             {"role": "assistant", "qr": arte,
              "texto": "Pareie o WhatsApp: no celular, Aparelhos conectados → Conectar aparelho, "
@@ -3274,6 +3329,8 @@ class Ponte(QObject):
         """Voz do próprio modelo (lfm3) primeiro; se ele não falar, Kokoro; por último, voz do sistema."""
         self._ultimo_texto = str(texto)[:VOZ_MAX_CHARS]          # resposta longa: lê o começo, não minutos de áudio
         candidatos = [m for m in self._modelos if m != modelo]   # outro modelo instalado pode ter voz (ex.: lfm3-omni)
+        if self._genero_voz() in falar_mod.EDGE_VOZES and self._falar_fixa(self._ultimo_texto):
+            return                                                # voz online escolhida por você: é ela que fala
         if modelo or candidatos:
             self._ollama.speak_async(modelo or candidatos[0], self._ultimo_texto, candidatos)
         elif not self._falar_fixa(self._ultimo_texto):

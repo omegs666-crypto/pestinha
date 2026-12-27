@@ -76,6 +76,8 @@ DEFAULT_PERMISSIONS = {
     "whatsapp_chats": "",          # jids/números autorizados além do chat "Você" (vazio = só você)
     "telegram_ativo": False,       # bot do Telegram ouvindo e respondendo (token do @BotFather)
     "telegram_token": "",          # token do bot; fica só em memory/permissions.json
+    "devin_cwd": "",               # pasta de trabalho do Devin; vazio = a última aberta no Devin Desktop
+    "voz_conversa_continua": False,  # True: depois de responder, ouve sem precisar de "Ok Núcleo"
     "telegram_chats": "",          # ids de chat autorizados, separados por vírgula; vazio = ninguém
     "piloto": False,             # Modo Piloto: o Núcleo dirige a tela sozinho até concluir o objetivo
     "vozid": False,              # Voice ID: só a sua voz acorda o Núcleo ("aprende minha voz" grava)

@@ -197,6 +197,12 @@ class WebIlha(QWidget):
         log_module.log(f"[ilha] canal Qt↔página morto ({motivo}); recarregando")
         self.view.reload()
 
+    def _mostrar_grupo_hub(self):
+        grupo, janela = self.ponte.hub_grupo, self._janelas.get("hub")
+        if grupo and janela is not None:
+            self.ponte.hub_grupo = ""
+            janela.centralWidget().page().runJavaScript(f"window.nucleoHub.abrirGrupo('{grupo}')")
+
     def abrir_hub(self):
         """O Hub é uma janela própria (como no Coucou), ligada à mesma ponte da ilha."""
         janela = self._janelas.get("hub")
@@ -214,6 +220,9 @@ class WebIlha(QWidget):
             livre = QGuiApplication.primaryScreen().availableGeometry()
             janela.resize(min(1180, livre.width() - 40), min(760, livre.height() - 60))
             self._janelas["hub"] = janela
+            vista.loadFinished.connect(lambda _ok: QTimer.singleShot(300, self._mostrar_grupo_hub))
+        else:
+            self._mostrar_grupo_hub()
         janela.show()
         janela.raise_()
         janela.activateWindow()

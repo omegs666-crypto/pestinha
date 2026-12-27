@@ -65,6 +65,7 @@ def test_dormir_ignora_a_ambiente_mas_ok_nucleo_acorda(tmp_path):
 def test_ruido_na_janela_de_conversa_nao_chama_o_modelo(tmp_path, monkeypatch):
     from tests.test_jorge_voz import _ponte_com_fluxo
     app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
+    app.perms["voz_conversa_continua"] = True
     ponte._conversa_ate = time.monotonic() + 60          # conversa aberta: ele seguiria qualquer fala
     chamadas = []
     monkeypatch.setattr(ponte, "_perguntar_jorge", lambda *a, **k: chamadas.append(a))

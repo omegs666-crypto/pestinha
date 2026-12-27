@@ -739,6 +739,10 @@ select { background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 
   color: var(--a1); margin-right: 2px; }
 .devin-bar .escolha-botao { max-width: 170px; }
 .devin-bar .escolha-lista { bottom: calc(100% + 8px); top: auto; min-width: 220px; }
+.devin-bar .escolha-lista li[hidden] { display: none; }
+.devin-bar .escolha-lista li.escolha-busca { position: sticky; top: -6px; background: rgb(12, 14, 22); cursor: default; }
+.escolha-busca input { width: 100%; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--fio); border-radius: 9px;
+  background: transparent; color: var(--texto); font-size: 12px; outline: none; }
 
 /* ----- card de atividade do Devin: checklist, diffs e saídas ----- */
 .devin-atv { margin: 0 0 8px; padding: 10px 12px; border-radius: 14px;

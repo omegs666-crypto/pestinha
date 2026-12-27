@@ -2083,6 +2083,7 @@
     return devinCard;
   }
   function aoDevinFerramenta(u) {
+    if (respondendo) setOcupado(true);   // usando ferramentas sem texto não é resposta perdida
     const card = cardDevin();
     const tipo = u.sessionUpdate;
     if (tipo === 'plan') {
@@ -2310,8 +2311,45 @@
   }
   atualizarFicha();
 
-  $('#chat-limpar').addEventListener('click', () => {
+  // a conversa fica salva neste PC e volta depois de reiniciar ou recarregar; só "Limpar" apaga
+  let conversa = [], armadoLimpar = null;
+  function gravarConversa() {
+    if (!ponte) return;
+    let dados = JSON.stringify(conversa);
+    while (dados.length > 180000 && conversa.length > 1) { conversa.shift(); dados = JSON.stringify(conversa); }
+    ponte.salvar('chat', dados);
+  }
+  function guardarConversa(role, content) {
+    conversa.push({ role, content: String(content).slice(0, 8000) });
+    conversa = conversa.slice(-300);
+    gravarConversa();
+  }
+  function restaurarConversa(texto) {
+    let salvas = [];
+    try { salvas = JSON.parse(texto || '[]'); } catch { return; }
+    if (!Array.isArray(salvas) || !salvas.length || conversa.length) return;
+    conversa = salvas;
+    salvas.forEach(m => {
+      const b = bolha(m.role === 'user' ? 'usuario' : 'assistente', m.content);
+      if (m.role !== 'user') renderMdPara(b, m.content);
+    });
+    historico = salvas.slice(-MAX_HISTORICO).map(m => ({ role: m.role, content: m.content }));
+    atualizarFicha();
+  }
+  $('#abrir-canais').addEventListener('click', () => {
+    $('#menu-chat').open = false;
+    if (ponte) ponte.abrir_hub_em('canais');
+  });
+  $('#chat-limpar').addEventListener('click', e => {
+    const botao = e.currentTarget;
+    if (!armadoLimpar) {                       // dois cliques: apagar sem querer não acontece
+      botao.textContent = 'Clique de novo para apagar';
+      armadoLimpar = setTimeout(() => { armadoLimpar = null; botao.textContent = 'Limpar conversa'; }, 4000);
+      return;
+    }
+    clearTimeout(armadoLimpar); armadoLimpar = null; botao.textContent = 'Limpar conversa';
     mensagens.replaceChildren(); historico = []; ultimoAutor = null; atualizarFicha();
+    conversa = []; gravarConversa();
     atividade('Conversa limpa');
     $('#menu-chat').open = false;
   });
@@ -2362,6 +2400,7 @@
     if (ponte && semAcento.length <= 80 && PEDIDO_SILENCIO.test(semAcento)) {
       bolha('usuario', exibido || texto);
       bolha('assistente', 'Tá bom, fico quieto.');
+      guardarConversa('user', exibido || texto); guardarConversa('assistant', 'Tá bom, fico quieto.');
       ponte.dormir_chat();
       return;
     }
@@ -2380,6 +2419,7 @@
       + (arquivos.length ? `  · ${arquivos.map(a => a.nome).join(', ')}` : ''));
     historico.push({ role: 'user', content: conteudo });
     historico = historico.slice(-MAX_HISTORICO);
+    guardarConversa('user', exibido || texto);
     bolhaAtual = bolha('assistente', '');
     bolhaAtual.innerHTML = '<span class="digit" aria-label="escrevendo"><i></i><i></i><i></i></span>';
     textoAtual = '';
@@ -2594,6 +2634,16 @@
       li.setAttribute('aria-selected', String(o.value === atual));
       return li;
     }));
+    if (lista.children.length <= 15) return;
+    const linha = document.createElement('li'), busca = document.createElement('input');   // centenas de modelos
+    linha.className = 'escolha-busca'; busca.type = 'search'; busca.placeholder = 'Filtrar…';
+    busca.setAttribute('aria-label', 'Filtrar a lista');
+    busca.addEventListener('input', () => {
+      const t = busca.value.trim().toLowerCase();
+      [...lista.children].slice(1).forEach(li => { li.hidden = !li.textContent.toLowerCase().includes(t); });
+    });
+    linha.append(busca);
+    lista.prepend(linha);
   }
   function pintarDevin() {
     const ativo = estado.provedor_llm === 'devin';
@@ -2602,25 +2652,34 @@
     const opcoes = (devinCfg && devinCfg.opcoes) || {};
     pintarDevinSeletor($('#devin-modo-atual'), $('#devin-modo-lista'), opcoes.mode);
     pintarDevinSeletor($('#devin-modelo-atual'), $('#devin-modelo-lista'), opcoes.model);
+    const cwd = (devinCfg && devinCfg.cwd) || '';
+    const pastas = ((devinCfg && devinCfg.pastas) || []).map(p => ({ value: p.valor, name: p.rotulo, description: p.valor }));
+    pintarDevinSeletor($('#devin-pasta-atual'), $('#devin-pasta-lista'),
+      { currentValue: cwd, options: [...pastas, { value: '?', name: 'Escolher pasta…' }] });
+    const botaoPasta = $('#devin-pasta-atual');
+    botaoPasta.textContent = cwd.split(/[\\/]/).filter(Boolean).pop() || 'Pasta';
+    botaoPasta.title = cwd || 'Pasta em que o Devin trabalha';
   }
   function ligarDevinEscolha(botaoSel, listaSel, configId) {
     const botao = $(botaoSel), lista = $(listaSel);
     botao.addEventListener('click', e => { e.stopPropagation(); escolhaAbrir(botao, lista, lista.hidden); });
     lista.addEventListener('click', e => {
       const li = e.target.closest('li');
-      if (!li) return;
+      if (!li || li.classList.contains('escolha-busca')) return;
       escolhaAbrir(botao, lista, false);
-      if (configId && ponte) ponte.devin_config(configId, li.dataset.valor);
+      if (configId === 'pasta' && ponte) ponte.devin_pasta(li.dataset.valor);
+      else if (configId && ponte) ponte.devin_config(configId, li.dataset.valor);
       else if (ponte) ponte.devin_transferir(li.dataset.alvo);
     });
   }
   ligarDevinEscolha('#devin-modo-atual', '#devin-modo-lista', 'mode');
   ligarDevinEscolha('#devin-modelo-atual', '#devin-modelo-lista', 'model');
   ligarDevinEscolha('#devin-transferir-bt', '#devin-transferir-lista', null);
+  ligarDevinEscolha('#devin-pasta-atual', '#devin-pasta-lista', 'pasta');
   document.addEventListener('click', e => {
     if (e.target.closest('#devin-bar')) return;
     [['#devin-modo-atual', '#devin-modo-lista'], ['#devin-modelo-atual', '#devin-modelo-lista'],
-     ['#devin-transferir-bt', '#devin-transferir-lista']]
+     ['#devin-transferir-bt', '#devin-transferir-lista'], ['#devin-pasta-atual', '#devin-pasta-lista']]
       .forEach(([b, l]) => escolhaAbrir($(b), $(l), false));
   });
   renderizarProvedor();
@@ -2805,6 +2864,7 @@
     devinResumoFim();
     if (bolhaAtual && textoAtual) {
       historico.push({ role: 'assistant', content: textoAtual });
+      guardarConversa('assistant', textoAtual);
       historico = historico.slice(-MAX_HISTORICO);
       // lê só esta resposta: por "Ler respostas" ligado, ou porque a pergunta veio pela sua voz
       if (($('#ler').checked || veioDeVoz) && ponte) {
@@ -3049,6 +3109,7 @@
         if (m.whatsapp_confirma) adicionarConfirmacaoWhatsapp(b, m.whatsapp_confirma);
         if (m.devin_opcoes) adicionarOpcoesDevin(b, m.devin_opcoes, m.devin_token);
         historico.push({ role: m.role, content: m.texto });
+        guardarConversa(m.role, m.texto);
         historico = historico.slice(-MAX_HISTORICO);
       });
       ponte.devin_cfg.connect(s => {
@@ -3162,6 +3223,7 @@
       });
       ponte.voz_download.connect(p => { $('#voz-progresso').textContent = p + '%'; });
       ponte.obter_estado(s => aplicarEstado(JSON.parse(s)));
+      ponte.carregar('chat', restaurarConversa);
       if (window.nucleoHub) window.nucleoHub.conectou();
       ponte.mente_dados(s => jorgito.configurar(JSON.parse(s)));
       ponte.listar_modelos();

@@ -130,6 +130,8 @@
           desc: 'Qual persona fala pela IA no chat e no narrador; cada um tem a própria personalidade.' },
         { chave: 'escuta_jorge', titulo: 'Ouvir "Ok Nucleo" o tempo todo', ligado: e => e.escuta_jorge !== false,
           desc: 'O microfone fica aberto e só age em frases que começam com "Ok Nucleo". Nenhum áudio é gravado em disco.' },
+        { chave: 'voz_conversa_continua', titulo: 'Conversa contínua', ligado: e => !!e.voz_conversa_continua,
+          desc: 'Depois de responder, ele segue ouvindo por 2 minutos sem "Ok Núcleo". Desligado (padrão), só age quando você o chama ou quando ele acabou de perguntar algo.' },
         { chave: 'jorge_visao', titulo: 'Analisar imagens', ligado: e => e.jorge_visao !== false,
           desc: 'Anexe, cole ou solte uma imagem no chat e o Núcleo analisa com o modelo local. Precisa de um modelo com visão (ex.: llava, qwen2.5vl ou gemma3).' },
         { chave: 'mente_llm', titulo: 'Responde pela IA', ligado: e => e.mente_llm !== false,
@@ -191,7 +193,7 @@
       itens: [],
     },
     {
-      id: 'canais', nome: 'Canais', sub: 'O Núcleo conversa com você de longe: Telegram e WhatsApp.',
+      id: 'canais', nome: 'Telegram e WhatsApp', sub: 'Mande mensagens ao Núcleo pelo celular. Siga o passo a passo abaixo.',
       itens: [
         { chave: 'telegram_ativo', titulo: 'Canal Telegram', ligado: e => !!e.telegram_ativo,
           desc: 'Um bot seu recebe e responde mensagens — o Núcleo inteiro responde de longe, até por voz.' },
@@ -622,8 +624,41 @@
         linhas.push(linha);
       }
     }
+    if (g.id === 'canais') linhas.unshift(...guiaCanais());
     lista.replaceChildren(...linhas);
     pintarInicio();
+  }
+
+  function guiaCanais() {
+    const info = estado.canais_info || {}, online = estado.canais_online || [];
+    const card = (titulo, situacao, passos) => {
+      const c = el('div', 'hub-card');
+      const lista = el('ol', 'hub-passos');
+      passos.forEach(p => lista.append(el('li', '', p)));
+      c.append(el('b', 'hub-card-titulo', titulo), el('small', 'hub-card-sub', situacao), lista);
+      return c;
+    };
+    const telegram = card('Telegram · mais simples',
+      !estado.telegram_ativo ? 'Desligado.'
+        : !estado.telegram_token_set ? 'Falta colar o token do bot.'
+        : !estado.telegram_chats ? 'Bot no ar. Falta autorizar o seu chat (passo 4).' : 'Pronto: mande uma mensagem ao seu bot.',
+      ['No Telegram, abra a conversa com @BotFather, envie /newbot e siga as perguntas.',
+       'Copie o token que ele devolve e cole em "Token do bot Telegram", abaixo (Enter para salvar).',
+       'Ligue "Canal Telegram".',
+       'Mande "oi" para o seu bot. Ele responde com o ID do chat: cole em "Chats autorizados".']);
+    const whatsapp = card('WhatsApp',
+      !estado.node_instalado ? 'Precisa do Node.js 22 ou mais novo, que não foi encontrado neste PC.'
+        : !estado.whatsapp_canal ? 'Desligado.'
+        : info.whatsapp_status === 'connected' ? 'Conectado.'
+        : info.qr ? 'Escaneie o QR abaixo com o celular.'
+        : online.includes('whatsapp') ? 'Preparando a ponte (a primeira vez leva alguns minutos)…' : 'Iniciando…',
+      ['Ligue "Canal WhatsApp", abaixo.',
+       'Espere o QR aparecer aqui.',
+       'No celular: WhatsApp → Aparelhos conectados → Conectar aparelho, e escaneie.',
+       'Escreva para você mesmo (chat "Você"). Para liberar outras pessoas, use "Quem pode comandar".']);
+    if (info.qr && estado.whatsapp_canal) whatsapp.append(el('pre', 'msg-qr', info.qr));
+    if (info.erro) whatsapp.append(el('small', 'hub-aviso', 'Último erro dos canais: ' + info.erro));
+    return [telegram, whatsapp];
   }
 
   let ferramentasCache = null;
@@ -933,7 +968,7 @@
   function cardAssinaturas(ponte) {
     const card = el('div', 'hub-card');
     card.append(el('b', 'hub-card-titulo', 'Suas assinaturas de IA'),
-      el('small', 'hub-card-sub', 'Converse usando o plano que você já paga. O Pestinha usa a ferramenta oficial de terminal da IA conectada à sua conta; a confirmação de ações vem junto com a integração do Devin.'));
+      el('small', 'hub-card-sub', 'Converse usando o plano que você já paga. O Pestinha usa a ferramenta oficial de terminal da IA conectada à sua conta; por enquanto só o Devin conversa no chat (com modo, modelo, pasta e permissões).'));
     const CLIS = [
       ['claude', 'Claude Code', '#e07950'], ['gemini', 'Google Gemini', '#3b9eff'],
       ['codex', 'ChatGPT (Codex)', '#34d399'], ['cursor', 'Cursor', '#8e939c'],
@@ -944,7 +979,17 @@
       const achou = clisCache && clisCache[id];
       linha.append(dot, el('b', 'prov-nome', nome),
         el('small', 'prov-url', clisCache ? (achou ? 'Encontrado no PC' : 'Não encontrado') : 'Verificando…'));
-      if (id === 'devin' && achou) linha.append(el('span', 'prov-chip breve', 'Integração em breve'));
+      if (id === 'devin' && achou) {
+        if (estado.provedor_llm === 'devin') linha.append(el('span', 'prov-chip', 'Em uso'));
+        const usar = el('button', 'prov-acao', 'Usar no chat');
+        usar.addEventListener('click', () => {
+          estado = { ...estado, provedor_llm: 'devin' };
+          enviarDefinicao('provedor_llm', 'devin');
+          if (G) G.mostrarVista('chat');
+          pintar();
+        });
+        linha.append(usar);
+      }
       const status = el('i', 'prov-status');
       status.style.background = achou ? '#34d399' : '#ff5a6e';
       linha.append(status);
@@ -969,7 +1014,8 @@
       itens: [{ valor: 'glm', rotulo: 'GLM Free (Z.ai)' },
               { valor: 'openrouter', rotulo: 'OpenRouter (grátis)' },
               { valor: 'nvidia', rotulo: 'NVIDIA NIM (grátis)' },
-              { valor: 'ollama', rotulo: 'Ollama (local)' }],
+              { valor: 'ollama', rotulo: 'Ollama (local)' },
+              { valor: 'devin', rotulo: 'Devin (agente neste PC)' }],
       valor: estado.provedor_llm,
       rotulo: 'Cérebro do Núcleo',
       aoEscolher: v => {
@@ -1193,7 +1239,8 @@
     return GRUPOS.flatMap(g => g.itens.map(i => (i.ligado(estado) ? 1 : 0))).join('')
       + '|' + [estado.provedor_llm, estado.glm_api_key_set, estado.openrouter_key_set, estado.glm_modelo].join(',')
       + '|' + (estado.home_atalhos || []).join(',') + '|' + (estado.pet_escolhido || '') + '|' + (estado.pets || []).length
-      + '|' + !!estado.solo_livre + '|' + (estado.segundo_celebro_pasta || '') + '|' + (estado.pet_mente || '') + '|' + (estado.voz_modo || '') + '|' + window.hubFuncoes.assinatura(estado);
+      + '|' + !!estado.solo_livre + '|' + (estado.segundo_celebro_pasta || '') + '|' + (estado.pet_mente || '') + '|' + (estado.voz_modo || '') + '|' + window.hubFuncoes.assinatura(estado)
+      + '|' + JSON.stringify(estado.canais_info || {}) + (estado.canais_online || []).join(',') + !!estado.telegram_token_set;
   }
 
   function pintar() {
@@ -1211,6 +1258,7 @@
     iniciar(ganchos) { G = ganchos; },
     perguntarAba,
     conectou: enviarPendentes,
+    abrirGrupo(id) { grupo = id; pintar(); },
     mostrar() { if (assinatura() !== assinaturaHub || !$('#hub-lateral').childElementCount) pintar(); },
     atualizar(novo) {
       estado = { ...estado, ...(novo || {}) };
