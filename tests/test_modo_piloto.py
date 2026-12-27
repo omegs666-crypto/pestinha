@@ -1,5 +1,10 @@
 import json
+import subprocess
+import sys
 import time
+from pathlib import Path
+
+import pytest
 
 from pestinha.sense.comando_voz import eh_piloto_parar, pedido_modo_piloto
 from tests.test_jorge_voz import _ponte_com_fluxo
@@ -257,3 +262,56 @@ def test_abrir_app_ingles_cai_no_caminho_do_windows(tmp_path, monkeypatch):
     assert abertos and "notepad" in abertos[0].lower()
     assert "Não achei" in pc.abrir("programa-que-nao-existe-xyz")
     assert abertos == [abertos[0]]                  # só abriu uma vez
+
+
+def test_atalho_em_ingles_nunca_abre_comando_do_sistema():
+    """logoff.exe sem argumentos encerra a sessão: só programas inofensivos passam pelo atalho."""
+    from pestinha.automacao import pc
+    for perigoso in ("logoff", "tsdiscon", "shutdown", "diskpart", "format", "regedit", "cmd", "powershell"):
+        assert pc._exe_do_windows(perigoso) is None, perigoso
+    assert pc._exe_do_windows("notepad") and pc._exe_do_windows("calc")
+
+
+def test_piloto_sem_chave_de_nuvem_ainda_usa_o_modelo_local(tmp_path, monkeypatch):
+    app, ponte, _ = _ponte_com_fluxo(tmp_path)
+    app.perms.update(provedor_llm="devin", glm_api_key="")
+    pedidos = []
+    monkeypatch.setattr(ponte, "_llm_um",
+                        lambda p, m: pedidos.append(p) or ('{"fim": "local"}' if p == "ollama" else None))
+    assert ponte._chamar_llm([]) == '{"fim": "local"}' and pedidos[-1] == "ollama"
+    ponte.shutdown()
+
+
+def test_piloto_nao_toma_o_resumo_falado_como_nova_ordem(tmp_path, monkeypatch):
+    """A transcrição chega depois do áudio e pode vir torta: na cauda de eco não vira ordem."""
+    app, ponte, _ = _ponte_com_fluxo(tmp_path)
+    ordens = []
+    monkeypatch.setattr(ponte, "_vozid_porta", lambda: True)
+    monkeypatch.setattr(ponte, "_ordem_piloto", lambda t: ordens.append(t))
+    ponte._modo_piloto = True
+    ponte._ultimo_aviso_txt = "Abri o bloco de notas e escrevi oi."
+    ponte._eco_ate = time.monotonic() + 5
+    ponte._ouvir_fala("abrir um bloco de nota e escreveu oi")
+    ponte._ouvir_fala("para")
+    assert ordens == ["para"]                        # parar continua valendo
+    ponte._eco_ate = 0.0
+    ponte._ouvir_fala("abre a calculadora")
+    assert ordens == ["para", "abre a calculadora"]
+    ponte.shutdown()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="UI Automation é do Windows")
+def test_leitura_de_tela_funciona_numa_thread_nova():
+    """A thread do piloto não tem COM inicializado; processo limpo, senão outro teste mascara a falha."""
+    codigo = """
+import threading, pythoncom; pythoncom.OleInitialize()
+import comtypes, win32gui
+from pestinha.sense import tela
+hwnd = win32gui.FindWindow("Shell_TrayWnd", None)
+def medir():
+    print(len(tela.ler_janela(hwnd)), tela._achar_elemento(tela._uia(), hwnd, list(tela.TIPOS_INTERATIVOS), "zzz"))
+t = threading.Thread(target=medir); t.start(); t.join(30)
+"""
+    saida = subprocess.run([sys.executable, "-c", codigo], capture_output=True, text=True, timeout=90,
+                           cwd=Path(__file__).resolve().parents[1])
+    assert saida.stdout.split() and int(saida.stdout.split()[0]) > 0, saida.stderr[-400:]

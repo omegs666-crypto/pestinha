@@ -111,11 +111,15 @@ def achar(nome):
 
 
 PASTAS_WINDOWS = ("windows", "windowsapps")
+# lista fechada: no PATH também há logoff.exe, que encerra a sessão só de ser aberto
+EXES_WINDOWS = {"notepad", "calc", "mspaint", "explorer", "taskmgr", "control", "snippingtool"}
 
 
 def _exe_do_windows(pedido):
     """Executável do próprio Windows para um pedido em inglês (notepad, calc, mspaint)."""
     import shutil
+    if pedido not in EXES_WINDOWS:
+        return None
     exe = shutil.which(pedido)
     if exe and Path(exe).suffix.lower() == ".exe"             and any(p in {pasta.casefold() for pasta in Path(exe).parts} for p in PASTAS_WINDOWS):
         return exe

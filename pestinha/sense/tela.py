@@ -4,6 +4,7 @@ Campos de senha nunca são lidos, regra do Freefall mantida aqui.
 """
 import os
 import sys
+import threading
 
 TIPOS_INTERATIVOS = {
     50000: "botão", 50002: "caixa de seleção", 50003: "lista suspensa", 50004: "campo de texto",
@@ -28,11 +29,26 @@ def janela_ativa():
     return hwnd, str(titulo or ""), processo_ativo()
 
 
+_COM = threading.local()
+
+
+def _com():
+    """A thread do Piloto nasce sem COM: sem isto o UI Automation falha calado e a janela parece vazia."""
+    if not getattr(_COM, "pronto", False):
+        import comtypes
+        try:
+            comtypes.CoInitialize()
+        except OSError:
+            pass                      # a thread já tem COM noutro modo
+        _COM.pronto = True
+
+
 def ler_janela(hwnd, limite=40):
     """Elementos interativos da janela: tipo, nome e centro (x, y). Campos de senha são ignorados."""
     if sys.platform != "win32" or not hwnd:
         return []
     try:
+        _com()
         from comtypes.client import CreateObject, GetModule
         GetModule(os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "System32", "UIAutomationCore.dll"))
         from comtypes.gen.UIAutomationClient import (CUIAutomation, IUIAutomation, TreeScope_Descendants,
@@ -85,6 +101,7 @@ def nomes_parecidos(pedido, nome):
 
 
 def _uia():
+    _com()
     from comtypes.client import CreateObject, GetModule
     GetModule(os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "System32", "UIAutomationCore.dll"))
     from comtypes.gen.UIAutomationClient import CUIAutomation, IUIAutomation

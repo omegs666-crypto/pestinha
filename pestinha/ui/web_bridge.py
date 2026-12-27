@@ -1686,6 +1686,8 @@ class Ponte(QObject):
             if agora < self._armado_chat_ate:
                 return self._falar_com_devin(texto, agora)
             if self._modo_piloto:
+                if agora < self._eco_ate:
+                    return None        # a transcrição do que ele acabou de falar chega atrasada e torta
                 return self._ordem_piloto(texto)
             if agora < self._armado_ate:
                 self._armado_ate = 0.0
@@ -3428,14 +3430,16 @@ class Ponte(QObject):
         """Piloto: o passo precisa ser rápido — GLM medido ~7 s vs 20–47 s do NVIDIA; o do chat é a reserva."""
         provedor = "ollama" if self.offline else str(self.app.perms.get("provedor_llm", "glm"))
         ordem = [provedor] if provedor in ("glm", "ollama") else ["glm", provedor]
+        tentou = False
         for p in ordem:
             resposta = self._llm_um(p, mensagens)
             if resposta:
                 return resposta
-        return ""
+            tentou = tentou or resposta is not None
+        return "" if tentou else self._llm_um("ollama", mensagens) or ""      # nenhuma nuvem configurada
 
     def _llm_um(self, provedor, mensagens):
-        """Uma tentativa num provedor; '' se não estiver configurado ou falhar."""
+        """Uma tentativa num provedor; None se não estiver configurado, '' se falhar."""
         import json as _json
         import urllib.request
         from ..mind import glm, nuvem, nvidia
