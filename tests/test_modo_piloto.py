@@ -202,3 +202,58 @@ def test_piloto_prefere_o_modelo_rapido_e_cai_no_do_chat(tmp_path, monkeypatch):
     monkeypatch.setattr(glm, "chat", lambda m, mdl, k: chamados.append("glm") or '{"fim": "ok"}')
     assert ponte._chamar_llm([]) == '{"fim": "ok"}' and chamados == ["glm"]
     ponte.shutdown()
+
+
+def test_piloto_leitura_e_clique_nao_travam_a_interface(tmp_path, monkeypatch):
+    """tela_* roda na thread do piloto (o FindAll travou a UI por 8 s); o resto continua na interface."""
+    app, ponte, _ = _ponte_com_fluxo(tmp_path)
+    direto, na_ui = [], []
+    monkeypatch.setattr(ponte, "_executar_cfg_plano", lambda cfg: direto.append(cfg["acao"]) or "ok")
+    monkeypatch.setattr(ponte, "_na_ui", lambda fn: na_ui.append("na_ui") or "ui")
+    for acao in ("tela_ler", "tela_clicar", "tela_digitar", "tela_teclas", "tela_rolar", "tela_apontar"):
+        ponte._executar_cfg_piloto({"acao": acao, "nome": "x"})
+    assert direto == ["tela_ler", "tela_clicar", "tela_digitar", "tela_teclas", "tela_rolar", "tela_apontar"]
+    assert na_ui == []
+    ponte._executar_cfg_piloto({"acao": "telegram_enviar", "texto": "oi"})
+    monkeypatch.setattr(app.automacao_apps, "_item", lambda n: {"app": n} if "hub" in n else None)
+    ponte._executar_cfg_piloto({"acao": "abrir_app", "app": "app cadastrado no hub"})
+    assert na_ui == ["na_ui", "na_ui"]                # telegram e app do Hub continuam na interface
+    direto.clear(); na_ui.clear()
+    ponte._executar_cfg_piloto({"acao": "abrir_app", "app": "notepad"})
+    assert direto == ["abrir_app"] and na_ui == []    # busca no PC (Get-StartApps) também fora da UI
+    ponte.shutdown()
+
+
+def test_piloto_resposta_invalida_e_fim_sao_avisados(tmp_path, monkeypatch):
+    """Sem isso o piloto morria em silêncio quando o modelo não devolvia um passo válido."""
+    from pestinha.automacao import piloto as piloto_mod
+    from PySide6.QtWidgets import QApplication
+    app, ponte, _ = _ponte_com_fluxo(tmp_path)
+    app.perms["piloto"] = True
+    avisos, falas, chat = [], [], []
+    monkeypatch.setattr(ponte, "_chamar_llm", lambda m: "não é json")
+    monkeypatch.setattr(ponte, "_aviso_jorge", lambda texto, **kw: (avisos.append(texto),
+                                                                    falas.append(kw.get("falar", True))) or texto)
+    ponte.chat_voz.connect(lambda s: chat.append(json.loads(s).get("texto", "")))
+    ponte._piloto_observar = lambda: "tela"           # _iniciar_piloto usa esta como observar
+    ponte._iniciar_piloto("teste")
+    fim = time.monotonic() + 10
+    while ponte._piloto is not None and time.monotonic() < fim:
+        QApplication.processEvents()
+    assert any("passo válido" in c for c in chat)                             # a tentativa inválida aparece no chat
+    assert "não devolveu passos válidos" in avisos[-1] and falas[-1]          # e o fim é falado
+    ponte.shutdown()
+
+
+def test_abrir_app_ingles_cai_no_caminho_do_windows(tmp_path, monkeypatch):
+    """'notepad' não está no catálogo em pt-BR, mas o Windows resolve o exe pelo nome."""
+    import importlib
+    from pestinha.automacao import pc
+    importlib.reload(pc)                    # o conftest troca pc.abrir por um stub; o teste quer o real
+    monkeypatch.setattr(pc, "catalogo", lambda: [])
+    abertos = []
+    monkeypatch.setattr(pc, "_iniciar", lambda alvo: abertos.append(alvo))
+    assert "notepad" in pc.abrir("notepad").lower()
+    assert abertos and "notepad" in abertos[0].lower()
+    assert "Não achei" in pc.abrir("programa-que-nao-existe-xyz")
+    assert abertos == [abertos[0]]                  # só abriu uma vez

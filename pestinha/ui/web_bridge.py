@@ -3279,9 +3279,7 @@ class Ponte(QObject):
         liberar_agente()               # limpa um Esc Esc antigo para não matar o laço no nascer
         # ferramentas e avisos mexem em objetos Qt: a thread do piloto os entrega à interface
         registro = construir_registro_completo(
-            self, executor=lambda cfg: self._executar_cfg_plano(cfg)      # a busca no PC não trava a interface
-            if cfg.get("acao") == "abrir_app" and self.app.automacao_apps._item(cfg.get("app")) is None
-            else self._na_ui(lambda: self._executar_cfg_plano(cfg)),
+            self, executor=lambda cfg: self._executar_cfg_piloto(cfg),
             niveis=self._niveis_agente())
         origem = self._remoto if self._remoto and not self._remoto["entregue"] else None
         piloto = piloto_mod.Piloto(
@@ -3392,6 +3390,16 @@ class Ponte(QObject):
         except Exception as erro:
             return f"Não consegui ler a tela: {type(erro).__name__}"
 
+    def _executar_cfg_piloto(self, cfg):
+        """Leitura/clique de tela e a busca no PC demoram e não tocam em Qt: rodam na thread do piloto.
+        O resto das ferramentas continua na interface, como antes."""
+        acao = cfg.get("acao")
+        if acao in {"tela_ler", "tela_clicar", "tela_digitar", "tela_teclas", "tela_rolar", "tela_apontar"}:
+            return self._executar_cfg_plano(cfg)
+        if acao == "abrir_app" and self.app.automacao_apps._item(cfg.get("app")) is None:
+            return self._executar_cfg_plano(cfg)
+        return self._na_ui(lambda: self._executar_cfg_plano(cfg))
+
     def _piloto_passo(self, nome, args, resultado):
         resumo_args = ", ".join(f"{k}={v}" for k, v in list(args.items())[:2])
         log_module.log(f"[piloto] passo {nome}({resumo_args[:120]}) → {str(resultado)[:140]}")
@@ -3414,7 +3422,7 @@ class Ponte(QObject):
         self.chat_voz.emit(json.dumps({"role": "assistant", "texto": f"piloto › {resumo}"},
                                       ensure_ascii=False))
         self.chat_fim.emit()           # dispara o flush do canal remoto que pediu o piloto
-        self._aviso_jorge(str(resumo)[:LIMITE_BALAO], falar=False)
+        self._aviso_jorge(str(resumo)[:LIMITE_BALAO])
 
     def _chamar_llm(self, mensagens):
         """Piloto: o passo precisa ser rápido — GLM medido ~7 s vs 20–47 s do NVIDIA; o do chat é a reserva."""

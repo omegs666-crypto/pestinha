@@ -171,6 +171,7 @@ class Piloto(threading.Thread):
                     return self._ao_fim("Piloto interrompido.")
                 if passo is None:
                     invalidas += 1
+                    self._ao_passo("modelo", {}, "o modelo não devolveu um passo válido")
                     historico.append("o modelo respondeu algo que não era um passo válido")
                     if invalidas >= 2:
                         return self._ao_fim("O modelo não devolveu passos válidos duas vezes. Piloto encerrado.")

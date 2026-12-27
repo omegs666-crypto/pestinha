@@ -110,6 +110,18 @@ def achar(nome):
     return melhor
 
 
+PASTAS_WINDOWS = ("windows", "windowsapps")
+
+
+def _exe_do_windows(pedido):
+    """Executável do próprio Windows para um pedido em inglês (notepad, calc, mspaint)."""
+    import shutil
+    exe = shutil.which(pedido)
+    if exe and Path(exe).suffix.lower() == ".exe"             and any(p in {pasta.casefold() for pasta in Path(exe).parts} for p in PASTAS_WINDOWS):
+        return exe
+    return None
+
+
 def achar_arquivo(nome):
     """Primeiro arquivo ou pasta cujo nome contém o pedido, em Área de Trabalho, Documentos e Downloads."""
     pedido = limpar_pedido(nome)
@@ -149,6 +161,10 @@ def abrir(nome):
             if item:
                 _iniciar(item[1])
                 return f"Abrindo {item[0]}."
+            exe = _exe_do_windows(pedido)
+            if exe:
+                _iniciar(exe)
+                return f"Abrindo {pedido}."
         caminho = achar_arquivo(nome)
         if caminho is not None:
             _iniciar(str(caminho))
