@@ -19,10 +19,10 @@ class Registro:
     def __init__(self):
         self._ferramentas = {}
 
-    def adicionar(self, nome, descricao, nivel, executar):
+    def adicionar(self, nome, descricao, nivel, executar, args=()):
         if nivel not in NIVEIS:
             raise ValueError(f"nível desconhecido: {nivel}")
-        self._ferramentas[nome] = {"descricao": descricao, "nivel": nivel, "executar": executar}
+        self._ferramentas[nome] = {"descricao": descricao, "nivel": nivel, "executar": executar, "args": tuple(args)}
 
     def obter(self, nome):
         return self._ferramentas.get(nome)
@@ -159,12 +159,31 @@ MAPA_ACOES = {
 }
 
 
+def _argumentos(montar):
+    """Nomes que a ferramenta lê de `args`: sem eles o modelo chuta ("nome" no lugar de "app")."""
+    lidos = []
+
+    class Espia(dict):
+        def get(self, chave, padrao=None):
+            if chave not in lidos:
+                lidos.append(chave)
+            return padrao
+
+    montar(Espia())
+    return lidos
+
+
+def linha_ferramenta(nome, ferramenta):
+    args = ", ".join(ferramenta.get("args") or ())
+    return f"- {nome}{f' (args: {args})' if args else ''}: {ferramenta['descricao']}"
+
+
 def construir_registro_completo(ponte, executor, niveis=None):
     """Consultas (livres) e ações reais; cada ação é montada e passa pelo mesmo executor do Núcleo."""
     reg = construir_registro(ponte)
     for nome, (_acao, descricao, nivel, montar) in MAPA_ACOES.items():
         nivel = (niveis or {}).get(nome, nivel)
-        reg.adicionar(nome, descricao, nivel, lambda _m=montar, **args: executor(_m(args)))
+        reg.adicionar(nome, descricao, nivel, lambda _m=montar, **args: executor(_m(args)), _argumentos(montar))
     return reg
 
 
@@ -220,7 +239,7 @@ def executar_plano_com_pausa(registro, passos, aprovar=False):
 
 def prompt_plano(pedido, registro):
     """Mensagens para o modelo local montar um plano só com as ferramentas do registro."""
-    linhas = [f'- {nome}: {registro.obter(nome)["descricao"]} (permissão: {registro.obter(nome)["nivel"]})'
+    linhas = [f'{linha_ferramenta(nome, registro.obter(nome))} (permissão: {registro.obter(nome)["nivel"]})'
               for nome in registro.nomes()]
     sistema = ("Você planeja tarefas do app Pestinha. Responda somente JSON no formato "
                '{"passos": [{"ferramenta": "nome", "args": {}}]}. Use apenas as ferramentas abaixo. '

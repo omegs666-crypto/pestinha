@@ -16,7 +16,7 @@ import sys
 import threading
 import time
 
-from .ferramentas_agente import PARADA, executar_plano
+from .ferramentas_agente import PARADA, executar_plano, linha_ferramenta
 
 PASSOS_MAX = 14
 HISTORICO_MAX = 8
@@ -95,6 +95,10 @@ def passo_do_modelo(texto):
         return {"tipo": "fim", "resumo": str(dados["fim"])[:400]}
     if dados.get("parar"):
         return {"tipo": "parar", "motivo": str(dados["parar"])[:400]}
+    if len(dados) == 1:             # às vezes vem {"tela_digitar": {...}}
+        (nome, args), = dados.items()
+        if isinstance(args, dict):
+            return {"tipo": "passo", "ferramenta": nome, "args": args}
     if isinstance(dados.get("ferramenta"), str):
         args = dados.get("args") if isinstance(dados.get("args"), dict) else {}
         return {"tipo": "passo", "ferramenta": dados["ferramenta"], "args": args}
@@ -103,7 +107,7 @@ def passo_do_modelo(texto):
 
 def prompt_passo(objetivo, estado, historico, registro):
     """Mensagens para o modelo escolher o próximo passo do piloto."""
-    linhas = [f'- {nome}: {registro.obter(nome)["descricao"]}'
+    linhas = [linha_ferramenta(nome, registro.obter(nome))
               for nome in registro.nomes()
               if permitida(nome, registro.obter(nome)["nivel"])]
     sistema = (

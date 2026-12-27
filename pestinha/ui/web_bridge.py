@@ -109,6 +109,7 @@ TURNO_VOZ_MAX_S = 150.0         # resposta de voz sem fim até aqui = sinal perd
 LIMITE_DOCUMENTO = 15_000_000   # bytes: PDF/Word acima disso não são lidos
 HISTORICO_VOZ = 8              # turnos guardados para a conversa por voz
 PILOTO_OCIOSO_S = 120.0        # sem ordem nem passo, o modo piloto desliga sozinho
+PARAR_CURTO = {"para", "pare", "parar", "chega"}
 LETRAS_UIA_PAUSADO_S = 3.0     # pausado, a linha destacada não anda
 LIMITE_REGIAO = 4_000
 
@@ -1676,6 +1677,8 @@ class Ponte(QObject):
             # dormindo: ignora a conversa ambiente; o reconhecedor inventa frases da respiração
             if self._dormindo or eh_ruido(texto):
                 return None
+            if self._modo_piloto and (eh_piloto_parar(texto) or normalizado(texto) in PARAR_CURTO):
+                return self._ordem_piloto(texto)      # parar não espera ele terminar de falar
             if self._voz_tocando:
                 return None            # alto-falante ocupado: qualquer fala transcrita é o eco do Núcleo
             if self._jorge_audivel(agora) and self._provavel_eco(texto):
@@ -3302,8 +3305,8 @@ class Ponte(QObject):
         if not self.app.perms.get("piloto"):
             texto = "O Modo Piloto está desligado. Liga no Hub e me pede de novo."
         else:
-            texto = ("Cuidado: a partir de agora eu mexo no seu PC. Diga 'sair do piloto', "
-                     "aperte Esc duas vezes ou mexa o mouse para parar.")
+            # curto e sem a frase de saída: enquanto ele fala, só o pedido de parar é ouvido
+            texto = "Cuidado: agora eu mexo no seu PC. Esc duas vezes ou o mouse encerram."
             liberar_agente()
             self._modo_piloto = True
             self._modo_piloto_ate = time.monotonic() + PILOTO_OCIOSO_S
@@ -3319,7 +3322,8 @@ class Ponte(QObject):
 
     def _ordem_piloto(self, texto):
         """Fala sem "Ok Núcleo" dentro do modo: parar, perguntar ou dar o próximo objetivo."""
-        if eh_piloto_parar(texto) or normalizado(texto) in {"para", "pare", "parar", "chega"}:
+        log_module.log(f"[piloto] ouvi: {texto[:200]}")
+        if eh_piloto_parar(texto) or normalizado(texto) in PARAR_CURTO:
             return self._aviso_jorge(self._piloto_parar())
         if eh_descanso(texto):
             return self._dormir_jorge()
@@ -3383,6 +3387,7 @@ class Ponte(QObject):
 
     def _piloto_passo(self, nome, args, resultado):
         resumo_args = ", ".join(f"{k}={v}" for k, v in list(args.items())[:2])
+        log_module.log(f"[piloto] passo {nome}({resumo_args[:120]}) → {str(resultado)[:140]}")
         self.chat_voz.emit(json.dumps(
             {"role": "assistant", "texto": f"piloto › {nome}({resumo_args}) → {str(resultado)[:140]}"},
             ensure_ascii=False))
@@ -3391,6 +3396,7 @@ class Ponte(QObject):
         if self._piloto is not piloto:
             return                     # parado ou substituído: não mexe no piloto novo
         self._piloto = None
+        log_module.log(f"[piloto] fim: {str(resumo)[:200]}")
         if self._modo_piloto:
             self._modo_piloto_ate = time.monotonic() + PILOTO_OCIOSO_S
             self._vigia.marcar()

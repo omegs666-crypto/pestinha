@@ -116,3 +116,34 @@ def test_ilha_mostra_o_selo_do_modo_piloto(tmp_path):
         time.sleep(0.1)
     assert _js(ilha, "!!document.querySelector('.modo-piloto')")
     ilha.ponte.shutdown()
+
+
+def test_o_modelo_recebe_o_nome_dos_argumentos(tmp_path):
+    from pestinha.automacao import piloto
+    from pestinha.automacao.ferramentas_agente import prompt_plano
+    from pestinha.ui.web_bridge import construir_registro_completo
+    app, ponte, _ = _ponte_com_fluxo(tmp_path)
+    registro = construir_registro_completo(ponte, executor=lambda cfg: "ok", niveis={})
+    for mensagens in (piloto.prompt_passo("x", "tela", [], registro), prompt_plano("x", registro)):
+        linhas = mensagens[0]["content"].splitlines()
+        assert "args: app" in next(l for l in linhas if l.startswith("- abrir_app"))
+        assert "args: campo, texto" in next(l for l in linhas if l.startswith("- tela_digitar"))
+    ponte.shutdown()
+
+
+def test_sair_vale_mesmo_enquanto_ele_fala(tmp_path, monkeypatch):
+    app, ponte, avisos, ordens, _, _ = _no_modo(tmp_path, monkeypatch)
+    aviso = avisos[-1]["texto"].lower()
+    assert "sair do piloto" not in aviso          # senão o eco do próprio aviso encerraria o modo
+    ponte._voz_tocando = True
+    ponte._ouvir_fala("abre a calculadora")       # ordem durante a fala continua ignorada (pode ser eco)
+    ponte._ouvir_fala("sair do piloto")
+    assert ordens == [] and not ponte._modo_piloto
+    ponte.shutdown()
+
+
+def test_aceita_o_passo_com_a_ferramenta_como_chave():
+    from pestinha.automacao import piloto
+    assert piloto.passo_do_modelo('{"tela_digitar": {"texto": "oi"}}') == \
+        {"tipo": "passo", "ferramenta": "tela_digitar", "args": {"texto": "oi"}}
+    assert piloto.passo_do_modelo('{"a": 1}') is None
