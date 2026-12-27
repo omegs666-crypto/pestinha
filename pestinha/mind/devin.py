@@ -236,11 +236,13 @@ class DevinACP:
                     self._pedir("session/set_mode",
                                 {"sessionId": self._sessao, "modeId": valor}, 30)
                 else:
-                    self._pedir("session/set_config_option",
-                                {"sessionId": self._sessao, "configId": config_id,
-                                 "value": valor}, 30)
+                    r = self._pedir("session/set_config_option",
+                                    {"sessionId": self._sessao, "configId": config_id,
+                                     "value": valor}, 30)
+                    self._guardar_opcoes(r.get("configOptions") or [])
             except Exception as exc:
-                self.ao_erro(f"Não consegui trocar {config_id} no Devin: {exc}")
+                if not self._cancelado:
+                    self.ao_erro(f"Não consegui trocar {config_id} no Devin: {exc}")
         threading.Thread(target=trabalhar, daemon=True).start()
 
     @property
