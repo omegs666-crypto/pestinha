@@ -27,6 +27,8 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 _PROTOCOLO = 1
+# console oculto, herdado pelos programas que o Devin abre: sem janela de cmd a cada sessão
+_SEM_JANELA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _OCIOSO_MAX_S = 300          # segundos sem nenhuma linha do processo -> desiste do turno
 _INICIO_MAX_S = 60           # tempo para initialize + session/new
 _PROMPT_MAX_S = 1800         # teto absoluto de um turno
@@ -133,7 +135,7 @@ class DevinACP:
             argv = argv + ["--model", modelo]
         stderr = open(os.path.join(tempfile.gettempdir(), "pestinha-devin-acp.log"), "ab")
         self._proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                      stderr=stderr, cwd=self.cwd)
+                                      stderr=stderr, cwd=self.cwd, creationflags=_SEM_JANELA)
         self._sessao = None
         self._inicializado = False
         self._cancelado = False
@@ -396,7 +398,7 @@ def perguntar_simples(texto, perms=None, timeout=600):
     if modelo:
         argv += ["--model", modelo]
     try:
-        r = subprocess.run(argv, capture_output=True, timeout=timeout,
+        r = subprocess.run(argv, capture_output=True, timeout=timeout, creationflags=_SEM_JANELA,
                            cwd=os.path.expanduser("~"))
     except subprocess.TimeoutExpired:
         return "", "O Devin (-p) não respondeu a tempo."
