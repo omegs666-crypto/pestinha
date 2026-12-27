@@ -22,7 +22,28 @@ for linha in sys.stdin:
         out({"jsonrpc": "2.0", "id": rid, "result": {"protocolVersion": 1, "agentCapabilities": {}}})
     elif m == "session/new":
         out({"jsonrpc": "2.0", "id": rid, "result": {"sessionId": "fake-sess",
-             "modes": {"currentModeId": "accept-edits", "availableModes": []}}})
+             "modes": {"currentModeId": "accept-edits", "availableModes": []},
+             "configOptions": [
+                 {"id": "mode", "type": "select", "currentValue": "accept-edits",
+                  "options": [{"value": "accept-edits", "name": "Code"},
+                              {"value": "plan", "name": "Plan"},
+                              {"value": "ask", "name": "Ask"}]},
+                 {"id": "model", "type": "select", "currentValue": "swe-2-high",
+                  "options": [{"value": "swe-2-high", "name": "SWE-2 High"},
+                              {"value": "gpt-6", "name": "GPT-6"}]}]}})
+    elif m == "session/set_mode":
+        out({"jsonrpc": "2.0", "id": rid, "result": {}})
+        out({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "fake-sess",
+             "update": {"sessionUpdate": "current_mode_update",
+                        "currentModeId": d["params"]["modeId"]}}})
+    elif m == "session/set_config_option":
+        out({"jsonrpc": "2.0", "id": rid, "result": {}})
+        out({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "fake-sess",
+             "update": {"sessionUpdate": "config_option_update",
+                        "configOptions": [{"id": d["params"]["configId"], "type": "select",
+                                           "currentValue": d["params"]["value"],
+                                           "options": [{"value": "gpt-6", "name": "GPT-6"},
+                                                       {"value": "swe-2-high", "name": "SWE-2 High"}]}]}}})
     elif m == "session/prompt":
         def chunk(t):
             out({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "fake-sess",
@@ -107,6 +128,31 @@ def test_permissao_sem_callback_e_negada(tmp_path):
     cli.fechar()
 
 
+def test_config_modo_e_modelo_ao_vivo(tmp_path):
+    from pestinha.mind import devin
+    argv = _fake(tmp_path)
+    cfgs, fim = [], threading.Event()
+    cli = devin.DevinACP(cwd=str(tmp_path), ao_fim=lambda s: fim.set(),
+                         ao_config=cfgs.append, argv_test=argv)
+    cli.perguntar("oi")                       # abre a sessão: configOptions chegam
+    assert fim.wait(30)
+    assert cfgs and cfgs[-1]["opcoes"]["mode"]["currentValue"] == "accept-edits"
+    assert cfgs[-1]["opcoes"]["model"]["currentValue"] == "swe-2-high"
+    cli.definir_opcao("mode", "plan")
+    cli.definir_opcao("model", "gpt-6")
+    pronto = time.time() + 15
+    while time.time() < pronto:
+        ultimo = cfgs[-1]["opcoes"] if cfgs else {}
+        if ultimo.get("mode", {}).get("currentValue") == "plan" \
+                and ultimo.get("model", {}).get("currentValue") == "gpt-6":
+            break
+        time.sleep(0.1)
+    ultimo = cfgs[-1]["opcoes"]
+    assert ultimo["mode"]["currentValue"] == "plan"
+    assert ultimo["model"]["currentValue"] == "gpt-6"
+    cli.fechar()
+
+
 def test_ponte_rota_mensagem_para_o_devin(tmp_path):
     from PySide6.QtWidgets import QApplication
     from pestinha.ui.web_bridge import Ponte
@@ -132,6 +178,37 @@ def test_ponte_rota_mensagem_para_o_devin(tmp_path):
     assert chamadas[-1] == "CANCEL"
     ponte.shutdown()
     assert chamadas[-1] == "FECHAR"
+
+
+def test_ponte_config_estado_e_transferir(tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QApplication
+    from pestinha.ui.web_bridge import Ponte
+    from tests.test_web_island import FakeApp
+    QApplication.instance() or QApplication([])
+    app = FakeApp(tmp_path)
+    ponte = Ponte(app)
+    chamadas, cfgs = [], []
+    ponte.devin_cfg.connect(lambda s: cfgs.append(json.loads(s)))
+
+    class Stub:
+        sessao_id = "fake-sess"
+        cwd = str(tmp_path)
+        opcoes = {"mode": {"currentValue": "accept-edits"}}
+        def definir_opcao(self, k, v): chamadas.append(("cfg", k, v))
+        def abrir_no_devin(self): chamadas.append("terminal"); return True
+        def abrir_ide(self): chamadas.append("ide"); return True
+
+    ponte._devin = Stub()
+    ponte.devin_config("mode", "plan")
+    assert chamadas == [("cfg", "mode", "plan")]
+    ponte.devin_estado()
+    assert cfgs[-1]["sessionId"] == "fake-sess"
+    ponte.devin_transferir("terminal")
+    ponte.devin_transferir("ide")
+    assert chamadas[-2:] == ["terminal", "ide"]
+    # sem sessão/subcliente: transferir avisa em vez de quebrar
+    ponte._devin = None
+    ponte.devin_transferir("terminal")          # não lança
 
 
 def test_ponte_permite_via_slot_com_token(tmp_path):

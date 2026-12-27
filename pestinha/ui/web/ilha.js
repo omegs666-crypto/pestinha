@@ -2450,6 +2450,8 @@
     $('#aviso-nuvem').hidden = local ? !ehNuvem($('#modelo').value) : true;
     provedorLista.hidden = true;
     provedorBotao.setAttribute('aria-expanded', 'false');
+    if (estado.provedor_llm === 'devin' && ponte) ponte.devin_estado();
+    pintarDevin();
     atualizarFicha();
   }
   provedorBotao.addEventListener('click', e => {
@@ -2470,6 +2472,56 @@
   });
 
   provedorUiPronta = true;
+
+  /* ---- barra do Devin: modo/modelo ao vivo da sessão ACP + continuar no Devin ---- */
+  let devinCfg = null;
+  function escolhaAbrir(botao, lista, abre) {
+    lista.hidden = !abre;
+    botao.setAttribute('aria-expanded', String(abre));
+  }
+  function pintarDevinSeletor(botao, lista, opcao) {
+    const atual = opcao && opcao.currentValue;
+    const nomeAtual = ((opcao && opcao.options) || []).find(o => o.value === atual);
+    botao.textContent = (nomeAtual && nomeAtual.name) || atual || '—';
+    lista.replaceChildren(...((opcao && opcao.options) || []).map(o => {
+      const li = document.createElement('li');
+      li.setAttribute('role', 'option');
+      li.dataset.valor = o.value;
+      li.textContent = o.name || o.value;
+      li.title = o.description || '';
+      li.classList.toggle('atual', o.value === atual);
+      li.setAttribute('aria-selected', String(o.value === atual));
+      return li;
+    }));
+  }
+  function pintarDevin() {
+    const ativo = estado.provedor_llm === 'devin';
+    $('#devin-bar').hidden = !ativo;
+    if (!ativo) return;
+    const opcoes = (devinCfg && devinCfg.opcoes) || {};
+    pintarDevinSeletor($('#devin-modo-atual'), $('#devin-modo-lista'), opcoes.mode);
+    pintarDevinSeletor($('#devin-modelo-atual'), $('#devin-modelo-lista'), opcoes.model);
+  }
+  function ligarDevinEscolha(botaoSel, listaSel, configId) {
+    const botao = $(botaoSel), lista = $(listaSel);
+    botao.addEventListener('click', e => { e.stopPropagation(); escolhaAbrir(botao, lista, lista.hidden); });
+    lista.addEventListener('click', e => {
+      const li = e.target.closest('li');
+      if (!li) return;
+      escolhaAbrir(botao, lista, false);
+      if (configId && ponte) ponte.devin_config(configId, li.dataset.valor);
+      else if (ponte) ponte.devin_transferir(li.dataset.alvo);
+    });
+  }
+  ligarDevinEscolha('#devin-modo-atual', '#devin-modo-lista', 'mode');
+  ligarDevinEscolha('#devin-modelo-atual', '#devin-modelo-lista', 'model');
+  ligarDevinEscolha('#devin-transferir-bt', '#devin-transferir-lista', null);
+  document.addEventListener('click', e => {
+    if (e.target.closest('#devin-bar')) return;
+    [['#devin-modo-atual', '#devin-modo-lista'], ['#devin-modelo-atual', '#devin-modelo-lista'],
+     ['#devin-transferir-bt', '#devin-transferir-lista']]
+      .forEach(([b, l]) => escolhaAbrir($(b), $(l), false));
+  });
   renderizarProvedor();
 
   const whatsappTransportes = [
@@ -2893,6 +2945,10 @@
         if (m.whatsapp_opcoes) adicionarOpcoesWhatsapp(b, m.whatsapp_opcoes, m.whatsapp_token, m.whatsapp_fotos);
         if (m.whatsapp_confirma) adicionarConfirmacaoWhatsapp(b, m.whatsapp_confirma);
         if (m.devin_opcoes) adicionarOpcoesDevin(b, m.devin_opcoes, m.devin_token);
+      });
+      ponte.devin_cfg.connect(s => {
+        devinCfg = JSON.parse(s);
+        pintarDevin();
         historico.push({ role: m.role, content: m.texto });
         historico = historico.slice(-MAX_HISTORICO);
       });

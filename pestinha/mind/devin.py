@@ -55,7 +55,8 @@ class DevinACP:
     """Um processo `devin acp` + uma sessão. Tudo por callback (chamados de threads internas)."""
 
     def __init__(self, perms=None, cwd=None, ao_token=None, ao_pensamento=None,
-                 ao_fim=None, ao_erro=None, ao_permissao=None, log=None, argv_test=None):
+                 ao_fim=None, ao_erro=None, ao_permissao=None, ao_config=None,
+                 log=None, argv_test=None):
         self.perms = perms or {}
         self.cwd = cwd or os.getcwd()
         self.ao_token = ao_token or (lambda t: None)
@@ -63,10 +64,13 @@ class DevinACP:
         self.ao_fim = ao_fim or (lambda stop: None)
         self.ao_erro = ao_erro or (lambda msg: None)
         self.ao_permissao = ao_permissao      # (descricao, options, responder) ou None
+        self.ao_config = ao_config            # (snapshot) ou None — modo/modelo da sessão mudou
         self.log = log or (lambda m: None)
         self._argv_test = argv_test           # gancho de teste: argv completo em vez de [exe, "acp"]
         self._proc = None
         self._sessao = None
+        self._inicializado = False
+        self.opcoes = {}                      # configId -> {currentValue, options:[{value,name}]}
         self._lock_w = threading.Lock()
         self._rid = 0
         self._pendentes = {}                  # id -> queue.Queue da resposta
@@ -89,6 +93,7 @@ class DevinACP:
         self._proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                       stderr=stderr, cwd=self.cwd)
         self._sessao = None
+        self._inicializado = False
         self._cancelado = False
         self._erro_notificado = False
         threading.Thread(target=self._ler, daemon=True).start()
@@ -136,6 +141,25 @@ class DevinACP:
             texto = (u.get("content") or {}).get("text", "")
             if texto:
                 self.ao_pensamento(texto)
+        elif tipo == "config_option_update":
+            self._guardar_opcoes(u.get("configOptions") or [])
+        elif tipo == "current_mode_update":
+            modo = self.opcoes.get("mode")
+            if modo is not None:
+                modo["currentValue"] = u.get("currentModeId")
+                self._emitir_config()
+
+    def _guardar_opcoes(self, lista):
+        """Guarda configOptions (mode/model/...) que a sessão anuncia; avisa a UI."""
+        for o in lista:
+            if isinstance(o, dict) and o.get("id"):
+                self.opcoes[o["id"]] = o
+        self._emitir_config()
+
+    def _emitir_config(self):
+        if self.ao_config:
+            self.ao_config({"sessionId": self._sessao, "cwd": self.cwd,
+                            "opcoes": self.opcoes})
 
     def _pedir_permissao(self, d):
         params = d.get("params", {})
@@ -185,23 +209,61 @@ class DevinACP:
         """Sobe o processo e abre a sessão se necessário. Roda de uma thread de trabalho."""
         if self._proc is None or self._proc.poll() is not None:
             self._spawn()
-        self._pedir("initialize", {
-            "protocolVersion": _PROTOCOLO,
-            "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False},
-                                   "terminal": False},
-            "clientInfo": {"name": "pestinha", "version": "1.0"}}, _INICIO_MAX_S)
+        if not self._inicializado:
+            self._pedir("initialize", {
+                "protocolVersion": _PROTOCOLO,
+                "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False},
+                                       "terminal": False},
+                "clientInfo": {"name": "pestinha", "version": "1.0"}}, _INICIO_MAX_S)
+            self._inicializado = True
         if self._sessao:
             return
         r = self._pedir("session/new", {"cwd": self.cwd, "mcpServers": []}, _INICIO_MAX_S)
         self._sessao = r.get("sessionId")
         if not self._sessao:
             raise RuntimeError("session/new não devolveu sessionId")
+        self._guardar_opcoes(r.get("configOptions") or [])
         modo = str(self.perms.get("devin_modo") or "").strip()
         if modo:
+            self.definir_opcao("mode", modo)
+
+    def definir_opcao(self, config_id, valor):
+        """Troca modo (Code/Ask/Plan/...) ou modelo ao vivo, na mesma sessão."""
+        def trabalhar():
             try:
-                self._pedir("session/set_mode", {"sessionId": self._sessao, "modeId": modo}, 30)
+                self.garantir()
+                if config_id == "mode":
+                    self._pedir("session/set_mode",
+                                {"sessionId": self._sessao, "modeId": valor}, 30)
+                else:
+                    self._pedir("session/set_config_option",
+                                {"sessionId": self._sessao, "configId": config_id,
+                                 "value": valor}, 30)
             except Exception as exc:
-                self.log(f"[devin] set_mode {modo} falhou: {exc}")
+                self.ao_erro(f"Não consegui trocar {config_id} no Devin: {exc}")
+        threading.Thread(target=trabalhar, daemon=True).start()
+
+    @property
+    def sessao_id(self):
+        return self._sessao
+
+    def abrir_no_devin(self):
+        """Abre a mesma sessão num terminal novo (`devin -r`), na pasta da sessão."""
+        exe = caminho_devin(self.perms)
+        if not exe or not self._sessao:
+            return False
+        subprocess.Popen([exe, "-r", self._sessao], cwd=self.cwd,
+                         creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+        return True
+
+    def abrir_ide(self):
+        """Abre o Devin Desktop: a sessão desta conversa aparece na lista do diretório."""
+        local = os.environ.get("LOCALAPPDATA", "")
+        ide = os.path.join(local, "Programs", "Devin", "Devin.exe") if local else ""
+        if ide and os.path.isfile(ide):
+            os.startfile(ide)
+            return True
+        return False
 
     def perguntar(self, texto):
         """Dispara um turno numa thread de trabalho; chunks saem por ao_token."""

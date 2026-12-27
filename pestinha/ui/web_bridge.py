@@ -170,6 +170,7 @@ class Ponte(QObject):
     canal_erro = Signal(str)        # falha do canal (sem Node, rede, bridge quebrada)
     na_ui = Signal(object)          # função que uma thread (Piloto) precisa rodar na interface
     mostrar_chat = Signal()         # abre o chat quando uma escolha interativa precisa ser mostrada
+    devin_cfg = Signal(str)         # JSON: modo/modelo atuais + opções da sessão Devin
     voz_modelo = Signal(str)        # "pronto", "ausente", "baixando", erro
     voz_download = Signal(int)
     tts_estado = Signal(str)        # voz fixa (Kokoro): "pronto", "ausente", "baixando", erro
@@ -2886,12 +2887,14 @@ class Ponte(QObject):
     def _devin_cliente(self):
         if self._devin is None:
             from ..mind import devin as devin_cli
+            pasta = str(self.app.perms.get("devin_cwd") or "").strip() or os.getcwd()
             self._devin = devin_cli.DevinACP(
-                self.app.perms, cwd=os.getcwd(),
+                self.app.perms, cwd=pasta,
                 ao_token=lambda t: self.token.emit(t),
                 ao_fim=lambda stop: self.chat_fim.emit(),
                 ao_erro=lambda m: self.erro.emit(m),
                 ao_permissao=self._devin_permissao,
+                ao_config=lambda s: self.devin_cfg.emit(json.dumps(s, ensure_ascii=False)),
                 log=lambda m: log_module.log(m))
         return self._devin
 
@@ -2921,6 +2924,35 @@ class Ponte(QObject):
             return
         responder, ids = pend
         responder(ids[indice] if 0 <= indice < len(ids) else None)
+
+    @Slot(str, str)
+    def devin_config(self, chave, valor):
+        """Troca modo (Code/Plan/Ask/...) ou modelo da sessão Devin ao vivo."""
+        if self._devin is not None:
+            self._devin.definir_opcao(str(chave)[:30], str(valor)[:100])
+
+    @Slot()
+    def devin_estado(self):
+        """A página pede as opções atuais; sem sessão ainda, devolve só o diretório."""
+        if self._devin is None:
+            self.devin_cfg.emit(json.dumps({"sessionId": None, "cwd": "", "opcoes": {}},
+                                           ensure_ascii=False))
+            return
+        self.devin_cfg.emit(json.dumps({"sessionId": self._devin.sessao_id,
+                                        "cwd": self._devin.cwd,
+                                        "opcoes": self._devin.opcoes}, ensure_ascii=False))
+
+    @Slot(str)
+    def devin_transferir(self, alvo):
+        """"Continuar no Devin": terminal `devin -r` (mesma sessão) ou abrir o Devin Desktop."""
+        if self._devin is None:
+            return
+        if alvo == "ide":
+            if not self._devin.abrir_ide():
+                self.erro.emit("Devin Desktop não encontrado neste PC.")
+        else:
+            if not self._devin.abrir_no_devin():
+                self.erro.emit("Envie uma mensagem ao Devin antes — a sessão ainda não existe.")
 
     @Slot(int, str, str)
     def _chat_nuvem_recebido(self, operacao, texto, erro):

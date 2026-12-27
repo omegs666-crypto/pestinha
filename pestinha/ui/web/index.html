@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pestinha · Núcleo</title>
-<link rel="stylesheet" href="ilha.css?v=2026-12-26-rodape">
+<link rel="stylesheet" href="ilha.css?v=2026-12-27-devin2">
 <link rel="stylesheet" href="compacta.css?v=2026-12-26-rodape">
 <link rel="stylesheet" href="hub.css?v=2026-12-26-hub2">
 <link rel="stylesheet" href="hub-funcoes.css?v=2026-12-26-hub2">
@@ -380,6 +380,24 @@
               </button>
             </div>
             <div class="anexos" id="anexos" hidden></div>
+            <div class="devin-bar" id="devin-bar" hidden>
+              <span class="devin-bar-rot" aria-hidden="true">Devin</span>
+              <div class="escolha" id="escolha-modo-devin">
+                <button type="button" class="pilula escolha-botao" id="devin-modo-atual" aria-haspopup="listbox" aria-expanded="false" title="Modo do agente">Code</button>
+                <ul class="escolha-lista" id="devin-modo-lista" role="listbox" hidden></ul>
+              </div>
+              <div class="escolha" id="escolha-modelo-devin">
+                <button type="button" class="pilula escolha-botao" id="devin-modelo-atual" aria-haspopup="listbox" aria-expanded="false" title="Modelo do agente">Modelo</button>
+                <ul class="escolha-lista" id="devin-modelo-lista" role="listbox" hidden></ul>
+              </div>
+              <div class="escolha" id="escolha-transferir-devin">
+                <button type="button" class="pilula escolha-botao" id="devin-transferir-bt" aria-haspopup="listbox" aria-expanded="false" title="Continuar esta conversa no Devin">Continuar no Devin</button>
+                <ul class="escolha-lista" id="devin-transferir-lista" role="listbox" hidden>
+                  <li role="option" data-alvo="terminal">Terminal (devin -r, mesma sessão)</li>
+                  <li role="option" data-alvo="ide">Devin Desktop (aparece na lista de sessões)</li>
+                </ul>
+              </div>
+            </div>
             <div class="composer">
               <input type="file" id="arquivo-imagem" accept="image/*,.pdf,.docx,.txt,.md,.py,.js,.jsx,.ts,.tsx,.json,.csv,.log,.html,.css,.xml,.yaml,.yml,.ini,.toml,.sql,.bat,.ps1,.sh,.c,.cpp,.h,.java,.go,.rs" multiple hidden>
               <textarea id="entrada" rows="1" placeholder="Fale com o Núcleo…" title="Enter envia · Shift+Enter quebra a linha" aria-label="Mensagem para o Núcleo"></textarea>
@@ -629,6 +647,6 @@
 <script src="hub.js?v=2026-12-26-rodape"></script>
 <script src="fantasma.js?v=2026-12-24-ghost2"></script>
 <script src="hub-pets.js?v=2026-12-26-pets"></script>
-<script src="ilha.js?v=2026-12-26-devin"></script>
+<script src="ilha.js?v=2026-12-27-devin2"></script>
 </body>
 </html>

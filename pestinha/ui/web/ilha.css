@@ -732,6 +732,14 @@ select { background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 
 .escolha-lista li.atual { background: color-mix(in srgb, var(--a1) 24%, transparent); }
 .escolha-lista li.nuvem { color: var(--ambar); }
 
+/* ----- barra do Devin: modo/modelo da sessão + continuar no Devin ----- */
+.devin-bar { display: flex; align-items: center; gap: 6px; margin: 0 14px 6px; }
+.devin-bar[hidden] { display: none; }
+.devin-bar-rot { font: 700 10px var(--fonte-num); letter-spacing: .12em; text-transform: uppercase;
+  color: var(--a1); margin-right: 2px; }
+.devin-bar .escolha-botao { max-width: 170px; }
+.devin-bar .escolha-lista { bottom: calc(100% + 8px); top: auto; min-width: 220px; }
+
 /* ----- som do sistema: gravador no estilo da Grabadora ----- */
 .gravador { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 12px; }
 .gv-principal { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border-radius: 24px; min-height: 0;
