@@ -1289,7 +1289,7 @@ def test_menu_do_chat_troca_o_provedor_glm_openrouter_ollama(tmp_path):
         return JSON.stringify({inicial, aberta, itens, depois, modeloOllamaOculto, nativos});
     })()"""
     dados = json.loads(_js(ilha, codigo))
-    assert dados["itens"] == ["glm", "openrouter", "nvidia", "ollama"]
+    assert dados["itens"] == ["glm", "openrouter", "nvidia", "devin", "ollama"]
     assert dados["aberta"] is True and "GLM" in dados["inicial"]
     assert "OpenRouter" in dados["depois"] and dados["modeloOllamaOculto"] is True
     assert dados["nativos"] == 0

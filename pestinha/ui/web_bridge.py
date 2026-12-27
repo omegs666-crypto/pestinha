@@ -259,6 +259,9 @@ class Ponte(QObject):
         self._whatsapp_preparando = False
         self._whatsapp_envio_operacao = 0
         self._chat_nuvem_id = 0
+        self._devin = None               # cliente ACP (mind/devin.py), criado no primeiro uso
+        self._devin_perms = {}           # token -> (responder, [optionId]) de permissões do agente
+        self._devin_perm_seq = 0
         self._indice_fala_analise = 0
         self._audio_imagem_ativa = False
         self._audio_imagem_texto = ""
@@ -391,6 +394,8 @@ class Ponte(QObject):
     def shutdown(self):
         """Encerra workers de rede, voz e áudio ao fechar a ilha."""
         self._fechando = True
+        if self._devin is not None:
+            self._devin.fechar()
         for canal in tuple(self._canais.values()):
             try:
                 canal.parar()
@@ -2839,6 +2844,11 @@ class Ponte(QObject):
                 return
             modelo = nvidia.modelo(self.app.perms)
             mensagens_remotas = lista
+        elif provedor == "devin":
+            # Devin CLI (agente local da Cognition): sessão própria guarda o contexto —
+            # a cada turno vai só o texto da última mensagem
+            self._enviar_chat_devin(str(ultima.get("content", "")) if ultima else "")
+            return
         else:
             self._ollama.chat_stream_async(
                 modelo or escolher_modelo(self._modelos, self._modelo_preferido), lista)
@@ -2870,6 +2880,47 @@ class Ponte(QObject):
                 self.chat_nuvem_pronto.emit(operacao, texto, erro)
 
         threading.Thread(target=trabalhar, daemon=True, name="chat-provedor-remoto").start()
+
+    # ----- Devin CLI (provedor "devin"): agente local via `devin acp` -----
+
+    def _devin_cliente(self):
+        if self._devin is None:
+            from ..mind import devin as devin_cli
+            self._devin = devin_cli.DevinACP(
+                self.app.perms, cwd=os.getcwd(),
+                ao_token=lambda t: self.token.emit(t),
+                ao_fim=lambda stop: self.chat_fim.emit(),
+                ao_erro=lambda m: self.erro.emit(m),
+                ao_permissao=self._devin_permissao,
+                log=lambda m: log_module.log(m))
+        return self._devin
+
+    def _enviar_chat_devin(self, conteudo):
+        from ..mind import devin as devin_cli
+        if not devin_cli.disponivel(self.app.perms):
+            self.erro.emit("Devin CLI não encontrado neste PC (devin.exe dentro do Devin Desktop).")
+            self.chat_fim.emit()
+            return
+        self._devin_cliente().perguntar(str(conteudo)[:8000])
+
+    def _devin_permissao(self, desc, opcoes, responder):
+        """Agente quer permissão para uma ação: mostra botões no chat (mesmo padrão do WhatsApp)."""
+        self._devin_perm_seq += 1
+        tok = self._devin_perm_seq
+        self._devin_perms[tok] = (responder, [o.get("optionId", "") for o in opcoes])
+        nomes = [str(o.get("name") or o.get("optionId") or "?") for o in opcoes]
+        self.chat_voz.emit(json.dumps({"role": "assistant",
+            "texto": f"O Devin pede permissão: {desc}",
+            "devin_opcoes": nomes, "devin_token": tok}, ensure_ascii=False))
+        self.mostrar_chat.emit()
+
+    @Slot(int, int)
+    def devin_permitir(self, tok, indice):
+        pend = self._devin_perms.pop(tok, None)
+        if pend is None:
+            return
+        responder, ids = pend
+        responder(ids[indice] if 0 <= indice < len(ids) else None)
 
     @Slot(int, str, str)
     def _chat_nuvem_recebido(self, operacao, texto, erro):
@@ -2904,6 +2955,8 @@ class Ponte(QObject):
         self._finalizar_audio_espera_imagem()
         self._ollama.cancel_chat()
         self._voz.cancel()
+        if self._devin is not None:
+            self._devin.cancelar()
         # a resposta remota tardia é descartada sem chat_fim; sem isto a ilha ficava "pensando" para sempre
         self.chat_fim.emit()
 

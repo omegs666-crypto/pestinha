@@ -2041,6 +2041,34 @@
     bolhaElemento.append(lista);
   }
 
+  // permissões do agente Devin: mesma lista clicável do WhatsApp — cada botão responde o request
+  function adicionarOpcoesDevin(bolhaElemento, opcoes, token) {
+    if (!Array.isArray(opcoes) || !opcoes.length) return;
+    const lista = document.createElement('div');
+    lista.className = 'whatsapp-contatos';
+    opcoes.forEach((nome, indice) => {
+      const opcao = document.createElement('button');
+      opcao.type = 'button';
+      opcao.className = 'whatsapp-opcao';
+      opcao.setAttribute('aria-label', nome);
+      const rotulo = document.createElement('span');
+      rotulo.className = 'whatsapp-opcao-nome';
+      rotulo.textContent = nome;
+      const seta = document.createElement('span');
+      seta.className = 'whatsapp-opcao-seta';
+      seta.textContent = '›';
+      opcao.append(rotulo, seta);
+      opcao.addEventListener('click', e => {
+        e.stopPropagation();
+        if (!ponte || opcao.disabled) return;
+        lista.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        ponte.devin_permitir(Number(token), indice);
+      });
+      lista.append(opcao);
+    });
+    bolhaElemento.append(lista);
+  }
+
   function adicionarConfirmacaoWhatsapp(bolhaElemento, previa) {
     const contato = String(previa && previa.contato || '').trim();
     const mensagem = String(previa && previa.mensagem || '');
@@ -2180,6 +2208,7 @@
     const remoto = estado.provedor_llm !== 'ollama';
     const nomeModelo = remoto ? (estado.provedor_llm === 'openrouter' ? (estado.openrouter_modelo || 'openrouter/free')
       : estado.provedor_llm === 'nvidia' ? (estado.nvidia_modelo || 'nvidia/nemotron-3.5-lightning-30b-a3b')
+      : estado.provedor_llm === 'devin' ? 'Devin (agente)'
       : (estado.glm_modelo || 'glm-4.7-flash')) : ($('#modelo').value || 'sem modelo');
     $('#chat-modelo').textContent = nomeModelo;
     const el = $('#chat-msg-count'); if (el) el.textContent = `${total} ${total === 1 ? 'mensagem' : 'mensagens'}`;
@@ -2244,7 +2273,7 @@
     const modelo = $('#modelo').value;
     if (!ponte || respondendo) return;
     const provedorRemoto = estado.provedor_llm === 'glm' || estado.provedor_llm === 'openrouter'
-      || estado.provedor_llm === 'nvidia';
+      || estado.provedor_llm === 'nvidia' || estado.provedor_llm === 'devin';
     if (!modelo && !provedorRemoto) { mostrarErro('Nenhum modelo selecionado. Abra o Ollama e clique em Atualizar.'); return; }
     const imagens = anexos.filter(a => a.tipo !== 'texto').map(a => a.b64);
     const arquivos = anexos.filter(a => a.tipo === 'texto');
@@ -2395,6 +2424,7 @@
     { valor: 'glm', rotulo: 'Nuvem · GLM Free (Z.ai)', dica: 'glm-4.7-flash para texto e glm-4.6v-flash para imagens. Gratuito, sujeito aos limites da conta Z.ai.' },
     { valor: 'openrouter', rotulo: 'Nuvem · OpenRouter (só :free)', dica: 'Somente openrouter/free ou modelos terminados em :free; configure no Hub.' },
     { valor: 'nvidia', rotulo: 'Nuvem · NVIDIA NIM', dica: 'Nemotron e outros do catálogo build.nvidia.com, gratuito com limite; configure no Hub.' },
+    { valor: 'devin', rotulo: 'Agente · Devin (este PC)', dica: 'Pergunte ao agente Devin instalado: sessão própria com contexto; pode pedir permissão para agir.' },
     { valor: 'ollama', rotulo: 'Local · Ollama', dica: 'Roda no seu PC, sem nuvem e sem cota.' },
   ];
   const provedorBotao = $('#provedor-atual'), provedorLista = $('#provedor-lista');
@@ -2862,6 +2892,7 @@
         }
         if (m.whatsapp_opcoes) adicionarOpcoesWhatsapp(b, m.whatsapp_opcoes, m.whatsapp_token, m.whatsapp_fotos);
         if (m.whatsapp_confirma) adicionarConfirmacaoWhatsapp(b, m.whatsapp_confirma);
+        if (m.devin_opcoes) adicionarOpcoesDevin(b, m.devin_opcoes, m.devin_token);
         historico.push({ role: m.role, content: m.texto });
         historico = historico.slice(-MAX_HISTORICO);
       });
