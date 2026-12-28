@@ -109,6 +109,7 @@ TURNO_VOZ_MAX_S = 150.0         # resposta de voz sem fim até aqui = sinal perd
 LIMITE_DOCUMENTO = 15_000_000   # bytes: PDF/Word acima disso não são lidos
 HISTORICO_VOZ = 8              # turnos guardados para a conversa por voz
 PILOTO_OCIOSO_S = 120.0        # sem ordem nem passo, o modo piloto desliga sozinho
+ACOES_JANELA = {"tecla", "focar_janela", "janela_monitor", "janela_fechar"}
 PARAR_CURTO = {"para", "pare", "parar", "chega"}
 LETRAS_UIA_PAUSADO_S = 3.0     # pausado, a linha destacada não anda
 LIMITE_REGIAO = 4_000
@@ -2072,7 +2073,7 @@ class Ponte(QObject):
 
     def _agir_voz(self, acao, comando):
         cfg = {k: v for k, v in acao.items() if k != "sensivel"}
-        if cfg.get("acao") in sistema_mod.ACOES:
+        if cfg.get("acao") in sistema_mod.ACOES | ACOES_JANELA:
             # comandos instantâneos do PC: resposta direta, sem criar nó no Fluxos nem depender do diagrama ligado
             self._ultima_resposta_acao = self._executar_cfg_plano(cfg)
             return self._aviso_jorge(self._ultima_resposta_acao)
@@ -2477,6 +2478,63 @@ class Ponte(QObject):
             log_module.log(f"[nucleo] api externa {acao} falhou: {type(erro).__name__}")
             return "Sem internet ou o serviço não respondeu agora."
 
+    def _janela_agente(self, cfg):
+        """Atalhos e janelas: aperta ctrl+z, foca o Chrome, janela pro outro monitor, fecha a atual."""
+        from ..sense import tela
+        acao = cfg.get("acao")
+        if acao == "tecla":
+            seq = str(cfg.get("sequencia", ""))
+            return f"Apertei {seq}." if tela.teclas(seq) else f"Tecla não permitida ou desconhecida: {seq}."
+        if acao == "janela_monitor":
+            lado = "esquerda" if cfg.get("lado") == "esquerda" else "direita"
+            return "Joguei pro outro monitor." if tela.teclas(f"win+shift+{lado}")                 else "Não consegui mover a janela."
+        if acao == "janela_fechar":
+            hwnd, titulo, _proc = tela.janela_ativa()
+            if not hwnd:
+                return "Não achei a janela em foco."
+            if tela._nosso_pid(hwnd, os.getpid()):
+                return "Essa janela é minha — não vou me fechar."
+            import win32gui
+            win32gui.PostMessage(hwnd, 0x0010, 0, 0)   # WM_CLOSE: o app decide, pede pra salvar se preciso
+            return f"Fechei {titulo or 'a janela'}."
+        if acao == "focar_janela":
+            return self._focar_janela(str(cfg.get("app", "")))
+        return "Não sei fazer isso ainda."
+
+    def _focar_janela(self, nome):
+        """Traz pra frente a janela cujo título ou processo bate com o nome falado."""
+        import psutil
+        import win32gui
+        import win32process
+        from ..automacao import pc as _pc
+        from ..sense import tela
+        pedido = _pc._chave(nome)
+        if not pedido:
+            return "Focar em qual janela?"
+        melhor, nota_melhor, titulo_melhor = None, 0, ""
+        for hwnd in tela._top_windows():
+            if tela._nosso_pid(hwnd, os.getpid()):
+                continue
+            titulo = _pc._chave(win32gui.GetWindowText(hwnd))
+            nota = 0
+            if pedido in titulo:
+                nota = 100 - len(titulo) // 20          # título mais direto ganha
+            elif all(p in titulo.split() for p in pedido.split()):
+                nota = 60
+            else:
+                try:
+                    _, pid = win32process.GetWindowThreadProcessId(hwnd)
+                    if pedido in _pc._chave(psutil.Process(pid).name()):
+                        nota = 40
+                except Exception:
+                    pass
+            if nota > nota_melhor:
+                melhor, nota_melhor, titulo_melhor = hwnd, nota, win32gui.GetWindowText(hwnd)
+        if melhor is None:
+            return f"Não achei nenhuma janela de {nome}."
+        tela.trazer_para_frente(melhor)
+        return f"Foquei {titulo_melhor or nome}."
+
     def _sistema_agente(self, cfg):
         """Ações do PC (hora, volume, brilho, bloqueio, energia, status, resumo do dia): resposta direta."""
         acao = cfg.get("acao")
@@ -2502,6 +2560,10 @@ class Ponte(QObject):
         return "Não sei fazer isso ainda."
 
     def _executar_cfg_plano(self, cfg):
+        if cfg.get("acao") in ACOES_JANELA:
+            texto = self._janela_agente(cfg)
+            self._registrar_auditoria(cfg, texto)
+            return texto
         if cfg.get("acao") in sistema_mod.ACOES:
             texto = self._sistema_agente(cfg)
             self._registrar_auditoria(cfg, texto)

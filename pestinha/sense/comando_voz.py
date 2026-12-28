@@ -92,6 +92,38 @@ def _acao_controle(palavras, nome):
     return {"acao": nome, "comando": "ver"}
 
 
+TECLA_FALADA = {
+    "ctrl": "ctrl", "control": "ctrl", "controle": "ctrl", "alt": "alt", "shift": "shift",
+    "win": "win", "windows": "win", "super": "win",
+    "enter": "enter", "entra": "enter", "esc": "esc", "escape": "esc", "espaco": "espaco",
+    "tab": "tab", "backspace": "backspace", "apagar": "backspace",
+    "delete": "delete", "del": "delete", "deleta": "delete",
+    "cima": "cima", "baixo": "baixo", "esquerda": "esquerda", "direita": "direita",
+    "home": "home", "inicio": "home", "end": "end", "fim": "end",
+    "pageup": "pageup", "pagedown": "pagedown",
+    "f1": "f1", "f2": "f2", "f3": "f3", "f4": "f4", "f5": "f5", "f6": "f6",
+    "f7": "f7", "f8": "f8", "f9": "f9", "f10": "f10", "f11": "f11", "f12": "f12",
+}
+TECLA_RUIDO = {"tecla", "teclas", "seta", "setas", "pra", "para", "pro", "de", "a", "o", "as", "com"}
+
+
+def _sequencia_teclas(palavras):
+    """'ctrl z' → 'ctrl+z'; 'seta pra direita' → 'direita'. None se alguma palavra não é tecla."""
+    if not palavras:
+        return None
+    teclas = []
+    for p in palavras:
+        if p in TECLA_RUIDO:
+            continue
+        if p in TECLA_FALADA:
+            teclas.append(TECLA_FALADA[p])
+        elif len(p) == 1 and p.isalnum():
+            teclas.append(p)
+        else:
+            return None
+    return "+".join(teclas) if teclas else None
+
+
 def acao_para(comando):
     """O comando vira uma ação do catálogo (música, abrir ou fechar app); None se não reconhece."""
     palavras = normalizado(comando).split()
@@ -125,6 +157,19 @@ def acao_para(comando):
         funcao = next((f for p, f in FUNCOES_VOZ.items() if p in palavras), None)
         if funcao:
             return {"acao": "hub_alternar", "funcao": funcao, "valor": "true" if palavras[0].startswith("liga") else "false"}
+    if palavras[0] in {"aperta", "aperte", "pressiona", "pressione", "apertaai", "clica"}:
+        seq = _sequencia_teclas(palavras[1:])
+        return {"acao": "tecla", "sequencia": seq} if seq else None
+    if palavras[0] in {"foca", "foco", "focar"} or             (palavras[0] in {"vai", "va"} and conjunto & {"pro", "pra", "para", "no", "na", "em"}):
+        resto = [p for p in palavras[1:] if p not in ARTIGOS | {"no", "na", "pro", "pra", "para", "em", "janela", "janelas", "o", "a", "do", "da", "app", "aplicativo"}]
+        return {"acao": "focar_janela", "app": " ".join(resto)} if resto else None
+    if "janela" in conjunto and "monitor" in conjunto and             conjunto & {"joga", "jogue", "move", "mova", "manda", "mande", "leva", "leve", "jogar", "mover"}:
+        lado = "esquerda" if conjunto & {"esquerda", "esquerdo"} else "direita"
+        return {"acao": "janela_monitor", "lado": lado}
+    if (conjunto & {"area", "trabalho", "desktop"} and palavras[0] in {"mostra", "mostrar", "limpa", "limpar"}) or             (palavras[0] in {"minimiza", "minimizar", "esconde", "esconder"} and conjunto & {"tudo", "todas", "janelas"}):
+        return {"acao": "tecla", "sequencia": "win+d"}
+    if palavras[0] in {"fecha", "fechar"} and ({"janela", "janelas"} & conjunto or {"essa", "isso"} & conjunto):
+        return {"acao": "janela_fechar", "app": "a janela atual", "sensivel": True}
     if palavras[0] in {"fecha", "fechar"}:
         app = _nome_do_app(palavras[1:])
         return {"acao": "fechar_app", "app": app, "sensivel": True} if app else None
