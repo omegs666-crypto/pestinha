@@ -157,18 +157,66 @@ def acao_para(comando):
         funcao = next((f for p, f in FUNCOES_VOZ.items() if p in palavras), None)
         if funcao:
             return {"acao": "hub_alternar", "funcao": funcao, "valor": "true" if palavras[0].startswith("liga") else "false"}
-    if palavras[0] in {"aperta", "aperte", "pressiona", "pressione", "apertaai", "clica"}:
+    if palavras[0] in {"clica", "clicar", "clique"}:
+        return {"acao": "clique"}
+    direto = {"desfaz": "ctrl+z", "desfazer": "ctrl+z", "refaz": "ctrl+y", "refazer": "ctrl+y",
+              "copia": "ctrl+c", "copiar": "ctrl+c", "cola": "ctrl+v", "colar": "ctrl+v",
+              "recorta": "ctrl+x", "recortar": "ctrl+x", "salva": "ctrl+s", "salvar": "ctrl+s",
+              "maximiza": "win+cima", "maximizar": "win+cima"}
+    if palavras[0] in direto:
+        return {"acao": "tecla", "sequencia": direto[palavras[0]]}
+    if "aba" in conjunto or "abas" in conjunto:
+        if conjunto & {"fecha", "fechar"}:
+            return {"acao": "tecla", "sequencia": "ctrl+w"}
+        if conjunto & {"reabre", "reabrir", "reabrindo"}:
+            return {"acao": "tecla", "sequencia": "ctrl+shift+t"}
+        if conjunto & {"proxima", "seguinte", "avanca", "avancar"}:
+            return {"acao": "tecla", "sequencia": "ctrl+tab"}
+        if conjunto & {"anterior", "volta", "voltar", "volte"}:
+            return {"acao": "tecla", "sequencia": "ctrl+shift+tab"}
+        if conjunto & {"nova", "novo", "cria", "criar", "abre", "abrir"}:
+            return {"acao": "tecla", "sequencia": "ctrl+t"}
+    if "zoom" in conjunto:
+        if conjunto & {"aumenta", "aumentar", "mais", "maior"}:
+            return {"acao": "tecla", "sequencia": "ctrl+igual"}
+        if conjunto & {"diminui", "diminuir", "menos", "menor"}:
+            return {"acao": "tecla", "sequencia": "ctrl+menos"}
+        if conjunto & {"normal", "reseta", "resetar", "padrao", "zerar", "zera"}:
+            return {"acao": "tecla", "sequencia": "ctrl+0"}
+    if conjunto & {"seleciona", "selecionar"} and conjunto & {"tudo", "todo", "todas", "inteiro", "inteira"}:
+        return {"acao": "tecla", "sequencia": "ctrl+a"}
+    if conjunto & {"apaga", "apagar", "deleta", "deletar"} and conjunto & {"tudo", "todo", "todas"}:
+        return {"acao": "tecla", "sequencia": "ctrl+a,delete"}
+    if palavras[0] in {"pula", "pular", "vai", "va"} and conjunto & {"fim", "final"}             and conjunto & {"pro", "pra", "para", "ate", "do"}:
+        return {"acao": "tecla", "sequencia": "ctrl+end"}
+    if palavras[0] in {"pula", "pular", "vai", "va"} and conjunto & {"inicio", "comeco"}             and conjunto & {"pro", "pra", "para", "ate", "do"}:
+        return {"acao": "tecla", "sequencia": "ctrl+home"}
+    if conjunto & {"troca", "trocar", "alterna", "alternar"} and "janela" in conjunto             and conjunto & {"de", "a", "da"}:
+        return {"acao": "tecla", "sequencia": "alt+tab"}
+    if conjunto & {"printa", "printar", "screenshot"} or (conjunto & {"captura", "capturar"} and "tela" in conjunto):
+        return {"acao": "capturar_tela"}
+    if palavras[0] in {"aperta", "aperte", "pressiona", "pressione", "apertaai"}:
         seq = _sequencia_teclas(palavras[1:])
         return {"acao": "tecla", "sequencia": seq} if seq else None
-    if palavras[0] in {"foca", "foco", "focar"} or             (palavras[0] in {"vai", "va"} and conjunto & {"pro", "pra", "para", "no", "na", "em"}):
+    if palavras[0] in {"foca", "foco", "focar"} or             (palavras[0] in {"vai", "va", "muda", "mudar", "alterna", "alternar", "troca", "trocar"}             and conjunto & {"pro", "pra", "para", "no", "na", "em"}):
         resto = [p for p in palavras[1:] if p not in ARTIGOS | {"no", "na", "pro", "pra", "para", "em", "janela", "janelas", "o", "a", "do", "da", "app", "aplicativo"}]
         return {"acao": "focar_janela", "app": " ".join(resto)} if resto else None
-    if "janela" in conjunto and "monitor" in conjunto and             conjunto & {"joga", "jogue", "move", "mova", "manda", "mande", "leva", "leve", "jogar", "mover"}:
+    if {"janela", "janelas"} & conjunto and "monitor" in conjunto and             conjunto & {"joga", "jogue", "move", "mova", "manda", "mande", "leva", "leve", "jogar", "mover", "passa", "passe", "passar"}:
         lado = "esquerda" if conjunto & {"esquerda", "esquerdo"} else "direita"
         return {"acao": "janela_monitor", "lado": lado}
+    if {"janela", "tela"} & conjunto and "monitor" in conjunto and             conjunto & {"move", "mova", "mover", "passa", "passar"}:
+        lado = "esquerda" if conjunto & {"esquerda", "esquerdo"} else "direita"
+        return {"acao": "janela_monitor", "lado": lado}
+    if {"janela", "tela"} & conjunto and "monitor" not in conjunto and             conjunto & {"divide", "dividir", "encaixa", "encaixar", "joga", "jogar", "jogue", "move", "metade"} and             conjunto & {"esquerda", "direita"}:
+        lado = "esquerda" if conjunto & {"esquerda", "esquerdo"} else "direita"
+        return {"acao": "tecla", "sequencia": "win+" + lado}
+    if conjunto & {"minimiza", "minimizar", "restaura", "restaurar", "desmaximiza"} and             {"janela", "essa", "isso", "atual"} & conjunto:
+        return {"acao": "tecla", "sequencia": "win+baixo"}
+    if {"janela", "janelas"} & conjunto and conjunto & {"nova", "novo", "cria", "criar"} and "monitor" not in conjunto:
+        return {"acao": "tecla", "sequencia": "ctrl+n"}
     if (conjunto & {"area", "trabalho", "desktop"} and palavras[0] in {"mostra", "mostrar", "limpa", "limpar"}) or             (palavras[0] in {"minimiza", "minimizar", "esconde", "esconder"} and conjunto & {"tudo", "todas", "janelas"}):
         return {"acao": "tecla", "sequencia": "win+d"}
-    if palavras[0] in {"fecha", "fechar"} and ({"janela", "janelas"} & conjunto or {"essa", "isso"} & conjunto):
+    if palavras[0] in {"fecha", "fechar"} and ({"janela", "janelas", "tela"} & conjunto or {"essa", "isso"} & conjunto):
         return {"acao": "janela_fechar", "app": "a janela atual", "sensivel": True}
     if palavras[0] in {"fecha", "fechar"}:
         app = _nome_do_app(palavras[1:])

@@ -109,7 +109,7 @@ TURNO_VOZ_MAX_S = 150.0         # resposta de voz sem fim até aqui = sinal perd
 LIMITE_DOCUMENTO = 15_000_000   # bytes: PDF/Word acima disso não são lidos
 HISTORICO_VOZ = 8              # turnos guardados para a conversa por voz
 PILOTO_OCIOSO_S = 120.0        # sem ordem nem passo, o modo piloto desliga sozinho
-ACOES_JANELA = {"tecla", "focar_janela", "janela_monitor", "janela_fechar"}
+ACOES_JANELA = {"tecla", "focar_janela", "janela_monitor", "janela_fechar", "clique"}
 PARAR_CURTO = {"para", "pare", "parar", "chega"}
 LETRAS_UIA_PAUSADO_S = 3.0     # pausado, a linha destacada não anda
 LIMITE_REGIAO = 4_000
@@ -2484,7 +2484,12 @@ class Ponte(QObject):
         acao = cfg.get("acao")
         if acao == "tecla":
             seq = str(cfg.get("sequencia", ""))
-            return f"Apertei {seq}." if tela.teclas(seq) else f"Tecla não permitida ou desconhecida: {seq}."
+            for parte in seq.split(","):
+                if not tela.teclas(parte):
+                    return f"Tecla não permitida ou desconhecida: {parte}."
+            return f"Apertei {seq}."
+        if acao == "clique":
+            return "Cliquei." if tela.clicar_aqui() else "Não consegui clicar."
         if acao == "janela_monitor":
             lado = "esquerda" if cfg.get("lado") == "esquerda" else "direita"
             return "Joguei pro outro monitor." if tela.teclas(f"win+shift+{lado}")                 else "Não consegui mover a janela."

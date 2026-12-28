@@ -171,6 +171,7 @@ TECLAS = {
     "f1": 0x70, "f2": 0x71, "f3": 0x72, "f4": 0x73, "f5": 0x74, "f6": 0x75,
     "f7": 0x76, "f8": 0x77, "f9": 0x78, "f10": 0x79, "f11": 0x7A, "f12": 0x7B,
     "ctrl": 0x11, "alt": 0x12, "shift": 0x10, "win": 0x5B, "delete": 0x2E,
+    "igual": 0xBB, "menos": 0xBD,
 }
 MODIFICADORES = {"ctrl", "alt", "shift", "win"}
 # combos com efeito irreversível ou fora da janela nunca saem pelo Núcleo
@@ -383,6 +384,17 @@ def apontar(hwnd, nome, _mouse=None):
         return True
     except Exception:
         return False
+
+
+def clicar_aqui():
+    """Um clique esquerdo onde o cursor já está (o usuário apontou e pediu por voz)."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    u32 = ctypes.windll.user32
+    u32.mouse_event(0x0002, 0, 0, 0, 0)
+    u32.mouse_event(0x0004, 0, 0, 0, 0)
+    return True
 
 
 def _clicar_mouse(x, y):
