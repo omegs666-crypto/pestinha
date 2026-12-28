@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from tests.test_jorge_voz import _ponte_com_fluxo                    # noqa: E402
+from tests.test_jorge_voz import _ponte_com_fluxo, esperar_ate      # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -183,6 +183,8 @@ def test_mensagem_remota_acao_responde_no_canal(tmp_path):
     app, ponte, _avisos = _ponte_com_fluxo(tmp_path)
     ponte._canais["telegram"] = _CanalFalso()
     ponte._canal_mensagem("telegram", "Ana", "7", "que horas são")
+    # a ação instantânea roda em thread e a resposta volta pelo sinal na_ui
+    assert esperar_ate(lambda: bool(ponte._canais["telegram"].enviadas))
     destino, texto = ponte._canais["telegram"].enviadas[-1]
     assert destino == "7" and ":" in texto          # resposta real: a hora
     ponte.shutdown()
@@ -205,7 +207,7 @@ def test_mensagem_remota_sim_confirma_pendente(tmp_path):
     ponte._pendente_voz = ({"acao": "hora"}, "que horas são")   # ação inofensiva de teste
     ponte._canal_mensagem("whatsapp", "Ana", "55@s.whatsapp.net", "sim")
     assert ponte._pendente_voz is None
-    assert ponte._canais["whatsapp"].enviadas                    # o resultado foi ao canal
+    assert esperar_ate(lambda: bool(ponte._canais["whatsapp"].enviadas))   # o resultado foi ao canal
     ponte.shutdown()
 
 

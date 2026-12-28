@@ -244,5 +244,6 @@ def test_vozid_barra_voz_estranha(tmp_path):
     ponte._vozid_avisou = 0.0
     ponte._vozid_amostras = _tom(140)
     ponte._voz_para_automacao("Ok Nucleo, que horas são")
-    assert "horas" in avisos[-1]["texto"].lower() or ":" in avisos[-1]["texto"]
+    from tests.test_jorge_voz import esperar_ate
+    assert esperar_ate(lambda: "horas" in avisos[-1]["texto"].lower() or ":" in avisos[-1]["texto"])
     ponte.shutdown()

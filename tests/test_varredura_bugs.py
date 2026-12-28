@@ -167,17 +167,22 @@ def test_piloto_antigo_nao_apaga_o_novo(tmp_path):
     ponte.shutdown()
 
 
-def test_piloto_executa_ferramentas_na_thread_da_interface(tmp_path):
+def test_piloto_executa_ferramentas_na_thread_certa(tmp_path):
+    """Ferramenta sem Qt (hora) roda na thread do piloto; a que toca Qt (abrir_aba) volta à interface."""
     app, ponte, _ = _ponte_com_fluxo(tmp_path)
     app.perms["piloto"] = True
-    respostas = iter(['{"ferramenta": "hora_agora", "args": {}}', '{"fim": "ok"}'])
+    respostas = iter(['{"ferramenta": "hora_agora", "args": {}}',
+                      '{"ferramenta": "abrir_aba", "args": {"aba": "notas"}}', '{"fim": "ok"}'])
     ponte._chamar_llm = lambda m: next(respostas, '{"fim": "ok"}')
     ponte._piloto_observar = lambda: "tela"
     threads, original = [], ponte._executar_cfg_plano
-    ponte._executar_cfg_plano = lambda cfg: (threads.append(threading.current_thread()), original(cfg))[1]
-    ponte._iniciar_piloto("diz as horas")
+    ponte._executar_cfg_plano = lambda cfg: (threads.append((cfg["acao"], threading.current_thread())),
+                                           original(cfg))[1]
+    ponte._iniciar_piloto("diz as horas e abre notas")
     assert _girar(lambda: ponte._piloto is None)
-    assert threads == [threading.main_thread()]
+    por_acao = dict(threads)
+    assert por_acao["hora"] is not threading.main_thread()
+    assert por_acao["abrir_aba"] is threading.main_thread()
     ponte.shutdown()
 
 

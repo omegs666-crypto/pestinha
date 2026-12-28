@@ -110,6 +110,12 @@ LIMITE_DOCUMENTO = 15_000_000   # bytes: PDF/Word acima disso não são lidos
 HISTORICO_VOZ = 8              # turnos guardados para a conversa por voz
 PILOTO_OCIOSO_S = 120.0        # sem ordem nem passo, o modo piloto desliga sozinho
 ACOES_JANELA = {"tecla", "focar_janela", "janela_monitor", "janela_fechar", "clique"}
+# ferramentas sem Qt (subprocess, psutil, UIA, rede, arquivo): rodam direto na thread do plano/piloto
+ACOES_SEM_QT = {"tela_ler", "tela_clicar", "tela_digitar", "tela_teclas", "tela_rolar", "tela_apontar",
+                "clima", "cotacao", "noticias", "web_pesquisar", "http_pedir", "traduzir",
+                "tarefa_encerrar", "evento_criar", "notas_ler", "notas_anotar", "clipboard_ler",
+                "prateleira_ler", "prateleira_adicionar", "wallpaper_definir",
+                "abrir_app", "fechar_app", "musica"} | ACOES_JANELA
 PARAR_CURTO = {"para", "pare", "parar", "chega"}
 LETRAS_UIA_PAUSADO_S = 3.0     # pausado, a linha destacada não anda
 LIMITE_REGIAO = 4_000
@@ -2074,9 +2080,10 @@ class Ponte(QObject):
     def _agir_voz(self, acao, comando):
         cfg = {k: v for k, v in acao.items() if k != "sensivel"}
         if cfg.get("acao") in sistema_mod.ACOES | ACOES_JANELA:
-            # comandos instantâneos do PC: resposta direta, sem criar nó no Fluxos nem depender do diagrama ligado
-            self._ultima_resposta_acao = self._executar_cfg_plano(cfg)
-            return self._aviso_jorge(self._ultima_resposta_acao)
+            # comandos instantâneos do PC, mas fora da interface: PowerShell/psutil/Win32 congelavam
+            # a ilha por segundos e matavam o canal Qt↔página (a resposta chega pelo _aviso_jorge)
+            self._acao_rapida_em_thread(cfg)
+            return
         if cfg.get("acao") == "digitar_texto":
             self._digitar_em_thread(cfg, comando)
             return
@@ -2087,6 +2094,32 @@ class Ponte(QObject):
             self._pc_acao_em_thread(cfg, comando)
             return
         return self._agir_voz_fluxo(cfg, comando)
+
+    def _acao_rapida_em_thread(self, cfg):
+        """Comandos instantâneos (volume, tecla, focar janela...) em worker: a interface não espera."""
+        cfg = dict(cfg)
+
+        def trabalhar():
+            try:
+                texto = self._executar_cfg_plano(cfg)          # auditoria já sai de dentro
+            except Exception:
+                texto = "Não consegui fazer isso."
+            if self._fechando:
+                return
+
+            def fim():
+                self._ultima_resposta_acao = texto
+                self._aviso_jorge(texto)
+
+            self.na_ui.emit(fim)
+
+        threading.Thread(target=trabalhar, daemon=True, name="acao-rapida").start()
+
+    def _executar_cfg_em_thread(self, cfg):
+        """Executor do plano/piloto fora da UI: o que não toca Qt roda na thread; o resto volta pra ela."""
+        if cfg.get("acao") in ACOES_SEM_QT | sistema_mod.ACOES:
+            return self._executar_cfg_plano(cfg)
+        return self._na_ui(lambda: self._executar_cfg_plano(cfg))
 
     def _digitar_em_thread(self, cfg, comando):
         """Digita o texto falado no cursor da janela em foco; roda em thread: a espera do foco dorme."""
@@ -2173,7 +2206,7 @@ class Ponte(QObject):
         direta = ferramenta_direta(comando)
         if direta:
             return self._plano_recebido(comando, json.dumps({"passos": direta}))
-        registro = construir_registro_completo(self, executor=self._executar_cfg_plano, niveis=self._niveis_agente())
+        registro = construir_registro_completo(self, executor=self._executar_cfg_em_thread, niveis=self._niveis_agente())
         self._consultar_modelo(prompt_plano(comando, registro), self.plano_pronto, comando)
 
     def _consultar_modelo(self, mensagens, sinal, comando):
@@ -2256,7 +2289,7 @@ class Ponte(QObject):
     def _plano_recebido(self, comando, texto):
         origem = self._plano_origem.pop(comando, {})
         passos = plano_do_modelo(texto)
-        registro = construir_registro_completo(self, executor=self._executar_cfg_plano, niveis=self._niveis_agente())
+        registro = construir_registro_completo(self, executor=self._executar_cfg_em_thread, niveis=self._niveis_agente())
         if not passos:
             if origem.get("pergunta"):
                 return self._perguntar_jorge(comando)
@@ -2264,8 +2297,7 @@ class Ponte(QObject):
             return self._aviso_jorge("Ainda não sei fazer isso. Anotei o pedido para você decidir criar a ação.")
         para_chat = bool(origem.get("chat"))
         if all((registro.obter(p["ferramenta"]) or {}).get("nivel") == "livre" for p in passos):
-            resultados = executar_plano(registro, passos, pedir_permissao=lambda n, v: True)
-            return self._dizer_plano(registro, comando, resultados, [], para_chat)
+            return self._rodar_plano_em_thread(registro, passos, comando, para_chat)
         nomes = [registro.obter(p["ferramenta"])["descricao"].rstrip(".") for p in passos if registro.obter(p["ferramenta"])]
         self._plano_pendente = (registro, passos, comando, True, para_chat)
         return self._aviso_jorge("Vou fazer: " + "; ".join(nomes) + ". Quer que eu faça?", confirmar=True)
@@ -2275,10 +2307,23 @@ class Ponte(QObject):
         self._plano_pendente = None
         if not sim:
             return self._aviso_jorge("Cancelado.")
-        if previa:
-            return self._dizer_plano(registro, pedido, executar_plano(registro, faltam, pedir_permissao=lambda n, v: True), [], para_chat)
-        resultados, faltam = executar_plano_com_pausa(registro, faltam, aprovar=True)
-        return self._dizer_plano(registro, pedido, resultados, faltam, para_chat)
+        return self._rodar_plano_em_thread(registro, faltam, pedido, para_chat, pausado=not previa)
+
+    def _rodar_plano_em_thread(self, registro, passos, pedido, para_chat, pausado=False):
+        """executar_plano na UI congelava a ilha: worker roda e a fala volta pelo na_ui."""
+        def trabalhar():
+            try:
+                if pausado:
+                    resultados, faltam = executar_plano_com_pausa(registro, passos, aprovar=True)
+                else:
+                    resultados, faltam = executar_plano(registro, passos,
+                                                      pedir_permissao=lambda n, v: True), []
+            except Exception as erro:
+                resultados, faltam = [{"ferramenta": "plano", "ok": False, "motivo": str(erro)}], []
+            if not self._fechando:
+                self.na_ui.emit(lambda: self._dizer_plano(registro, pedido, resultados, faltam, para_chat))
+
+        threading.Thread(target=trabalhar, daemon=True, name="plano").start()
 
     def _dizer_plano(self, registro, pedido, resultados, faltam, para_chat=False):
         partes = [r["resultado"] if r["ok"] and isinstance(r["resultado"], str)
@@ -3498,14 +3543,8 @@ class Ponte(QObject):
             return f"Não consegui ler a tela: {type(erro).__name__}"
 
     def _executar_cfg_piloto(self, cfg):
-        """Leitura/clique de tela e a busca no PC demoram e não tocam em Qt: rodam na thread do piloto.
-        O resto das ferramentas continua na interface, como antes."""
-        acao = cfg.get("acao")
-        if acao in {"tela_ler", "tela_clicar", "tela_digitar", "tela_teclas", "tela_rolar", "tela_apontar"}:
-            return self._executar_cfg_plano(cfg)
-        if acao == "abrir_app" and self.app.automacao_apps._item(cfg.get("app")) is None:
-            return self._executar_cfg_plano(cfg)
-        return self._na_ui(lambda: self._executar_cfg_plano(cfg))
+        """Mesmo despacho do plano: ferramentas sem Qt rodam na thread do piloto, as demais voltam."""
+        return self._executar_cfg_em_thread(cfg)
 
     def _piloto_passo(self, nome, args, resultado):
         resumo_args = ", ".join(f"{k}={v}" for k, v in list(args.items())[:2])

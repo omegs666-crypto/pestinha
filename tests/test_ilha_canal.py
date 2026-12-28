@@ -138,3 +138,76 @@ def test_ligacao_morta_que_a_recarga_nao_cura_ganha_pagina_nova(tmp_path):
     assert esperar_ate(chegou, s=20)
     ilha.shutdown()
     ilha.close()
+
+
+def test_comandos_de_sistema_nao_congelam_a_interface(tmp_path, monkeypatch):
+    """volume/brilho/energia usam PowerShell (segundos): não podem rodar na thread da ilha."""
+    from pestinha.automacao import sistema as sistema_mod
+    app, ponte, avisos = _ponte_com_fluxo(tmp_path)
+
+    def volume_lento(comando="ver", nivel=None, **kw):
+        time.sleep(0.3)
+        return "Volume em 50%."
+
+    monkeypatch.setattr(sistema_mod, "volume", volume_lento)
+    inicio = time.monotonic()
+    ponte._agir_voz({"acao": "volume", "comando": "ver"}, "como tá o volume")
+    assert time.monotonic() - inicio < 0.25              # a interface não espera o PowerShell
+    assert esperar_ate(lambda: any("Volume em 50" in str(a.get("texto", "")) for a in avisos))
+    assert ponte._ultima_resposta_acao == "Volume em 50%."
+    ponte.shutdown()
+
+
+def test_plano_livre_roda_fora_da_interface(tmp_path, monkeypatch):
+    """executar_plano síncrono na UI congelava a ilha (UIA, rede, pc.abrir); agora é worker."""
+    import pestinha.ui.web_bridge as wb
+    app, ponte, avisos = _ponte_com_fluxo(tmp_path)
+    chamou = threading.Event()
+
+    def plano_lento(registro, passos, pedir_permissao, limite=8):
+        time.sleep(0.3)
+        chamou.set()
+        return [{"ferramenta": "musica_atual", "ok": True, "resultado": "Tocando nada."}]
+
+    monkeypatch.setattr(wb, "executar_plano", plano_lento)
+    inicio = time.monotonic()
+    ponte._plano_recebido("que música tá", '{"passos":[{"ferramenta":"musica_atual","args":{}}]}')
+    assert time.monotonic() - inicio < 0.25
+    assert chamou.wait(3)
+    assert esperar_ate(lambda: any("Tocando nada" in str(a.get("texto", "")) for a in avisos))
+    ponte.shutdown()
+
+
+def test_continuar_plano_confirmado_tambem_sai_da_interface(tmp_path, monkeypatch):
+    """O plano aprovado no balão também não pode rodar síncrono na UI."""
+    import pestinha.ui.web_bridge as wb
+    from tests.test_agente_ferramentas import PLANO_MUSICA_E_FECHAR
+    app, ponte, avisos = _ponte_com_fluxo(tmp_path)
+    chamou = threading.Event()
+
+    def plano_lento(registro, passos, pedir_permissao, limite=8):
+        chamou.set()
+        time.sleep(0.3)
+        return [{"ferramenta": "fechar_app", "ok": True, "resultado": "Fechei."}]
+
+    monkeypatch.setattr(wb, "executar_plano", plano_lento)
+    ponte._plano_recebido("pula e fecha", PLANO_MUSICA_E_FECHAR)
+    inicio = time.monotonic()
+    ponte.confirmar_voz(True)
+    assert time.monotonic() - inicio < 0.25
+    assert chamou.wait(3)
+    assert esperar_ate(lambda: any("Fechei." in str(a.get("texto", "")) for a in avisos))
+    ponte.shutdown()
+
+
+def test_ferramenta_qt_do_plano_volta_para_a_interface(tmp_path):
+    """No worker do plano, ação que toca Qt (abrir_aba) é devolvida à thread da interface."""
+    app, ponte, _ = _ponte_com_fluxo(tmp_path)
+    resultado = []
+    fio = threading.Thread(target=lambda: resultado.append(
+        ponte._executar_cfg_em_thread({"acao": "abrir_aba", "aba": "notas"})))
+    fio.start()
+    assert esperar_ate(lambda: bool(resultado), s=5)
+    fio.join(3)
+    assert resultado == ["Abri a aba notas."]
+    ponte.shutdown()

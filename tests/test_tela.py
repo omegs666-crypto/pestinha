@@ -108,5 +108,7 @@ def test_plano_todo_livre_executa_sem_confirmar(tmp_path):
     app, ponte, avisos = _ponte_com_fluxo(tmp_path)
     ponte._plano_recebido("o que está na tela", '{"passos": [{"ferramenta": "tela_ler", "args": {}}]}')
     assert ponte._plano_pendente is None
-    assert avisos[-1]["confirmar"] is False
+    from tests.test_jorge_voz import esperar_ate
+    # o worker roda a leitura UIA real da janela em foco: pode levar segundos
+    assert esperar_ate(lambda: avisos and avisos[-1].get("confirmar") is False, s=15)
     ponte.shutdown()

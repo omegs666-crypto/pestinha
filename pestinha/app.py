@@ -23,6 +23,7 @@ Quem faz o quê:
 """
 
 import math
+import threading
 import time
 from datetime import datetime
 
@@ -861,19 +862,33 @@ class PestinhaApp(SessaoMixin, InteracaoMixin, QObject):
             self.apply_perms({cfg["funcao"]: cfg["valor"] == "true"})
         elif acao == "musica":
             midia.executar(cfg["comando"])
-        elif acao == "abrir_app":
-            self.automacao_apps.abrir(cfg["app"])
-        elif acao == "fechar_app":
-            self.automacao_apps.fechar(cfg["app"])
+        elif acao in ("abrir_app", "fechar_app"):
+            # Popen/taskkill congelam a UI por segundos e já mataram o canal da ilha: vão para thread
+            func = self.automacao_apps.abrir if acao == "abrir_app" else self.automacao_apps.fechar
+            threading.Thread(target=lambda: func(cfg["app"]), daemon=True, name="automacao-app").start()
         elif acao == "resumo_dia":
-            texto = sistema.resumo_dia(self.paths.memory, self.perms.get("clima_cidade", ""))
-            self.falar_pet(texto, "calmo", voz=bool(self.perms.get("voz")), forcar=True)
+            threading.Thread(target=self._resumo_dia_falado, daemon=True, name="resumo-dia").start()
         elif acao == "volume":
-            sistema.volume(cfg.get("comando", "ver"), cfg.get("nivel") or None)
+            threading.Thread(target=lambda: sistema.volume(cfg.get("comando", "ver"), cfg.get("nivel") or None),
+                             daemon=True, name="automacao-volume").start()
         elif acao == "brilho":
-            sistema.brilho(cfg.get("comando", "ver"), cfg.get("nivel") or None)
+            threading.Thread(target=lambda: sistema.brilho(cfg.get("comando", "ver"), cfg.get("nivel") or None),
+                             daemon=True, name="automacao-brilho").start()
         elif acao == "bloquear":
             sistema.bloquear()
+
+    def _resumo_dia_falado(self):
+        """O resumo lê arquivos e pode consultar a rede: fora da UI; a fala volta pelo canal da ponte."""
+        try:
+            texto = sistema.resumo_dia(self.paths.memory, self.perms.get("clima_cidade", ""))
+        except Exception as erro:
+            log(f"[automação] resumo do dia falhou: {erro}")
+            return
+        ponte = getattr(getattr(self, "ilha", None), "ponte", None)
+        if ponte is not None:
+            ponte.na_ui.emit(lambda: self.falar_pet(texto, "calmo", voz=bool(self.perms.get("voz")), forcar=True))
+        else:
+            self.falar_pet(texto, "calmo", voz=bool(self.perms.get("voz")), forcar=True)
 
     def _salvar_print_da_tela(self):
         """Print da tela principal salvo em Imagens/Pestinha (ação "Tirar print da tela" das Automações)."""

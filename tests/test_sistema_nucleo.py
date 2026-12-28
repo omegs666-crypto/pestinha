@@ -1,6 +1,7 @@
 """Comandos instantâneos de sistema e ferramentas de PC do Núcleo (hora, volume, brilho, energia, resumo do dia)."""
 import json
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -11,7 +12,7 @@ from pestinha.sense.comando_voz import acao_para, pergunta_acao          # noqa:
 from pestinha.sense.intencao import interpretar_resposta               # noqa: E402
 from pestinha.automacao import sistema                                 # noqa: E402
 from pestinha.automacao.ferramentas_agente import MAPA_ACOES           # noqa: E402
-from tests.test_jorge_voz import _ponte_com_fluxo                      # noqa: E402
+from tests.test_jorge_voz import _ponte_com_fluxo, esperar_ate        # noqa: E402
 
 
 # ---------- comando_voz.acao_para: comandos instantâneos ----------
@@ -188,10 +189,19 @@ def test_executor_resumo_dia_sem_rede(tmp_path, monkeypatch):
 def test_voz_que_horas_responde_na_hora(tmp_path):
     app, ponte, avisos = _ponte_com_fluxo(tmp_path)
     ponte._voz_para_automacao("Ok Nucleo, que horas são")
-    assert avisos and "São" in avisos[-1]["texto"]
+    assert esperar_ate(lambda: avisos and "São" in avisos[-1]["texto"])
     # comando instantâneo não vira nó no Fluxos
     nos = [n for n in app.automacao.grafo["nos"] if n["tipo"] == "acao"]
     assert not any(n["config"].get("acao") == "hora" for n in nos)
+    ponte.shutdown()
+
+
+def test_voz_comando_instantaneo_nao_trava_a_interface(tmp_path):
+    app, ponte, avisos = _ponte_com_fluxo(tmp_path)
+    inicio = time.monotonic()
+    ponte._voz_para_automacao("Ok Nucleo, que horas são")
+    assert time.monotonic() - inicio < 0.5           # despacha e volta: a execução é em thread
+    assert esperar_ate(lambda: avisos and "São" in avisos[-1]["texto"])
     ponte.shutdown()
 
 

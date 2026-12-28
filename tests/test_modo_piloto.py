@@ -222,7 +222,7 @@ def test_piloto_leitura_e_clique_nao_travam_a_interface(tmp_path, monkeypatch):
     ponte._executar_cfg_piloto({"acao": "telegram_enviar", "texto": "oi"})
     monkeypatch.setattr(app.automacao_apps, "_item", lambda n: {"app": n} if "hub" in n else None)
     ponte._executar_cfg_piloto({"acao": "abrir_app", "app": "app cadastrado no hub"})
-    assert na_ui == ["na_ui", "na_ui"]                # telegram e app do Hub continuam na interface
+    assert na_ui == ["na_ui"] and direto[-1] == "abrir_app"   # só o telegram volta: apps são Popen puro
     direto.clear(); na_ui.clear()
     ponte._executar_cfg_piloto({"acao": "abrir_app", "app": "notepad"})
     assert direto == ["abrir_app"] and na_ui == []    # busca no PC (Get-StartApps) também fora da UI

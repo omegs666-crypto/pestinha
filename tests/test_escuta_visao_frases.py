@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT))
 
 from pestinha.automacao.ferramentas_agente import ferramenta_direta  # noqa: E402
 from pestinha.sense import tela  # noqa: E402
-from tests.test_jorge_voz import _ponte_com_fluxo  # noqa: E402
+from tests.test_jorge_voz import _ponte_com_fluxo, esperar_ate  # noqa: E402
 
 WEB = ROOT / "pestinha" / "ui" / "web"
 
@@ -99,7 +99,7 @@ def test_veja_minha_tela_nao_vai_ao_modelo_de_conversa(tmp_path, monkeypatch):
     app, ponte, avisos = _ponte_com_fluxo(tmp_path)
     monkeypatch.setattr(ponte, "_consultar_modelo", lambda *a, **k: (_ for _ in ()).throw(AssertionError("modelo chamado")))
     ponte._executar_comando_voz("veja minha tela")
-    assert avisos, "a ferramenta deveria responder no balão"
+    assert esperar_ate(lambda: bool(avisos)), "a ferramenta deveria responder no balão"
     assert "não posso" not in avisos[-1]["texto"].lower()
     ponte.shutdown()
 

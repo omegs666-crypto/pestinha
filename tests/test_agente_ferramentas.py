@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from pestinha.automacao.ferramentas_agente import Registro, executar_plano  # noqa: E402
-from tests.test_jorge_voz import _ponte_com_fluxo  # noqa: E402
+from tests.test_jorge_voz import _ponte_com_fluxo, esperar_ate  # noqa: E402
 
 
 def _registro():
@@ -145,7 +145,8 @@ def test_confirmar_no_balao_continua_o_plano(tmp_path):
     ponte._plano_recebido("pula a música e fecha a calculadora", PLANO_MUSICA_E_FECHAR)
     ponte.confirmar_voz(True)
     assert ponte._plano_pendente is None
-    assert avisos[-1]["confirmar"] is False
+    # o plano roda numa thread e a resposta volta pelo sinal na_ui
+    assert esperar_ate(lambda: avisos[-1].get("confirmar") is False)
     ponte.shutdown()
 
 
